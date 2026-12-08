@@ -3,978 +3,1420 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Insta-Style Web Viewer</title>
+  <title>3DGS Web Viewer (Insta360 3DSpace Style)</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Babylon.js Core & Loaders CDN -->
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+
   <style>
     :root {
-      --bg: #0d1015;
-      --panel: rgba(18, 22, 30, 0.86);
-      --border: rgba(255, 255, 255, 0.14);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
-    }
-
-    * {
-      box-sizing: border-box;
+      --bg-dark: #0e1117;
+      --panel-bg: rgba(18, 22, 30, 0.88);
+      --panel-border: rgba(255, 255, 255, 0.13);
     }
 
     html,
-    body,
-    #renderCanvas {
+    body {
       width: 100%;
       height: 100%;
       margin: 0;
       padding: 0;
       overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: "Segoe UI", "Meiryo", sans-serif;
-      user-select: none;
+      background-color: var(--bg-dark);
+      font-family: "Inter", "Segoe UI", "Meiryo", sans-serif;
     }
 
-    /* 右側調整パネル */
-    #panel {
+    #renderCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      outline: none;
+      cursor: grab;
+    }
+
+    #renderCanvas.grabbing {
+      cursor: grabbing;
+    }
+
+    /* Right-docked glassmorphism control panel */
+    #controlPanel {
       position: fixed;
       top: 14px;
       right: 14px;
-      z-index: 20;
-      width: 330px;
+      left: auto;
+      z-index: 30;
+      width: 344px;
       max-width: calc(100vw - 28px);
-      max-height: calc(100vh - 96px);
-      overflow-y: auto;
-      padding: 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-      font-size: 13px;
+      max-height: calc(100vh - 110px);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.52);
     }
 
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      font-weight: 700;
-      font-size: 14px;
-      letter-spacing: 0.02em;
-    }
-
-    .section {
-      border-top: 1px solid var(--border);
-      padding-top: 10px;
-      margin-top: 10px;
-    }
-
-    .section-title {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-      letter-spacing: 0.05em;
-      margin-bottom: 8px;
-    }
-
-    .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .row:last-child {
-      margin-bottom: 0;
-    }
-
-    .row label.title {
-      flex: 0 0 82px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .row input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .val {
-      width: 46px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-      font-size: 12px;
-    }
-
-    input[type="file"],
-    select {
-      width: 100%;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 6px 8px;
-      font-size: 12px;
-    }
-
-    select option {
-      background: #141922;
-      color: var(--text);
-    }
-
-    .btn-group {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-      flex-wrap: wrap;
-    }
-
-    button {
-      flex: 1 1 auto;
-      padding: 6px 10px;
-      border-radius: 7px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text);
-      font-size: 12px;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-    }
-
-    button:hover {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    button.active,
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #06121e;
-      font-weight: 700;
-    }
-
-    button.active:hover,
-    button.primary:hover {
-      filter: brightness(1.08);
-    }
-
-    #status {
-      margin-top: 8px;
-      padding: 7px 9px;
-      border-radius: 7px;
-      background: rgba(0, 0, 0, 0.35);
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.4;
-      word-break: break-all;
-    }
-
-    /* パネル内プログレスバー */
-    .progress-wrap {
-      margin-top: 8px;
+    #controlPanel.collapsed #panelBody {
       display: none;
     }
 
-    .progress-wrap.active {
-      display: block;
+    /* Bottom Insta360 3DSpace floating pill bar */
+    #bottomPillBar {
+      background: rgba(18, 22, 30, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
     }
 
-    .progress-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 4px;
+    /* Top-left minimal status badge */
+    #topStatusBadge {
+      background: rgba(18, 22, 30, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
     }
 
-    .progress-bar-bg {
-      width: 100%;
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.1);
-      overflow: hidden;
+    /* Centered loading overlay glassmorphism */
+    #loadingOverlayCard {
+      background: rgba(18, 22, 30, 0.93);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
     }
 
-    .progress-bar-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #38bdf8, #818cf8);
-      transition: width 0.12s ease-out;
+    /* Subtle scrollbar for right panel */
+    #controlPanel::-webkit-scrollbar {
+      width: 6px;
     }
-
-    /* 下部 Insta360風 フローティングコントロールバー */
-    #bottomBar {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: calc(100vw - 28px);
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-    }
-
-    .mode-pills {
-      display: flex;
-      gap: 4px;
-      background: rgba(0, 0, 0, 0.35);
-      padding: 3px;
-      border-radius: 999px;
-    }
-
-    .mode-pills button {
-      border: none;
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 12px;
+    #controlPanel::-webkit-scrollbar-track {
       background: transparent;
     }
-
-    .mode-pills button.active {
-      background: var(--accent);
-      color: #06121e;
-    }
-
-    .divider {
-      width: 1px;
-      height: 20px;
-      background: var(--border);
-    }
-
-    .fov-control {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .fov-control input[type="range"] {
-      width: 110px;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    /* 画面中央オーバーレイ（読込中・ドロップ時） */
-    #centerOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: rgba(10, 14, 22, 0.76);
-      backdrop-filter: blur(6px);
-      pointer-events: none;
-      padding: 20px;
-      text-align: center;
-    }
-
-    #centerOverlay.active {
-      display: flex;
-    }
-
-    .overlay-card {
-      width: 380px;
-      max-width: 90vw;
-      padding: 20px 22px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: rgba(18, 23, 33, 0.94);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-    }
-
-    .overlay-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-
-    .hint {
-      margin-top: 8px;
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.5;
-    }
-
-    .collapsed .section,
-    .collapsed .hint,
-    .collapsed #status,
-    .collapsed .progress-wrap {
-      display: none !important;
+    #controlPanel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
     }
   </style>
-
-  <script src="https://cdn.babylonjs.com/babylon.js"></script>
-  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 </head>
-<body>
-  <!-- 画面中央オーバーレイ（ファイル読込進捗 / ドロップ案内） -->
-  <div id="centerOverlay">
-    <div class="overlay-card">
-      <div id="overlayTitle" class="overlay-title">ファイルを読み込み中...</div>
-      <div id="overlayProgressWrap" class="progress-wrap active">
-        <div class="progress-header">
-          <span id="overlayStage">準備中</span>
-          <span id="overlayPercent">0%</span>
-        </div>
-        <div class="progress-bar-bg">
-          <div id="overlayBarFill" class="progress-bar-fill"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 右側調整パネル -->
-  <div id="panel">
-    <div class="panel-header">
-      <span>3DGS Studio View</span>
-      <button id="togglePanelBtn" type="button" style="flex:0 0 auto; padding:3px 9px;">最小化</button>
-    </div>
-
-    <div class="section">
-      <div class="section-title">ファイル読込・出力</div>
-      <div class="row">
-        <input id="fileInput" type="file" accept=".ply,.splat,.spz" />
-      </div>
-      <div id="panelProgressWrap" class="progress-wrap">
-        <div class="progress-header">
-          <span id="panelStage">待機中</span>
-          <span id="panelPercent">0%</span>
-        </div>
-        <div class="progress-bar-bg">
-          <div id="panelBarFill" class="progress-bar-fill"></div>
-        </div>
-      </div>
-      <div class="btn-group">
-        <button id="resetViewBtn" class="primary" type="button">視点リセット (R)</button>
-        <button id="shotBtn" type="button">スナップショット</button>
-      </div>
-      <div id="status">ファイルを選択するか、画面にドロップしてください。</div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">座標補正・表示補助</div>
-      <div class="row">
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input id="flipXCheck" type="checkbox" />
-          <span>上下反転（X軸 180°）</span>
-        </label>
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input id="autoFitCheck" type="checkbox" checked />
-          <span>自動サイズ調整</span>
-        </label>
-      </div>
-      <div class="row">
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input id="axesCheck" type="checkbox" />
-          <span>XYZ軸表示</span>
-        </label>
-        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-          <input id="boundsCheck" type="checkbox" />
-          <span>外枠ボックス</span>
-        </label>
-      </div>
-      <div class="row">
-        <label class="title" for="bgSelect">背景色</label>
-        <select id="bgSelect">
-          <option value="dark" selected>ダーク（#0d1015）</option>
-          <option value="gray">ニュートラルグレー</option>
-          <option value="light">ライト（#e8ecf2）</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="section">
-      <div class="section-title">姿勢・水平レベル微調整</div>
-      <div class="row">
-        <label class="title" for="rotXRange">ピッチ (X)</label>
-        <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" />
-        <span id="rotXVal" class="val">0°</span>
-      </div>
-      <div class="row">
-        <label class="title" for="rotYRange">ヨー (Y)</label>
-        <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" />
-        <span id="rotYVal" class="val">0°</span>
-      </div>
-      <div class="row">
-        <label class="title" for="rotZRange">ロール (Z)</label>
-        <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" />
-        <span id="rotZVal" class="val">0°</span>
-      </div>
-      <div class="row">
-        <label class="title" for="scaleRange">手動倍率</label>
-        <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" />
-        <span id="scaleVal" class="val">1.0x</span>
-      </div>
-      <div class="btn-group">
-        <button id="resetRotBtn" type="button">傾き・倍率をリセット</button>
-      </div>
-    </div>
-
-    <div class="hint">
-      <b>360°モード：</b>ドラッグで見回し / ホイールで画角ズーム<br />
-      <b>移動キー：</b>W A S D（前後左右）・Q / E（上下移動）<br />
-      <b>ショートカット：</b>R 視点リセット / Space パネル開閉
-    </div>
-  </div>
-
-  <!-- 下部 Insta360風 フローティングバー -->
-  <div id="bottomBar">
-    <div class="mode-pills">
-      <button id="modeFirstPersonBtn" class="active" type="button">360°見回し</button>
-      <button id="modeOrbitBtn" type="button">俯瞰オービット</button>
-      <button id="modeTinyPlanetBtn" type="button">リトルプラネット</button>
-    </div>
-
-    <div class="divider"></div>
-
-    <div class="fov-control">
-      <span>画角</span>
-      <input id="fovRange" type="range" min="25" max="125" step="1" value="75" />
-      <span id="fovVal" class="val" style="width:38px;">75°</span>
-    </div>
-
-    <div class="divider"></div>
-
-    <button id="bottomResetBtn" type="button" style="flex:0 0 auto; border-radius:999px; padding:5px 12px;">
-      正面へ戻る
-    </button>
-  </div>
-
+<body class="text-slate-100 select-none">
+  <!-- Full-screen 3D Canvas -->
   <canvas id="renderCanvas"></canvas>
 
+  <!-- Top-Left Minimal 3DSpace HUD Badge -->
+  <header
+    id="topStatusBadge"
+    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-380px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
+  >
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+        水平維持 ON
+      </span>
+      <span id="hudFileName" class="truncate max-w-[240px] font-semibold text-white">
+        デモ空間（3DGS読込待機中）
+      </span>
+      <span class="text-white/20">|</span>
+      <span id="hudTelemetry" class="font-mono text-[11px] text-slate-300 tabular-nums">
+        Yaw 0° / Pitch 0° / FOV 75°
+      </span>
+    </div>
+  </header>
+
+  <!-- Full-screen Drag & Drop Overlay -->
+  <div
+    id="dropOverlay"
+    class="pointer-events-none fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 border-4 border-dashed border-sky-400 p-6 text-center"
+  >
+    <div class="rounded-2xl bg-slate-900/95 px-8 py-6 shadow-2xl border border-white/15">
+      <p class="text-lg sm:text-xl font-bold text-white">
+        3DGSファイルをドロップして読み込み
+      </p>
+      <p class="mt-2 text-xs sm:text-sm text-slate-300">
+        対応形式: .ply / .splat / .spz
+      </p>
+    </div>
+  </div>
+
+  <!-- Centered Translucent Loading Progress Overlay -->
+  <div
+    id="loadingOverlay"
+    class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/60 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-label="ファイル読み込み中"
+  >
+    <div id="loadingOverlayCard" class="w-full max-w-md rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p id="overlayStageText" class="text-sm font-semibold text-sky-300">
+            ファイル読み込み中...
+          </p>
+          <p id="overlayFileName" class="mt-1 truncate text-xs text-slate-300">
+            -
+          </p>
+        </div>
+        <span
+          id="overlayPercentText"
+          class="shrink-0 font-mono text-lg font-bold text-white tabular-nums"
+        >
+          0%
+        </span>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-label="読み込み進捗"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        id="overlayProgressTrack"
+        class="mt-4 h-3 w-full overflow-hidden rounded-full bg-white/10"
+      >
+        <div
+          id="overlayProgressFill"
+          class="h-full w-0 rounded-full bg-gradient-to-r from-sky-400 to-cyan-300 transition-[width] duration-150 ease-out"
+        ></div>
+      </div>
+
+      <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+        <span id="overlayFileSize">0.00 MB</span>
+        <span>しばらくお待ちください</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right-Docked Control Panel -->
+  <aside
+    id="controlPanel"
+    class="overflow-y-auto rounded-2xl p-4 text-xs sm:text-[13px]"
+  >
+    <!-- Panel Header -->
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-block h-2.5 w-2.5 rounded-full bg-sky-400 shrink-0"></span>
+        <h1 class="truncate text-sm font-bold tracking-tight text-white">
+          3DGS 3DSpace Viewer
+        </h1>
+      </div>
+      <button
+        id="togglePanelBtn"
+        type="button"
+        class="shrink-0 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+      >
+        最小化
+      </button>
+    </div>
+
+    <!-- Collapsible Panel Body -->
+    <div id="panelBody" class="mt-3 space-y-3">
+      <!-- Section 1: File Loading & Basic Actions -->
+      <section class="border-t border-white/10 pt-3">
+        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          ファイル読込・出力
+        </h2>
+
+        <input
+          id="fileInput"
+          type="file"
+          accept=".ply,.splat,.spz"
+          class="block w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-slate-200 file:mr-2.5 file:cursor-pointer file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-300 hover:file:bg-sky-500/30"
+        />
+
+        <!-- Compact Progress Bar inside Panel -->
+        <div class="mt-2.5 rounded-xl border border-white/10 bg-black/30 p-2.5">
+          <div class="mb-1.5 flex items-center justify-between text-[11px]">
+            <span id="panelProgressStage" class="text-slate-300">待機中</span>
+            <span id="panelProgressPercent" class="font-mono font-semibold text-sky-300 tabular-nums">
+              0%
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="パネル内読み込み進捗"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="panelProgressTrack"
+            class="h-2 w-full overflow-hidden rounded-full bg-white/10"
+          >
+            <div
+              id="panelProgressFill"
+              class="h-full w-0 rounded-full bg-sky-400 transition-[width] duration-150 ease-out"
+            ></div>
+          </div>
+        </div>
+
+        <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+          <button
+            id="resetViewBtn"
+            type="button"
+            class="rounded-xl bg-sky-400 px-2.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300 active:scale-95 transition"
+          >
+            視点リセット (R)
+          </button>
+          <button
+            id="snapshotBtn"
+            type="button"
+            class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+          >
+            PNG保存
+          </button>
+        </div>
+
+        <!-- Status Box -->
+        <div
+          id="statusBox"
+          role="status"
+          aria-live="polite"
+          class="mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words"
+        >
+          .ply / .splat / .spz を選択するか画面にドロップしてください。
+        </div>
+      </section>
+
+      <!-- Section 2: Navigation Sensitivity & Speed -->
+      <section class="border-t border-white/10 pt-3">
+        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          操作感度・移動速度（水平維持）
+        </h2>
+
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <label for="dragSensRange" class="w-24 shrink-0 text-xs text-slate-300">ドラッグ感度</label>
+            <input id="dragSensRange" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="dragSensVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">ホイール移動速度</label>
+            <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Coordinate & Display Helpers -->
+      <section class="border-t border-white/10 pt-3">
+        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          座標補正・表示補助
+        </h2>
+
+        <div class="grid grid-cols-2 gap-2">
+          <!-- Default UNCHECKED so initial orientation is upright -->
+          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+            <input id="flipXCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+            <span>上下反転（X軸 180°）</span>
+          </label>
+
+          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+            <input id="autoFitCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+            <span>自動サイズ調整</span>
+          </label>
+
+          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+            <input id="axesCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+            <span>XYZ軸表示</span>
+          </label>
+
+          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+            <input id="boundsCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+            <span>外枠ボックス</span>
+          </label>
+        </div>
+
+        <div class="mt-2.5 flex items-center gap-2">
+          <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
+          <select
+            id="bgSelect"
+            class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          >
+            <option value="dark" selected>ダーク（#0e1117）</option>
+            <option value="gray">ニュートラルグレー（#3a404a）</option>
+            <option value="light">ライト（#e8ecf2）</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Section 4: Model Horizon Leveling & Scale Sliders -->
+      <section class="border-t border-white/10 pt-3">
+        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          モデル水平レベル・スケール補正
+        </h2>
+
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <label for="rotXRange" class="w-20 shrink-0 text-xs text-slate-300">ピッチ (X)</label>
+            <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="rotXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="rotYRange" class="w-20 shrink-0 text-xs text-slate-300">ヨー (Y)</label>
+            <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="rotYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="rotZRange" class="w-20 shrink-0 text-xs text-slate-300">ロール (Z)</label>
+            <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="rotZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="scaleRange" class="w-20 shrink-0 text-xs text-slate-300">手動倍率</label>
+            <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+            <span id="scaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+          </div>
+        </div>
+
+        <button
+          id="resetPoseBtn"
+          type="button"
+          class="mt-2.5 w-full rounded-xl border border-white/15 bg-white/10 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+        >
+          モデル補正をリセット
+        </button>
+      </section>
+
+      <!-- Controls Guide -->
+      <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
+        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平は常に維持）<br />
+        <span class="font-semibold text-slate-200">マウスホイール：</span>見ている向きへ水平前進・後退<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ調整 ・ R リセット ・ Space パネル開閉
+      </footer>
+    </div>
+  </aside>
+
+  <!-- Bottom Insta360-Style Floating Pill Bar -->
+  <nav
+    id="bottomPillBar"
+    aria-label="カメラ・画角コントロールバー"
+    class="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-4xl rounded-full px-3.5 py-2 text-xs"
+  >
+    <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+      <!-- FOV Preset Pills -->
+      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="画角プリセット">
+        <button
+          type="button"
+          data-fov="95"
+          class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
+        >
+          広角 95°
+        </button>
+        <button
+          type="button"
+          data-fov="75"
+          class="fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+        >
+          標準 75°
+        </button>
+        <button
+          type="button"
+          data-fov="45"
+          class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
+        >
+          望遠 45°
+        </button>
+      </div>
+
+      <span class="hidden sm:inline-block h-4 w-px bg-white/15"></span>
+
+      <!-- FOV Slider -->
+      <div class="flex items-center gap-2">
+        <label for="fovRange" class="text-slate-300 font-medium">画角</label>
+        <input
+          id="fovRange"
+          type="range"
+          min="25"
+          max="125"
+          step="1"
+          value="75"
+          class="w-24 sm:w-28 cursor-pointer accent-sky-400"
+        />
+        <span id="fovVal" class="w-9 text-right font-mono text-slate-100 tabular-nums">75°</span>
+      </div>
+
+      <span class="hidden md:inline-block h-4 w-px bg-white/15"></span>
+
+      <!-- Concise Control Guide Badge -->
+      <div class="hidden md:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-slate-300">
+        <span class="text-emerald-300 font-semibold">水平維持ON</span>
+        <span class="text-white/25">|</span>
+        <span>左/右ドラッグ: PDF風視点移動</span>
+        <span class="text-white/25">|</span>
+        <span>ホイール: 水平移動</span>
+      </div>
+
+      <!-- Reset View Button -->
+      <button
+        id="bottomResetBtn"
+        type="button"
+        class="rounded-full bg-white/15 px-3 py-1.5 font-semibold text-sky-300 hover:bg-white/25 active:scale-95 transition"
+      >
+        視点リセット (R)
+      </button>
+    </div>
+  </nav>
+
   <script>
-    const TARGET_SIZE = 6.0;
-    const BG_COLORS = {
-      dark: new BABYLON.Color4(0.05, 0.06, 0.08, 1.0),
-      gray: new BABYLON.Color4(0.22, 0.24, 0.28, 1.0),
-      light: new BABYLON.Color4(0.91, 0.93, 0.96, 1.0)
-    };
+    (() => {
+      "use strict";
 
-    const canvas = document.getElementById("renderCanvas");
-    const engine = new BABYLON.Engine(canvas, true, {
-      preserveDrawingBuffer: true,
-      stencil: true
-    });
+      // Target maximum dimension for auto-fitted 3DGS models
+      const TARGET_SIZE = 8.0;
 
-    const ui = {
-      panel: document.getElementById("panel"),
-      togglePanelBtn: document.getElementById("togglePanelBtn"),
-      fileInput: document.getElementById("fileInput"),
-      resetViewBtn: document.getElementById("resetViewBtn"),
-      bottomResetBtn: document.getElementById("bottomResetBtn"),
-      resetRotBtn: document.getElementById("resetRotBtn"),
-      shotBtn: document.getElementById("shotBtn"),
-      status: document.getElementById("status"),
-      flipXCheck: document.getElementById("flipXCheck"),
-      autoFitCheck: document.getElementById("autoFitCheck"),
-      axesCheck: document.getElementById("axesCheck"),
-      boundsCheck: document.getElementById("boundsCheck"),
-      bgSelect: document.getElementById("bgSelect"),
-      rotXRange: document.getElementById("rotXRange"),
-      rotYRange: document.getElementById("rotYRange"),
-      rotZRange: document.getElementById("rotZRange"),
-      scaleRange: document.getElementById("scaleRange"),
-      fovRange: document.getElementById("fovRange"),
-      rotXVal: document.getElementById("rotXVal"),
-      rotYVal: document.getElementById("rotYVal"),
-      rotZVal: document.getElementById("rotZVal"),
-      scaleVal: document.getElementById("scaleVal"),
-      fovVal: document.getElementById("fovVal"),
-      modeFirstPersonBtn: document.getElementById("modeFirstPersonBtn"),
-      modeOrbitBtn: document.getElementById("modeOrbitBtn"),
-      modeTinyPlanetBtn: document.getElementById("modeTinyPlanetBtn"),
-      centerOverlay: document.getElementById("centerOverlay"),
-      overlayTitle: document.getElementById("overlayTitle"),
-      overlayProgressWrap: document.getElementById("overlayProgressWrap"),
-      overlayStage: document.getElementById("overlayStage"),
-      overlayPercent: document.getElementById("overlayPercent"),
-      overlayBarFill: document.getElementById("overlayBarFill"),
-      panelProgressWrap: document.getElementById("panelProgressWrap"),
-      panelStage: document.getElementById("panelStage"),
-      panelPercent: document.getElementById("panelPercent"),
-      panelBarFill: document.getElementById("panelBarFill")
-    };
+      // Supported file extensions
+      const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
 
-    let currentRoot = null;
-    let boundsBoxMesh = null;
-    let axesViewer = null;
-    let fittedRadius = 6.0;
-    let fittedCenter = BABYLON.Vector3.Zero();
-    let currentFileName = "";
-    let viewMode = "firstPerson"; // "firstPerson" | "orbit" | "tinyPlanet"
-    const pressedKeys = new Set();
+      // Pitch clamp (+/- 85 deg) to strictly preserve horizon lock and prevent gimbal flip
+      const MAX_PITCH_RAD = (85 * Math.PI) / 180;
 
-    function setStatus(msg) {
-      ui.status.textContent = msg;
-    }
+      // Background color presets
+      const BG_COLORS = {
+        dark: new BABYLON.Color4(14 / 255, 17 / 255, 23 / 255, 1.0),    // #0e1117
+        gray: new BABYLON.Color4(58 / 255, 64 / 255, 74 / 255, 1.0),    // #3a404a
+        light: new BABYLON.Color4(232 / 255, 236 / 255, 242 / 255, 1.0) // #e8ecf2
+      };
 
-    function setProgress(percent, stageText, showOverlay = true) {
-      const clamped = Math.max(0, Math.min(100, Math.round(percent)));
-      ui.panelProgressWrap.classList.add("active");
-      ui.panelStage.textContent = stageText;
-      ui.panelPercent.textContent = `${clamped}%`;
-      ui.panelBarFill.style.width = `${clamped}%`;
+      // DOM Element References
+      const ui = {
+        canvas: document.getElementById("renderCanvas"),
+        hudFileName: document.getElementById("hudFileName"),
+        hudTelemetry: document.getElementById("hudTelemetry"),
+        dropOverlay: document.getElementById("dropOverlay"),
+        loadingOverlay: document.getElementById("loadingOverlay"),
+        overlayStageText: document.getElementById("overlayStageText"),
+        overlayFileName: document.getElementById("overlayFileName"),
+        overlayFileSize: document.getElementById("overlayFileSize"),
+        overlayPercentText: document.getElementById("overlayPercentText"),
+        overlayProgressTrack: document.getElementById("overlayProgressTrack"),
+        overlayProgressFill: document.getElementById("overlayProgressFill"),
+        controlPanel: document.getElementById("controlPanel"),
+        togglePanelBtn: document.getElementById("togglePanelBtn"),
+        fileInput: document.getElementById("fileInput"),
+        panelProgressStage: document.getElementById("panelProgressStage"),
+        panelProgressPercent: document.getElementById("panelProgressPercent"),
+        panelProgressTrack: document.getElementById("panelProgressTrack"),
+        panelProgressFill: document.getElementById("panelProgressFill"),
+        resetViewBtn: document.getElementById("resetViewBtn"),
+        bottomResetBtn: document.getElementById("bottomResetBtn"),
+        snapshotBtn: document.getElementById("snapshotBtn"),
+        statusBox: document.getElementById("statusBox"),
+        dragSensRange: document.getElementById("dragSensRange"),
+        dragSensVal: document.getElementById("dragSensVal"),
+        moveSpeedRange: document.getElementById("moveSpeedRange"),
+        moveSpeedVal: document.getElementById("moveSpeedVal"),
+        flipXCheck: document.getElementById("flipXCheck"),
+        autoFitCheck: document.getElementById("autoFitCheck"),
+        axesCheck: document.getElementById("axesCheck"),
+        boundsCheck: document.getElementById("boundsCheck"),
+        bgSelect: document.getElementById("bgSelect"),
+        rotXRange: document.getElementById("rotXRange"),
+        rotYRange: document.getElementById("rotYRange"),
+        rotZRange: document.getElementById("rotZRange"),
+        scaleRange: document.getElementById("scaleRange"),
+        rotXVal: document.getElementById("rotXVal"),
+        rotYVal: document.getElementById("rotYVal"),
+        rotZVal: document.getElementById("rotZVal"),
+        scaleVal: document.getElementById("scaleVal"),
+        resetPoseBtn: document.getElementById("resetPoseBtn"),
+        fovRange: document.getElementById("fovRange"),
+        fovVal: document.getElementById("fovVal")
+      };
 
-      if (showOverlay) {
-        ui.centerOverlay.classList.add("active");
-        ui.overlayTitle.textContent = currentFileName
-          ? `読み込み中: ${currentFileName}`
-          : "ファイルを読み込み中...";
-        ui.overlayProgressWrap.classList.add("active");
-        ui.overlayStage.textContent = stageText;
-        ui.overlayPercent.textContent = `${clamped}%`;
-        ui.overlayBarFill.style.width = `${clamped}%`;
-      }
-    }
+      // Babylon & Camera State
+      let engine = null;
+      let scene = null;
+      let camera = null;
 
-    function hideProgress() {
-      ui.centerOverlay.classList.remove("active");
-      setTimeout(() => {
-        ui.panelProgressWrap.classList.remove("active");
-      }, 900);
-    }
+      // Strict horizon-locked camera orientation (Yaw around world Y, Pitch around local X, Roll ALWAYS 0)
+      let currentYaw = 0;
+      let currentPitch = 0;
+      let targetYaw = 0;
+      let targetPitch = 0;
 
-    function degToRad(deg) {
-      return (deg * Math.PI) / 180;
-    }
+      // Smooth inertial horizontal movement velocity (XZ plane)
+      let forwardVelocity = 0;
 
-    function updateLabels() {
-      ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
-      ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
-      ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
-      ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
-      ui.fovVal.textContent = `${ui.fovRange.value}°`;
-    }
+      // Pointer drag state (supports left button === 0, right button === 2, and single-finger touch)
+      let isDragging = false;
+      let activePointerId = null;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
 
-    function disposeVisualHelpers() {
-      if (boundsBoxMesh) {
-        boundsBoxMesh.dispose();
-        boundsBoxMesh = null;
-      }
-      if (axesViewer) {
-        axesViewer.dispose();
-        axesViewer = null;
-      }
-    }
+      // Scene & Model state
+      let demoRoot = null;
+      let currentRoot = null;
+      let axesViewer = null;
+      let boundsBoxMesh = null;
+      let sceneCenter = new BABYLON.Vector3(0, 1.4, 0);
+      let sceneRadius = 6.0;
+      let currentFileName = "";
+      let isLoading = false;
+      let currentProgress = 0;
+      const pressedKeys = new Set();
 
-    function disposeCurrentModel() {
-      if (currentRoot) {
-        currentRoot.dispose(false, true);
-        currentRoot = null;
-      }
-      disposeVisualHelpers();
-    }
-
-    function updateHelpers(scene, minVec, maxVec, centerVec) {
-      disposeVisualHelpers();
-
-      if (ui.axesCheck.checked) {
-        const axisSize = Math.max(fittedRadius * 0.35, 0.8);
-        axesViewer = new BABYLON.AxesViewer(scene, axisSize);
-        axesViewer.xAxis.position.copyFrom(centerVec);
-        axesViewer.yAxis.position.copyFrom(centerVec);
-        axesViewer.zAxis.position.copyFrom(centerVec);
+      /**
+       * Converts degrees to radians.
+       * @param {number} deg
+       * @returns {number}
+       */
+      function degToRad(deg) {
+        return (deg * Math.PI) / 180;
       }
 
-      if (ui.boundsCheck.checked && currentRoot) {
-        const sizeVec = maxVec.subtract(minVec);
-        boundsBoxMesh = BABYLON.MeshBuilder.CreateBox(
-          "boundsBox",
-          {
-            width: Math.max(sizeVec.x, 0.01),
-            height: Math.max(sizeVec.y, 0.01),
-            depth: Math.max(sizeVec.z, 0.01)
-          },
+      /**
+       * Clamps a numeric value between min and max.
+       * @param {number} val
+       * @param {number} min
+       * @param {number} max
+       * @returns {number}
+       */
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      /**
+       * Updates status message inside the right control panel.
+       * @param {string} msg
+       */
+      function setStatus(msg) {
+        ui.statusBox.textContent = msg;
+      }
+
+      /**
+       * Updates both the centered overlay progress bar and the panel progress bar.
+       * @param {number} percent - 0 to 100
+       * @param {string} stageText
+       */
+      function updateProgress(percent, stageText) {
+        const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
+        currentProgress = pct;
+
+        ui.overlayProgressFill.style.width = `${pct}%`;
+        ui.overlayPercentText.textContent = `${pct}%`;
+        ui.overlayProgressTrack.setAttribute("aria-valuenow", String(pct));
+        if (stageText) ui.overlayStageText.textContent = stageText;
+
+        ui.panelProgressFill.style.width = `${pct}%`;
+        ui.panelProgressPercent.textContent = `${pct}%`;
+        ui.panelProgressTrack.setAttribute("aria-valuenow", String(pct));
+        if (stageText) ui.panelProgressStage.textContent = stageText;
+      }
+
+      /**
+       * Shows or hides the centered translucent file loading overlay.
+       * @param {boolean} visible
+       * @param {string} [fileName]
+       * @param {string} [sizeText]
+       */
+      function setLoadingOverlayVisible(visible, fileName, sizeText) {
+        if (visible) {
+          if (fileName) ui.overlayFileName.textContent = fileName;
+          if (sizeText) ui.overlayFileSize.textContent = sizeText;
+          ui.loadingOverlay.classList.remove("hidden");
+          ui.loadingOverlay.classList.add("flex");
+        } else {
+          ui.loadingOverlay.classList.add("hidden");
+          ui.loadingOverlay.classList.remove("flex");
+        }
+      }
+
+      /**
+       * Updates numeric slider labels and active FOV preset button styling.
+       */
+      function updateUIReadouts() {
+        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
+        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
+        ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
+        ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
+        ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
+        ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
+
+        const fovDeg = Number(ui.fovRange.value);
+        ui.fovVal.textContent = `${fovDeg}°`;
+
+        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
+          const isMatch = Number(btn.dataset.fov) === fovDeg;
+          btn.className = isMatch
+            ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+      }
+
+      /**
+       * Updates the top-left HUD telemetry readout.
+       */
+      function updateTelemetryHud() {
+        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
+        const normalizedYaw = ((yawDeg + 540) % 360) - 180;
+        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
+        const fovDeg = Number(ui.fovRange.value);
+        ui.hudTelemetry.textContent = `Yaw ${normalizedYaw}° / Pitch ${pitchDeg}° / FOV ${fovDeg}°`;
+      }
+
+      /**
+       * Toggles panel collapse/expand state.
+       */
+      function togglePanelCollapse() {
+        ui.controlPanel.classList.toggle("collapsed");
+        const isCollapsed = ui.controlPanel.classList.contains("collapsed");
+        ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
+      }
+
+      /**
+       * Creates a lightweight built-in 3D spatial reference environment on startup
+       * so the user can immediately experience horizon-locked PDF drag and wheel movement.
+       */
+      function createDemoSpatialEnvironment() {
+        if (!scene) return;
+        disposeDemoSpatialEnvironment();
+
+        demoRoot = new BABYLON.TransformNode("demoSpatialRoot", scene);
+
+        // Subtle circular floor grid lines
+        const gridLines = [];
+        const gridExtent = 14;
+        const step = 2;
+        for (let i = -gridExtent; i <= gridExtent; i += step) {
+          gridLines.push([
+            new BABYLON.Vector3(i, 0, -gridExtent),
+            new BABYLON.Vector3(i, 0, gridExtent)
+          ]);
+          gridLines.push([
+            new BABYLON.Vector3(-gridExtent, 0, i),
+            new BABYLON.Vector3(gridExtent, 0, i)
+          ]);
+        }
+        const gridSystem = BABYLON.MeshBuilder.CreateLineSystem(
+          "demoFloorGrid",
+          { lines: gridLines },
           scene
         );
-        boundsBoxMesh.position.copyFrom(centerVec);
-        const mat = new BABYLON.StandardMaterial("boundsMat", scene);
-        mat.wireframe = true;
-        mat.emissiveColor = new BABYLON.Color3(0.22, 0.74, 0.97);
-        mat.disableLighting = true;
-        boundsBoxMesh.material = mat;
-      }
-    }
+        gridSystem.color = new BABYLON.Color3(0.22, 0.30, 0.42);
+        gridSystem.alpha = 0.45;
+        gridSystem.parent = demoRoot;
 
-    function updateModeButtons() {
-      ui.modeFirstPersonBtn.classList.toggle("active", viewMode === "firstPerson");
-      ui.modeOrbitBtn.classList.toggle("active", viewMode === "orbit");
-      ui.modeTinyPlanetBtn.classList.toggle("active", viewMode === "tinyPlanet");
-    }
-
-    function applyViewMode(camera, mode, resetAngle = true) {
-      viewMode = mode;
-      updateModeButtons();
-
-      // Insta360風の滑らかな慣性
-      camera.inertia = 0.88;
-      camera.panningInertia = 0.85;
-
-      if (mode === "firstPerson") {
-        // 一人称360°見回しモード：カメラを中心付近に置き、ドラッグした方向へ視線が動く
-        camera.lowerRadiusLimit = 0.01;
-        camera.upperRadiusLimit = Math.max(fittedRadius * 3, 15);
-        camera.angularSensibilityX = -1100;
-        camera.angularSensibilityY = -1100;
-        camera.wheelPrecision = 80;
-        camera.panningSensibility = 600;
-
-        if (resetAngle) {
-          camera.setTarget(fittedCenter);
-          camera.radius = 0.03;
-          camera.alpha = Math.PI / 2;
-          camera.beta = Math.PI / 2;
-          ui.fovRange.value = "75";
+        // Horizon ring at eye level (y = 1.5) to visually demonstrate strict horizon lock
+        const ringPoints = [];
+        const ringRadius = 10;
+        const segments = 72;
+        for (let s = 0; s <= segments; s++) {
+          const theta = (s / segments) * Math.PI * 2;
+          ringPoints.push(
+            new BABYLON.Vector3(
+              Math.cos(theta) * ringRadius,
+              1.5,
+              Math.sin(theta) * ringRadius
+            )
+          );
         }
-      } else if (mode === "orbit") {
-        // 外側から俯瞰するオービットモード
-        camera.lowerRadiusLimit = Math.max(fittedRadius * 0.05, 0.05);
-        camera.upperRadiusLimit = Math.max(fittedRadius * 12, 50);
-        camera.angularSensibilityX = 1000;
-        camera.angularSensibilityY = 1000;
-        camera.wheelPrecision = Math.max(10, 110 / Math.max(fittedRadius, 1));
-        camera.panningSensibility = 800;
-
-        if (resetAngle) {
-          camera.setTarget(fittedCenter);
-          camera.radius = fittedRadius;
-          camera.alpha = Math.PI / 2;
-          camera.beta = Math.PI / 2.6;
-          ui.fovRange.value = "55";
-        }
-      } else if (mode === "tinyPlanet") {
-        // リトルプラネット風（超広角＋真上俯瞰）
-        camera.lowerRadiusLimit = Math.max(fittedRadius * 0.05, 0.05);
-        camera.upperRadiusLimit = Math.max(fittedRadius * 12, 50);
-        camera.angularSensibilityX = 1000;
-        camera.angularSensibilityY = 1000;
-        camera.wheelPrecision = Math.max(10, 110 / Math.max(fittedRadius, 1));
-        camera.panningSensibility = 800;
-
-        camera.setTarget(fittedCenter);
-        camera.radius = fittedRadius * 0.85;
-        camera.alpha = Math.PI / 2;
-        camera.beta = 0.06;
-        ui.fovRange.value = "120";
-      }
-
-      updateLabels();
-      camera.fov = degToRad(Number(ui.fovRange.value));
-    }
-
-    function applyTransformsAndFitCamera(scene, camera, resetCamera = false) {
-      updateLabels();
-      camera.fov = degToRad(Number(ui.fovRange.value));
-
-      if (!currentRoot) {
-        updateHelpers(scene, BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero());
-        return;
-      }
-
-      // 初期状態は上下反転なし（チェック時のみ180°回転）
-      const flipRad = ui.flipXCheck.checked ? Math.PI : 0;
-      const rx = degToRad(Number(ui.rotXRange.value));
-      const ry = degToRad(Number(ui.rotYRange.value));
-      const rz = degToRad(Number(ui.rotZRange.value));
-      const manualScale = Number(ui.scaleRange.value);
-
-      currentRoot.rotationQuaternion = null;
-      currentRoot.scaling = new BABYLON.Vector3(1, 1, 1);
-      currentRoot.rotation = new BABYLON.Vector3(flipRad + rx, ry, rz);
-      currentRoot.computeWorldMatrix(true);
-
-      if (ui.autoFitCheck.checked) {
-        const rawBounds = currentRoot.getHierarchyBoundingVectors(true);
-        const rawSize = rawBounds.max.subtract(rawBounds.min);
-        const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
-        const autoScale = maxDim > 0 && Number.isFinite(maxDim) ? TARGET_SIZE / maxDim : 1.0;
-        currentRoot.scaling = new BABYLON.Vector3.One().scale(autoScale * manualScale);
-      } else {
-        currentRoot.scaling = new BABYLON.Vector3.One().scale(manualScale);
-      }
-
-      currentRoot.computeWorldMatrix(true);
-      const bounds = currentRoot.getHierarchyBoundingVectors(true);
-      const size = bounds.max.subtract(bounds.min);
-      const center = bounds.min.add(bounds.max).scale(0.5);
-      const diag = size.length();
-
-      if (Number.isFinite(diag) && diag > 0.0001) {
-        fittedCenter = center;
-        fittedRadius = Math.max(diag * 0.7, 1.5);
-      } else {
-        fittedCenter = BABYLON.Vector3.Zero();
-        fittedRadius = 6.0;
-      }
-
-      camera.minZ = 0.005;
-      camera.maxZ = Math.max(fittedRadius * 60, 1000);
-
-      if (resetCamera) {
-        applyViewMode(camera, viewMode, true);
-      }
-
-      updateHelpers(scene, bounds.min, bounds.max, fittedCenter);
-    }
-
-    function readFileAsArrayBufferWithProgress(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onprogress = (evt) => {
-          if (evt.lengthComputable && evt.total > 0) {
-            const pct = (evt.loaded / evt.total) * 50; // 0〜50%
-            setProgress(pct, "ファイルデータを読み込み中...", true);
-          }
-        };
-        reader.onload = () => {
-          setProgress(50, "3Dガウスデータを解析中...", true);
-          resolve(reader.result);
-        };
-        reader.onerror = () => reject(reader.error || new Error("ファイル読み込みに失敗しました"));
-        reader.readAsArrayBuffer(file);
-      });
-    }
-
-    async function load3DGSFile(scene, camera, file) {
-      if (!file) return;
-
-      const ext = file.name.includes(".")
-        ? "." + file.name.split(".").pop().toLowerCase()
-        : ".ply";
-
-      currentFileName = file.name;
-      setStatus(`読み込み中: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`);
-      setProgress(2, "ファイルを確認中...", true);
-      disposeCurrentModel();
-
-      let blobUrl = null;
-      try {
-        const buffer = await readFileAsArrayBufferWithProgress(file);
-        const blob = new Blob([buffer]);
-        blobUrl = URL.createObjectURL(blob);
-
-        const result = await BABYLON.SceneLoader.ImportMeshAsync(
-          "",
-          "",
-          blobUrl,
-          scene,
-          (evt) => {
-            if (evt.lengthComputable && evt.total > 0) {
-              const pct = 50 + (evt.loaded / evt.total) * 45; // 50〜95%
-              setProgress(pct, "スプラット構築中...", true);
-            }
-          },
-          ext
+        const horizonRing = BABYLON.MeshBuilder.CreateLines(
+          "demoHorizonRing",
+          { points: ringPoints },
+          scene
         );
+        horizonRing.color = new BABYLON.Color3(0.22, 0.74, 0.97);
+        horizonRing.alpha = 0.55;
+        horizonRing.parent = demoRoot;
 
-        setProgress(98, "カメラと空間をセットアップ中...", true);
+        // Surrounding spatial reference pillars at N / E / S / W
+        const markers = [
+          { pos: new BABYLON.Vector3(0, 1.5, 8), color: new BABYLON.Color3(0.22, 0.74, 0.97) },  // North (Forward)
+          { pos: new BABYLON.Vector3(8, 1.5, 0), color: new BABYLON.Color3(0.30, 0.85, 0.65) },  // East
+          { pos: new BABYLON.Vector3(0, 1.5, -8), color: new BABYLON.Color3(0.95, 0.55, 0.35) }, // South
+          { pos: new BABYLON.Vector3(-8, 1.5, 0), color: new BABYLON.Color3(0.75, 0.55, 0.98) } // West
+        ];
 
-        const root = new BABYLON.TransformNode("gsRoot", scene);
-        for (const mesh of result.meshes) {
-          if (!mesh.parent) {
-            mesh.parent = root;
-          }
-        }
-        currentRoot = root;
-
-        applyTransformsAndFitCamera(scene, camera, true);
-        setProgress(100, "完了", true);
-        setStatus(`表示中: ${file.name}（メッシュ数: ${result.meshes.length}）`);
-      } catch (err) {
-        console.error("3DGS読み込みエラー:", err);
-        setStatus(`読み込みエラー: ${err?.message || err}`);
-      } finally {
-        if (blobUrl) URL.revokeObjectURL(blobUrl);
-        hideProgress();
-      }
-    }
-
-    const createScene = () => {
-      const scene = new BABYLON.Scene(engine);
-      scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
-
-      const camera = new BABYLON.ArcRotateCamera(
-        "camera",
-        Math.PI / 2,
-        Math.PI / 2,
-        0.03,
-        BABYLON.Vector3.Zero(),
-        scene
-      );
-      camera.attachControl(canvas, true);
-
-      // 一人称モード時はホイールで画角（FOV）をスムーズにズームする
-      canvas.addEventListener(
-        "wheel",
-        (e) => {
-          if (viewMode === "firstPerson") {
-            e.preventDefault();
-            const currentFov = Number(ui.fovRange.value);
-            const nextFov = Math.max(25, Math.min(125, currentFov + Math.sign(e.deltaY) * 4));
-            ui.fovRange.value = String(nextFov);
-            updateLabels();
-            camera.fov = degToRad(nextFov);
-          }
-        },
-        { passive: false }
-      );
-
-      new BABYLON.HemisphericLight("light", new BABYLON.Vector3(0, 1, 0), scene);
-
-      // WASD / 矢印 / Q・E での空間移動
-      scene.onBeforeRenderObservable.add(() => {
-        if (pressedKeys.size === 0) return;
-
-        const moveSpeed = Math.max(fittedRadius * 0.012, 0.02);
-        const forward = camera.getDirection(BABYLON.Axis.Z);
-        forward.y = 0;
-        if (forward.lengthSquared() > 0.0001) forward.normalize();
-
-        const right = camera.getDirection(BABYLON.Axis.X);
-        right.y = 0;
-        if (right.lengthSquared() > 0.0001) right.normalize();
-
-        const delta = BABYLON.Vector3.Zero();
-        if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) delta.addInPlace(forward);
-        if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) delta.subtractInPlace(forward);
-        if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) delta.addInPlace(right);
-        if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) delta.subtractInPlace(right);
-        if (pressedKeys.has("KeyE")) delta.y += 1;
-        if (pressedKeys.has("KeyQ")) delta.y -= 1;
-
-        if (delta.lengthSquared() > 0) {
-          delta.normalize().scaleInPlace(moveSpeed);
-          camera.target.addInPlace(delta);
-        }
-      });
-
-      // イベント登録
-      ui.fileInput.addEventListener("change", (event) => {
-        const file = event.target.files?.[0];
-        if (file) load3DGSFile(scene, camera, file);
-      });
-
-      ui.modeFirstPersonBtn.addEventListener("click", () => applyViewMode(camera, "firstPerson", true));
-      ui.modeOrbitBtn.addEventListener("click", () => applyViewMode(camera, "orbit", true));
-      ui.modeTinyPlanetBtn.addEventListener("click", () => applyViewMode(camera, "tinyPlanet", true));
-
-      const onTransformOrHelperChange = () => applyTransformsAndFitCamera(scene, camera, false);
-      ui.flipXCheck.addEventListener("change", onTransformOrHelperChange);
-      ui.autoFitCheck.addEventListener("change", onTransformOrHelperChange);
-      ui.axesCheck.addEventListener("change", onTransformOrHelperChange);
-      ui.boundsCheck.addEventListener("change", onTransformOrHelperChange);
-      ui.rotXRange.addEventListener("input", onTransformOrHelperChange);
-      ui.rotYRange.addEventListener("input", onTransformOrHelperChange);
-      ui.rotZRange.addEventListener("input", onTransformOrHelperChange);
-      ui.scaleRange.addEventListener("input", onTransformOrHelperChange);
-      ui.fovRange.addEventListener("input", onTransformOrHelperChange);
-
-      ui.bgSelect.addEventListener("change", () => {
-        scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
-      });
-
-      ui.resetRotBtn.addEventListener("click", () => {
-        ui.rotXRange.value = "0";
-        ui.rotYRange.value = "0";
-        ui.rotZRange.value = "0";
-        ui.scaleRange.value = "1.0";
-        applyTransformsAndFitCamera(scene, camera, true);
-      });
-
-      const resetView = () => applyViewMode(camera, viewMode, true);
-      ui.resetViewBtn.addEventListener("click", resetView);
-      ui.bottomResetBtn.addEventListener("click", resetView);
-
-      ui.shotBtn.addEventListener("click", () => {
-        BABYLON.ScreenshotTools.CreateScreenshot(engine, camera, { precision: 1 }, (dataUrl) => {
-          const a = document.createElement("a");
-          const base = currentFileName ? currentFileName.replace(/\.[^.]+$/, "") : "3dgs_view";
-          a.href = dataUrl;
-          a.download = `${base}_snapshot.png`;
-          a.click();
+        markers.forEach((m, idx) => {
+          const pillar = BABYLON.MeshBuilder.CreateCylinder(
+            `demoPillar_${idx}`,
+            { height: 3.0, diameter: 0.24, tessellation: 16 },
+            scene
+          );
+          pillar.position.copyFrom(m.pos);
+          const mat = new BABYLON.StandardMaterial(`demoPillarMat_${idx}`, scene);
+          mat.emissiveColor = m.color;
+          mat.disableLighting = true;
+          mat.alpha = 0.75;
+          pillar.material = mat;
+          pillar.parent = demoRoot;
         });
-      });
 
-      ui.togglePanelBtn.addEventListener("click", () => {
-        ui.panel.classList.toggle("collapsed");
-        ui.togglePanelBtn.textContent = ui.panel.classList.contains("collapsed")
-          ? "展開"
-          : "最小化";
-      });
+        sceneCenter = new BABYLON.Vector3(0, 1.5, 0);
+        sceneRadius = 8.0;
+      }
 
-      // ドラッグ＆ドロップ
-      let dragCounter = 0;
-      window.addEventListener("dragenter", (e) => {
-        e.preventDefault();
-        dragCounter++;
-        ui.overlayTitle.textContent = "ここに3DGSファイルをドロップして読み込み";
-        ui.overlayProgressWrap.classList.remove("active");
-        ui.centerOverlay.classList.add("active");
-      });
-
-      window.addEventListener("dragover", (e) => e.preventDefault());
-
-      window.addEventListener("dragleave", (e) => {
-        e.preventDefault();
-        dragCounter = Math.max(0, dragCounter - 1);
-        if (dragCounter === 0) {
-          ui.centerOverlay.classList.remove("active");
+      /**
+       * Disposes the built-in startup demo environment when a 3DGS file is loaded.
+       */
+      function disposeDemoSpatialEnvironment() {
+        if (demoRoot) {
+          demoRoot.dispose(false, true);
+          demoRoot = null;
         }
-      });
+      }
 
-      window.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dragCounter = 0;
-        ui.centerOverlay.classList.remove("active");
-        const file = e.dataTransfer?.files?.[0];
-        if (file) load3DGSFile(scene, camera, file);
-      });
+      /**
+       * Disposes XYZ axes viewer and wireframe bounding box.
+       */
+      function disposeHelpers() {
+        if (axesViewer) {
+          axesViewer.dispose();
+          axesViewer = null;
+        }
+        if (boundsBoxMesh) {
+          boundsBoxMesh.dispose();
+          boundsBoxMesh = null;
+        }
+      }
 
-      // キーボード入力
-      window.addEventListener("keydown", (e) => {
-        const tag = document.activeElement?.tagName?.toLowerCase();
-        if (tag === "input" || tag === "select" || tag === "textarea") return;
+      /**
+       * Disposes currently loaded 3DGS model and helpers.
+       */
+      function disposeCurrentModel() {
+        if (currentRoot) {
+          currentRoot.dispose(false, true);
+          currentRoot = null;
+        }
+        disposeHelpers();
+      }
 
-        pressedKeys.add(e.code);
+      /**
+       * Updates XYZ axes and wireframe bounding box helpers.
+       * @param {BABYLON.Vector3} minVec
+       * @param {BABYLON.Vector3} maxVec
+       * @param {BABYLON.Vector3} centerVec
+       */
+      function updateHelpers(minVec, maxVec, centerVec) {
+        disposeHelpers();
+        if (!scene) return;
 
-        if (e.code === "KeyR") {
-          resetView();
-        } else if (e.code === "Space") {
+        if (ui.axesCheck.checked) {
+          const axisSize = Math.max(sceneRadius * 0.3, 0.8);
+          axesViewer = new BABYLON.AxesViewer(scene, axisSize);
+          axesViewer.xAxis.position.copyFrom(centerVec);
+          axesViewer.yAxis.position.copyFrom(centerVec);
+          axesViewer.zAxis.position.copyFrom(centerVec);
+        }
+
+        if (ui.boundsCheck.checked && currentRoot) {
+          const sizeVec = maxVec.subtract(minVec);
+          boundsBoxMesh = BABYLON.MeshBuilder.CreateBox(
+            "boundsWireBox",
+            {
+              width: Math.max(sizeVec.x, 0.01),
+              height: Math.max(sizeVec.y, 0.01),
+              depth: Math.max(sizeVec.z, 0.01)
+            },
+            scene
+          );
+          boundsBoxMesh.position.copyFrom(centerVec);
+          const mat = new BABYLON.StandardMaterial("boundsWireMat", scene);
+          mat.wireframe = true;
+          mat.emissiveColor = new BABYLON.Color3(0.22, 0.74, 0.97);
+          mat.disableLighting = true;
+          boundsBoxMesh.material = mat;
+        }
+      }
+
+      /**
+       * Resets camera position to the center of the scene and levels yaw/pitch with zero roll.
+       */
+      function resetCameraView() {
+        if (!camera) return;
+        camera.position.copyFrom(sceneCenter);
+        currentYaw = 0;
+        currentPitch = 0;
+        targetYaw = 0;
+        targetPitch = 0;
+        forwardVelocity = 0;
+
+        camera.rotationQuaternion = null;
+        camera.rotation.set(0, 0, 0);
+        updateTelemetryHud();
+      }
+
+      /**
+       * Applies model orientation leveling, auto-scaling, manual scale, FOV, and camera reset.
+       * @param {boolean} resetCamera
+       */
+      function applyTransformsAndFit(resetCamera = false) {
+        updateUIReadouts();
+        if (!camera || !scene) return;
+
+        camera.fov = degToRad(Number(ui.fovRange.value));
+
+        if (!currentRoot) {
+          updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
+          if (resetCamera) {
+            resetCameraView();
+          }
+          return;
+        }
+
+        // Initial orientation is upright (flipXCheck unchecked by default)
+        const flipRad = ui.flipXCheck.checked ? Math.PI : 0;
+        const rx = degToRad(Number(ui.rotXRange.value));
+        const ry = degToRad(Number(ui.rotYRange.value));
+        const rz = degToRad(Number(ui.rotZRange.value));
+        const manualScale = Number(ui.scaleRange.value);
+
+        currentRoot.rotationQuaternion = null;
+        currentRoot.scaling = new BABYLON.Vector3(1, 1, 1);
+        currentRoot.rotation = new BABYLON.Vector3(flipRad + rx, ry, rz);
+        currentRoot.computeWorldMatrix(true);
+
+        if (ui.autoFitCheck.checked) {
+          const rawBounds = currentRoot.getHierarchyBoundingVectors(true);
+          const rawSize = rawBounds.max.subtract(rawBounds.min);
+          const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+          const autoScale =
+            maxDim > 0 && Number.isFinite(maxDim) ? TARGET_SIZE / maxDim : 1.0;
+          currentRoot.scaling = BABYLON.Vector3.One().scale(autoScale * manualScale);
+        } else {
+          currentRoot.scaling = BABYLON.Vector3.One().scale(manualScale);
+        }
+
+        currentRoot.computeWorldMatrix(true);
+        const bounds = currentRoot.getHierarchyBoundingVectors(true);
+        const size = bounds.max.subtract(bounds.min);
+        const center = bounds.min.add(bounds.max).scale(0.5);
+        const diag = size.length();
+
+        if (Number.isFinite(diag) && diag > 0.0001) {
+          sceneCenter = center;
+          sceneRadius = Math.max(diag * 0.65, 1.5);
+        } else {
+          sceneCenter = new BABYLON.Vector3(0, 1.5, 0);
+          sceneRadius = 6.0;
+        }
+
+        camera.minZ = 0.01;
+        camera.maxZ = Math.max(sceneRadius * 80, 1000);
+
+        if (resetCamera) {
+          resetCameraView();
+        }
+
+        updateHelpers(bounds.min, bounds.max, sceneCenter);
+      }
+
+      /**
+       * Exports a PNG screenshot of the current view.
+       */
+      function exportSnapshot() {
+        if (!engine || !camera) return;
+        try {
+          BABYLON.ScreenshotTools.CreateScreenshot(
+            engine,
+            camera,
+            { precision: 1 },
+            (dataUrl) => {
+              const a = document.createElement("a");
+              const base = currentFileName
+                ? currentFileName.replace(/\.[^.]+$/, "")
+                : "3dgs_3dspace_view";
+              a.href = dataUrl;
+              a.download = `${base}_snapshot.png`;
+              a.click();
+            }
+          );
+        } catch (err) {
+          console.error("スナップショット保存エラー:", err);
+          setStatus("PNG保存に失敗しました。");
+        }
+      }
+
+      /**
+       * Reads a local File into an ArrayBuffer with progress reporting (0% -> 50%).
+       * @param {File} file
+       * @returns {Promise<ArrayBuffer>}
+       */
+      function readFileAsArrayBufferWithProgress(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+
+          reader.onprogress = (ev) => {
+            if (ev.lengthComputable && ev.total > 0) {
+              const pct = (ev.loaded / ev.total) * 50;
+              updateProgress(pct, "ファイル読み込み中...");
+            } else {
+              updateProgress(Math.min(45, currentProgress + 5), "ファイル読み込み中...");
+            }
+          };
+
+          reader.onload = () => {
+            updateProgress(50, "3DGSデータ解析中...");
+            resolve(reader.result);
+          };
+
+          reader.onerror = () => {
+            reject(reader.error || new Error("ファイルの読み込みに失敗しました。"));
+          };
+
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      /**
+       * Loads a .ply / .splat / .spz file into the Babylon.js scene with progress tracking.
+       * @param {File} file
+       */
+      async function load3DGSFile(file) {
+        if (!file || isLoading || !scene) return;
+
+        const dotIdx = file.name.lastIndexOf(".");
+        const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+        if (!SUPPORTED_EXTS.has(ext)) {
+          setStatus(`未対応の拡張子です: ${file.name}（.ply / .splat / .spz を選択してください）`);
+          return;
+        }
+
+        isLoading = true;
+        currentFileName = file.name;
+        const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+
+        setLoadingOverlayVisible(true, file.name, sizeMBText);
+        updateProgress(0, "ファイル読み込み中...");
+        setStatus(`読み込み中: ${file.name} (${sizeMBText})`);
+        ui.hudFileName.textContent = file.name;
+
+        disposeDemoSpatialEnvironment();
+        disposeCurrentModel();
+
+        let blobUrl = null;
+        let fallbackTimer = null;
+
+        try {
+          // Stage 1: FileReader (0% -> 50%)
+          const arrayBuffer = await readFileAsArrayBufferWithProgress(file);
+          const blob = new Blob([arrayBuffer]);
+          blobUrl = URL.createObjectURL(blob);
+
+          fallbackTimer = window.setInterval(() => {
+            if (currentProgress < 92) {
+              updateProgress(currentProgress + 2, "3DGSデータ解析中...");
+            }
+          }, 180);
+
+          // Stage 2: SceneLoader (50% -> 95%)
+          const result = await BABYLON.SceneLoader.ImportMeshAsync(
+            "",
+            "",
+            blobUrl,
+            scene,
+            (ev) => {
+              if (ev && ev.lengthComputable && ev.total > 0) {
+                const pct = 50 + (ev.loaded / ev.total) * 45;
+                updateProgress(pct, "3DGSデータ解析中...");
+              } else if (currentProgress < 90) {
+                updateProgress(currentProgress + 3, "3DGSデータ解析中...");
+              }
+            },
+            ext
+          );
+
+          if (fallbackTimer) {
+            window.clearInterval(fallbackTimer);
+            fallbackTimer = null;
+          }
+
+          // Stage 3: Scene setup & normalization (95% -> 100%)
+          updateProgress(96, "空間セットアップ中...");
+
+          const root = new BABYLON.TransformNode("gsRoot", scene);
+          for (const mesh of result.meshes) {
+            if (!mesh.parent) {
+              mesh.parent = root;
+            }
+          }
+          currentRoot = root;
+
+          applyTransformsAndFit(true);
+          updateProgress(100, "読み込み完了");
+          setStatus(`表示中: ${file.name}（${sizeMBText} / メッシュ数: ${result.meshes.length}）`);
+
+          await new Promise((resolve) => window.setTimeout(resolve, 320));
+          setLoadingOverlayVisible(false);
+        } catch (err) {
+          console.error("3DGS読み込みエラー:", err);
+          if (fallbackTimer) {
+            window.clearInterval(fallbackTimer);
+            fallbackTimer = null;
+          }
+          disposeCurrentModel();
+          createDemoSpatialEnvironment();
+          updateProgress(0, "読み込みエラー");
+          setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`);
+          setLoadingOverlayVisible(false);
+        } finally {
+          if (blobUrl) {
+            URL.revokeObjectURL(blobUrl);
+          }
+          isLoading = false;
+        }
+      }
+
+      /**
+       * Binds custom Insta360 3DSpace pointer & wheel controls to the canvas:
+       * - Left drag (button 0) AND Right drag (button 2): identical PDF hand-tool drag look rotation
+       * - Strict horizon lock: only yaw & pitch change, roll is locked to 0
+       * - Mouse wheel: strictly horizontal forward/backward movement along XZ plane (Y locked)
+       */
+      function bindInsta360CameraControls() {
+        const canvas = ui.canvas;
+
+        // Prevent browser right-click context menu on canvas so right-drag works seamlessly
+        canvas.addEventListener("contextmenu", (e) => {
           e.preventDefault();
-          ui.panel.classList.toggle("collapsed");
-          ui.togglePanelBtn.textContent = ui.panel.classList.contains("collapsed")
-            ? "展開"
-            : "最小化";
-        }
-      });
+        });
 
-      window.addEventListener("keyup", (e) => {
-        pressedKeys.delete(e.code);
-      });
+        canvas.addEventListener("pointerdown", (e) => {
+          // Accept Left Mouse Button (0), Right Mouse Button (2), or Touch
+          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) {
+            return;
+          }
+          isDragging = true;
+          activePointerId = e.pointerId;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+          canvas.classList.add("grabbing");
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // Ignore capture failure on synthetic events
+          }
+        });
 
-      window.addEventListener("blur", () => pressedKeys.clear());
+        window.addEventListener("pointermove", (e) => {
+          if (!isDragging || e.pointerId !== activePointerId) return;
 
-      applyViewMode(camera, "firstPerson", true);
-      return scene;
-    };
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
 
-    const scene = createScene();
-    engine.runRenderLoop(() => scene.render());
-    window.addEventListener("resize", () => engine.resize());
+          // Scale rotation sensitivity proportionally to current FOV & user sensitivity slider
+          const fovFactor = Number(ui.fovRange.value) / 75;
+          const userSens = Number(ui.dragSensRange.value);
+          const baseRadPerPx = 0.0028 * fovFactor * userSens;
+
+          // PDF-style "grab and pull" panning/rotation:
+          // Dragging right (dx > 0) pulls the scene right -> camera looks left (targetYaw decreases)
+          // Dragging down  (dy > 0) pulls the scene down  -> camera looks up   (targetPitch decreases)
+          targetYaw -= dx * baseRadPerPx;
+          targetPitch = clamp(
+            targetPitch - dy * baseRadPerPx,
+            -MAX_PITCH_RAD,
+            MAX_PITCH_RAD
+          );
+        });
+
+        const endPointerDrag = (e) => {
+          if (!isDragging) return;
+          if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+
+          isDragging = false;
+          if (activePointerId !== null) {
+            try {
+              canvas.releasePointerCapture(activePointerId);
+            } catch (_) {
+              // Ignore if already released
+            }
+          }
+          activePointerId = null;
+          canvas.classList.remove("grabbing");
+        };
+
+        window.addEventListener("pointerup", endPointerDrag);
+        window.addEventListener("pointercancel", endPointerDrag);
+        window.addEventListener("blur", () => endPointerDrag(null));
+
+        // Mouse wheel = strictly horizontal movement (forward/backward on XZ plane, Y locked)
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+
+            // Normalize wheel delta across mouse notch vs trackpad pixels
+            let normalizedDelta = e.deltaY;
+            if (e.deltaMode === 1) {
+              normalizedDelta *= 32;
+            } else if (e.deltaMode === 2) {
+              normalizedDelta *= 400;
+            }
+            normalizedDelta = clamp(normalizedDelta, -180, 180);
+
+            const speedMult = Number(ui.moveSpeedRange.value);
+            const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
+
+            // Scroll up (deltaY < 0) => move forward (+), Scroll down (deltaY > 0) => move backward (-)
+            forwardVelocity += (-normalizedDelta / 100) * stepScale;
+          },
+          { passive: false }
+        );
+      }
+
+      /**
+       * Initializes Babylon.js engine, scene, horizon-locked FreeCamera, and UI bindings.
+       */
+      function initViewer() {
+        engine = new BABYLON.Engine(ui.canvas, true, {
+          preserveDrawingBuffer: true,
+          stencil: true
+        });
+
+        scene = new BABYLON.Scene(engine);
+        scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+
+        // FreeCamera with explicit manual Euler Yaw/Pitch and Roll strictly locked to 0
+        camera = new BABYLON.FreeCamera(
+          "insta360SpaceCamera",
+          new BABYLON.Vector3(0, 1.5, 0),
+          scene
+        );
+        camera.rotationQuaternion = null;
+        camera.rotation.set(0, 0, 0);
+        camera.fov = degToRad(75);
+        camera.minZ = 0.01;
+        camera.maxZ = 1000;
+        // Do NOT attach default Babylon inputs so left/right drag & wheel obey custom 3DSpace rules
+        scene.activeCamera = camera;
+
+        new BABYLON.HemisphericLight("ambientLight", new BABYLON.Vector3(0, 1, 0), scene);
+
+        // Create built-in spatial reference environment on initial load
+        createDemoSpatialEnvironment();
+
+        // Bind custom PDF-drag + wheel horizontal movement
+        bindInsta360CameraControls();
+
+        // Per-frame inertial damping for look rotation, wheel horizontal movement, and WASD/QE keys
+        scene.onBeforeRenderObservable.add(() => {
+          const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+
+          // 1. Smooth inertial damping for Yaw & Pitch while keeping Roll === 0 (Strict Horizon Lock)
+          const rotLerp = 1 - Math.exp(-18 * dt);
+          currentYaw += (targetYaw - currentYaw) * rotLerp;
+          currentPitch += (targetPitch - currentPitch) * rotLerp;
+
+          camera.rotationQuaternion = null;
+          camera.rotation.set(currentPitch, currentYaw, 0);
+
+          // Horizontal forward & right unit vectors on the XZ plane (Y component strictly 0)
+          const forwardXZ = new BABYLON.Vector3(
+            Math.sin(currentYaw),
+            0,
+            Math.cos(currentYaw)
+          );
+          const rightXZ = new BABYLON.Vector3(
+            Math.cos(currentYaw),
+            0,
+            -Math.sin(currentYaw)
+          );
+
+          // 2. Apply inertial horizontal wheel velocity (Y position never changes)
+          if (Math.abs(forwardVelocity) > 0.0001) {
+            const lockedY = camera.position.y;
+            camera.position.x += forwardXZ.x * forwardVelocity * dt * 7.5;
+            camera.position.z += forwardXZ.z * forwardVelocity * dt * 7.5;
+            camera.position.y = lockedY;
+
+            forwardVelocity *= Math.exp(-10 * dt);
+            if (Math.abs(forwardVelocity) < 0.0005) {
+              forwardVelocity = 0;
+            }
+          }
+
+          // 3. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
+          if (pressedKeys.size > 0) {
+            const speedMult = Number(ui.moveSpeedRange.value);
+            const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
+            const lockedY = camera.position.y;
+
+            let moveForward = 0;
+            let moveRight = 0;
+            let moveUp = 0;
+
+            if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveForward += 1;
+            if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveForward -= 1;
+            if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) moveRight += 1;
+            if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) moveRight -= 1;
+            if (pressedKeys.has("KeyE")) moveUp += 1;
+            if (pressedKeys.has("KeyQ")) moveUp -= 1;
+
+            if (moveForward !== 0 || moveRight !== 0) {
+              const horizDir = forwardXZ
+                .scale(moveForward)
+                .add(rightXZ.scale(moveRight));
+              if (horizDir.lengthSquared() > 0.0001) {
+                horizDir.normalize();
+                camera.position.x += horizDir.x * walkSpeed;
+                camera.position.z += horizDir.z * walkSpeed;
+                camera.position.y = lockedY;
+              }
+            }
+
+            if (moveUp !== 0) {
+              camera.position.y += moveUp * walkSpeed * 0.8;
+            }
+          }
+
+          updateTelemetryHud();
+        });
+
+        // File input handler
+        ui.fileInput.addEventListener("change", (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (file) {
+            load3DGSFile(file);
+          }
+        });
+
+        // Sensitivity & speed slider readouts
+        ui.dragSensRange.addEventListener("input", updateUIReadouts);
+        ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
+
+        // Model transform & helper controls
+        const onTransformChange = () => applyTransformsAndFit(false);
+        ui.flipXCheck.addEventListener("change", onTransformChange);
+        ui.autoFitCheck.addEventListener("change", onTransformChange);
+        ui.axesCheck.addEventListener("change", onTransformChange);
+        ui.boundsCheck.addEventListener("change", onTransformChange);
+        ui.rotXRange.addEventListener("input", onTransformChange);
+        ui.rotYRange.addEventListener("input", onTransformChange);
+        ui.rotZRange.addEventListener("input", onTransformChange);
+        ui.scaleRange.addEventListener("input", onTransformChange);
+        ui.fovRange.addEventListener("input", onTransformChange);
+
+        // FOV preset pills
+        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ui.fovRange.value = String(btn.dataset.fov);
+            applyTransformsAndFit(false);
+          });
+        });
+
+        // Background color selector
+        ui.bgSelect.addEventListener("change", () => {
+          scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+        });
+
+        // Reset view (right panel & bottom bar)
+        ui.resetViewBtn.addEventListener("click", resetCameraView);
+        ui.bottomResetBtn.addEventListener("click", resetCameraView);
+
+        // Reset model pose sliders
+        ui.resetPoseBtn.addEventListener("click", () => {
+          ui.rotXRange.value = "0";
+          ui.rotYRange.value = "0";
+          ui.rotZRange.value = "0";
+          ui.scaleRange.value = "1.0";
+          applyTransformsAndFit(true);
+        });
+
+        // PNG snapshot export
+        ui.snapshotBtn.addEventListener("click", exportSnapshot);
+
+        // Panel collapse toggle
+        ui.togglePanelBtn.addEventListener("click", togglePanelCollapse);
+
+        // Full-screen drag & drop file loading
+        let dragDepth = 0;
+        window.addEventListener("dragenter", (e) => {
+          e.preventDefault();
+          dragDepth += 1;
+          ui.dropOverlay.classList.remove("hidden");
+          ui.dropOverlay.classList.add("flex");
+        });
+
+        window.addEventListener("dragover", (e) => {
+          e.preventDefault();
+        });
+
+        window.addEventListener("dragleave", (e) => {
+          e.preventDefault();
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0) {
+            ui.dropOverlay.classList.add("hidden");
+            ui.dropOverlay.classList.remove("flex");
+          }
+        });
+
+        window.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dragDepth = 0;
+          ui.dropOverlay.classList.add("hidden");
+          ui.dropOverlay.classList.remove("flex");
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) {
+            load3DGSFile(file);
+          }
+        });
+
+        // Keyboard shortcuts & movement keys
+        window.addEventListener("keydown", (e) => {
+          const tag = document.activeElement
+            ? document.activeElement.tagName.toLowerCase()
+            : "";
+          if (tag === "input" || tag === "select" || tag === "textarea") {
+            return;
+          }
+
+          pressedKeys.add(e.code);
+
+          if (e.code === "KeyR") {
+            resetCameraView();
+          } else if (e.code === "Space") {
+            e.preventDefault();
+            togglePanelCollapse();
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          pressedKeys.delete(e.code);
+        });
+
+        window.addEventListener("blur", () => {
+          pressedKeys.clear();
+        });
+
+        // Initial UI & camera setup
+        updateUIReadouts();
+        resetCameraView();
+        updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
+
+        // Render loop
+        engine.runRenderLoop(() => {
+          if (scene) {
+            scene.render();
+          }
+        });
+
+        window.addEventListener("resize", () => {
+          if (engine) {
+            engine.resize();
+          }
+        });
+      }
+
+      window.addEventListener("DOMContentLoaded", initViewer);
+    })();
   </script>
 </body>
 </html>
