@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (Insta360 3DSpace Style - Optimized)</title>
+  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.10-1608</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -58,7 +58,7 @@
       right: 14px;
       left: auto;
       z-index: 30;
-      width: 348px;
+      width: 356px;
       max-width: calc(100vw - 28px);
       max-height: calc(100vh - 110px);
       background: var(--panel-bg);
@@ -119,7 +119,7 @@
   <!-- Top-Left Minimal 3DSpace HUD Badge -->
   <header
     id="topStatusBadge"
-    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-385px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
+    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-395px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
   >
     <div class="flex flex-wrap items-center gap-2">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
@@ -132,7 +132,13 @@
       >
         描画 1.00x
       </span>
-      <span id="hudFileName" class="truncate max-w-[200px] font-semibold text-white">
+      <span
+        id="hudAppVersion"
+        class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
+      >
+        v2026.12.10-1608
+      </span>
+      <span id="hudFileName" class="truncate max-w-[190px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
       </span>
       <span class="text-white/20">|</span>
@@ -212,11 +218,17 @@
   >
     <!-- Panel Header -->
     <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0">
         <span class="inline-block h-2.5 w-2.5 rounded-full bg-sky-400 shrink-0"></span>
         <h1 class="truncate text-sm font-bold tracking-tight text-white">
           3DGS 3DSpace Viewer
         </h1>
+        <span
+          id="panelAppVersion"
+          class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
+        >
+          v2026.12.10-1608
+        </span>
       </div>
       <button
         id="togglePanelBtn"
@@ -543,6 +555,9 @@
     (() => {
       "use strict";
 
+      // Release Version based on code issuance timestamp (2026-12-10 16:08 JST)
+      const APP_VERSION = "v2026.12.10-1608";
+
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
 
@@ -563,8 +578,12 @@
       const ui = {
         canvas: document.getElementById("renderCanvas"),
         hudRenderState: document.getElementById("hudRenderState"),
+        hudAppVersion: document.getElementById("hudAppVersion"),
         hudFileName: document.getElementById("hudFileName"),
         hudTelemetry: document.getElementById("hudTelemetry"),
+        controlPanel: document.getElementById("controlPanel"),
+        panelAppVersion: document.getElementById("panelAppVersion"),
+        togglePanelBtn: document.getElementById("togglePanelBtn"),
         dropOverlay: document.getElementById("dropOverlay"),
         loadingOverlay: document.getElementById("loadingOverlay"),
         overlayStageText: document.getElementById("overlayStageText"),
@@ -573,8 +592,6 @@
         overlayPercentText: document.getElementById("overlayPercentText"),
         overlayProgressTrack: document.getElementById("overlayProgressTrack"),
         overlayProgressFill: document.getElementById("overlayProgressFill"),
-        controlPanel: document.getElementById("controlPanel"),
-        togglePanelBtn: document.getElementById("togglePanelBtn"),
         fileInput: document.getElementById("fileInput"),
         panelProgressStage: document.getElementById("panelProgressStage"),
         panelProgressPercent: document.getElementById("panelProgressPercent"),
@@ -611,6 +628,10 @@
         fovRange: document.getElementById("fovRange"),
         fovVal: document.getElementById("fovVal")
       };
+
+      // Synchronize version badges from single source of truth
+      if (ui.hudAppVersion) ui.hudAppVersion.textContent = APP_VERSION;
+      if (ui.panelAppVersion) ui.panelAppVersion.textContent = APP_VERSION;
 
       // Babylon & Camera State
       let engine = null;
@@ -652,10 +673,22 @@
       let currentProgress = 0;
       const pressedKeys = new Set();
 
+      /**
+       * Converts degrees to radians.
+       * @param {number} deg
+       * @returns {number}
+       */
       function degToRad(deg) {
         return (deg * Math.PI) / 180;
       }
 
+      /**
+       * Clamps a numeric value between min and max.
+       * @param {number} val
+       * @param {number} min
+       * @param {number} max
+       * @returns {number}
+       */
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
       }
@@ -720,10 +753,19 @@
         }
       }
 
+      /**
+       * Updates status message inside the right control panel.
+       * @param {string} msg
+       */
       function setStatus(msg) {
         ui.statusBox.textContent = msg;
       }
 
+      /**
+       * Updates both the centered overlay progress bar and the panel progress bar.
+       * @param {number} percent
+       * @param {string} stageText
+       */
       function updateProgress(percent, stageText) {
         const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
         currentProgress = pct;
@@ -739,6 +781,12 @@
         if (stageText) ui.panelProgressStage.textContent = stageText;
       }
 
+      /**
+       * Shows or hides the centered translucent file loading overlay.
+       * @param {boolean} visible
+       * @param {string} [fileName]
+       * @param {string} [sizeText]
+       */
       function setLoadingOverlayVisible(visible, fileName, sizeText) {
         if (visible) {
           if (fileName) ui.overlayFileName.textContent = fileName;
@@ -751,6 +799,9 @@
         }
       }
 
+      /**
+       * Updates numeric slider labels and active FOV preset button styling.
+       */
       function updateUIReadouts() {
         const baseScale = Number(ui.baseResScaleRange.value);
         ui.baseResScaleVal.textContent = `${baseScale.toFixed(2)}x`;
@@ -776,6 +827,9 @@
         });
       }
 
+      /**
+       * Updates the top-left HUD telemetry readout only when text changes.
+       */
       function updateTelemetryHud() {
         const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
         const normalizedYaw = ((yawDeg + 540) % 360) - 180;
@@ -789,12 +843,18 @@
         }
       }
 
+      /**
+       * Toggles panel collapse/expand state.
+       */
       function togglePanelCollapse() {
         ui.controlPanel.classList.toggle("collapsed");
         const isCollapsed = ui.controlPanel.classList.contains("collapsed");
         ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
       }
 
+      /**
+       * Creates a lightweight built-in 3D spatial reference environment on startup.
+       */
       function createDemoSpatialEnvironment() {
         if (!scene) return;
         disposeDemoSpatialEnvironment();
@@ -1022,7 +1082,6 @@
       function exportSnapshot() {
         if (!engine || !camera || !scene) return;
         try {
-          // Ensure base full resolution before capture
           dynamicResHoldUntil = 0;
           syncHardwareScaling(false);
           scene.render();
@@ -1033,7 +1092,7 @@
               ? currentFileName.replace(/\.[^.]+$/, "")
               : "3dgs_3dspace_view";
             a.href = dataUrl;
-            a.download = `${base}_snapshot.png`;
+            a.download = `${base}_${APP_VERSION}_snapshot.png`;
             a.click();
             wakeRenderLoop(250);
           };
@@ -1273,10 +1332,7 @@
       }
 
       function initViewer() {
-        // Lightweight Engine Initialization tuned for 3D Gaussian Splatting:
-        // - antialias: false (Gaussians already have soft alpha falloff)
-        // - preserveDrawingBuffer: false (reduces framebuffer copy overhead)
-        // - stencil: false (reduces GPU memory bandwidth)
+        // Lightweight Engine Initialization tuned for 3D Gaussian Splatting
         engine = new BABYLON.Engine(ui.canvas, false, {
           preserveDrawingBuffer: false,
           stencil: false,
@@ -1285,7 +1341,6 @@
 
         scene = new BABYLON.Scene(engine);
         scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
-        // Disable per-frame pointer move raycasting against scene meshes
         scene.skipPointerMovePicking = true;
 
         camera = new BABYLON.FreeCamera(
@@ -1305,7 +1360,6 @@
         createDemoSpatialEnvironment();
         bindInsta360CameraControls();
 
-        // Update camera kinematics & detect whether scene is still in motion
         function stepCameraAndMotion() {
           const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
           let hasMotion = false;
