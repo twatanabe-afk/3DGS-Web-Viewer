@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (Insta360 3DSpace Style)</title>
+  <title>3DGS Web Viewer (Insta360 3DSpace Style - Optimized)</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -58,7 +58,7 @@
       right: 14px;
       left: auto;
       z-index: 30;
-      width: 344px;
+      width: 348px;
       max-width: calc(100vw - 28px);
       max-height: calc(100vh - 110px);
       background: var(--panel-bg);
@@ -119,14 +119,20 @@
   <!-- Top-Left Minimal 3DSpace HUD Badge -->
   <header
     id="topStatusBadge"
-    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-380px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
+    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-385px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
   >
     <div class="flex flex-wrap items-center gap-2">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
         水平維持 ON
       </span>
-      <span id="hudFileName" class="truncate max-w-[240px] font-semibold text-white">
+      <span
+        id="hudRenderState"
+        class="inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300 border border-sky-400/25 tabular-nums"
+      >
+        描画 1.00x
+      </span>
+      <span id="hudFileName" class="truncate max-w-[200px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
       </span>
       <span class="text-white/20">|</span>
@@ -288,7 +294,69 @@
         </div>
       </section>
 
-      <!-- Section 2: Navigation Sensitivity & Speed -->
+      <!-- Section 2: Performance & Render Optimization -->
+      <section class="border-t border-white/10 pt-3">
+        <div class="mb-2 flex items-center justify-between">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            描画パフォーマンス最適化
+          </h2>
+          <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+            軽量モード対応
+          </span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300" title="数値が大きいほど描画ピクセル数が減り軽くなります">
+              基準解像度倍率
+            </label>
+            <input
+              id="baseResScaleRange"
+              type="range"
+              min="0.75"
+              max="2.5"
+              step="0.25"
+              value="1.0"
+              class="flex-1 cursor-pointer accent-sky-400"
+            />
+            <span id="baseResScaleVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">
+              1.00x
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300" title="ドラッグや移動中だけ一時的に加算する縮小倍率">
+              操作時縮小加算
+            </label>
+            <input
+              id="dynamicBoostRange"
+              type="range"
+              min="0.25"
+              max="1.5"
+              step="0.25"
+              value="0.5"
+              class="flex-1 cursor-pointer accent-sky-400"
+            />
+            <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">
+              +0.50x
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="dynamicResCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+              <span>操作中の動的解像度</span>
+            </label>
+
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+              <span>待機時描画スキップ</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Navigation Sensitivity & Speed -->
       <section class="border-t border-white/10 pt-3">
         <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           操作感度・移動速度（水平維持）
@@ -309,14 +377,13 @@
         </div>
       </section>
 
-      <!-- Section 3: Coordinate & Display Helpers -->
+      <!-- Section 4: Coordinate & Display Helpers -->
       <section class="border-t border-white/10 pt-3">
         <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           座標補正・表示補助
         </h2>
 
         <div class="grid grid-cols-2 gap-2">
-          <!-- Default UNCHECKED so initial orientation is upright -->
           <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
             <input id="flipXCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
             <span>上下反転（X軸 180°）</span>
@@ -351,7 +418,7 @@
         </div>
       </section>
 
-      <!-- Section 4: Model Horizon Leveling & Scale Sliders -->
+      <!-- Section 5: Model Horizon Leveling & Scale Sliders -->
       <section class="border-t border-white/10 pt-3">
         <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           モデル水平レベル・スケール補正
@@ -495,6 +562,7 @@
       // DOM Element References
       const ui = {
         canvas: document.getElementById("renderCanvas"),
+        hudRenderState: document.getElementById("hudRenderState"),
         hudFileName: document.getElementById("hudFileName"),
         hudTelemetry: document.getElementById("hudTelemetry"),
         dropOverlay: document.getElementById("dropOverlay"),
@@ -516,6 +584,12 @@
         bottomResetBtn: document.getElementById("bottomResetBtn"),
         snapshotBtn: document.getElementById("snapshotBtn"),
         statusBox: document.getElementById("statusBox"),
+        baseResScaleRange: document.getElementById("baseResScaleRange"),
+        baseResScaleVal: document.getElementById("baseResScaleVal"),
+        dynamicBoostRange: document.getElementById("dynamicBoostRange"),
+        dynamicBoostVal: document.getElementById("dynamicBoostVal"),
+        dynamicResCheck: document.getElementById("dynamicResCheck"),
+        idleSkipCheck: document.getElementById("idleSkipCheck"),
         dragSensRange: document.getElementById("dragSensRange"),
         dragSensVal: document.getElementById("dragSensVal"),
         moveSpeedRange: document.getElementById("moveSpeedRange"),
@@ -552,11 +626,19 @@
       // Smooth inertial horizontal movement velocity (XZ plane)
       let forwardVelocity = 0;
 
-      // Pointer drag state (supports left button === 0, right button === 2, and single-finger touch)
+      // Pointer drag state
       let isDragging = false;
       let activePointerId = null;
       let lastPointerX = 0;
       let lastPointerY = 0;
+
+      // Performance & On-Demand Render State
+      let appliedHardwareScale = 1.0;
+      let dynamicResHoldUntil = 0;
+      let idleRenderUntil = 0;
+      let isRenderPaused = false;
+      let lastTelemetryText = "";
+      let lastRenderStateText = "";
 
       // Scene & Model state
       let demoRoot = null;
@@ -570,39 +652,78 @@
       let currentProgress = 0;
       const pressedKeys = new Set();
 
-      /**
-       * Converts degrees to radians.
-       * @param {number} deg
-       * @returns {number}
-       */
       function degToRad(deg) {
         return (deg * Math.PI) / 180;
       }
 
-      /**
-       * Clamps a numeric value between min and max.
-       * @param {number} val
-       * @param {number} min
-       * @param {number} max
-       * @returns {number}
-       */
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
       }
 
       /**
-       * Updates status message inside the right control panel.
-       * @param {string} msg
+       * Wakes the on-demand render loop for at least `graceMs` milliseconds.
+       * Keeping a short grace window after camera movement ensures Babylon's
+       * GaussianSplattingMesh Web Worker completes its final depth sort frame.
+       * @param {number} [graceMs=400]
        */
+      function wakeRenderLoop(graceMs = 400) {
+        idleRenderUntil = Math.max(idleRenderUntil, performance.now() + graceMs);
+      }
+
+      /**
+       * Marks camera interaction as active so Dynamic Resolution temporarily lowers
+       * rendering pixel count during fast drag/wheel/keyboard motion.
+       * @param {number} [holdMs=160]
+       */
+      function triggerDynamicInteraction(holdMs = 160) {
+        const now = performance.now();
+        dynamicResHoldUntil = Math.max(dynamicResHoldUntil, now + holdMs);
+        idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 380);
+      }
+
+      /**
+       * Computes and applies the appropriate hardware scaling level based on
+       * base resolution setting and whether dynamic interaction is currently active.
+       * @param {boolean} isInteracting
+       */
+      function syncHardwareScaling(isInteracting) {
+        if (!engine) return;
+        const baseScale = Number(ui.baseResScaleRange.value) || 1.0;
+        const boost =
+          isInteracting && ui.dynamicResCheck.checked
+            ? Number(ui.dynamicBoostRange.value) || 0
+            : 0;
+        const desiredScale = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
+
+        if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
+          appliedHardwareScale = desiredScale;
+          engine.setHardwareScalingLevel(desiredScale);
+          // Ensure a crisp frame is rendered right after resolution switches back
+          wakeRenderLoop(360);
+        }
+      }
+
+      /**
+       * Updates the top-left render state pill only when its text changes.
+       * @param {boolean} paused
+       */
+      function updateRenderStateHud(paused) {
+        const label = paused
+          ? `待機省電力 (${appliedHardwareScale.toFixed(2)}x)`
+          : `描画 ${appliedHardwareScale.toFixed(2)}x`;
+        if (label !== lastRenderStateText) {
+          lastRenderStateText = label;
+          ui.hudRenderState.textContent = label;
+          ui.hudRenderState.className = paused
+            ? "inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300 border border-white/15 tabular-nums"
+            : "inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300 border border-sky-400/25 tabular-nums";
+        }
+      }
+
       function setStatus(msg) {
         ui.statusBox.textContent = msg;
       }
 
-      /**
-       * Updates both the centered overlay progress bar and the panel progress bar.
-       * @param {number} percent - 0 to 100
-       * @param {string} stageText
-       */
       function updateProgress(percent, stageText) {
         const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
         currentProgress = pct;
@@ -618,12 +739,6 @@
         if (stageText) ui.panelProgressStage.textContent = stageText;
       }
 
-      /**
-       * Shows or hides the centered translucent file loading overlay.
-       * @param {boolean} visible
-       * @param {string} [fileName]
-       * @param {string} [sizeText]
-       */
       function setLoadingOverlayVisible(visible, fileName, sizeText) {
         if (visible) {
           if (fileName) ui.overlayFileName.textContent = fileName;
@@ -636,10 +751,13 @@
         }
       }
 
-      /**
-       * Updates numeric slider labels and active FOV preset button styling.
-       */
       function updateUIReadouts() {
+        const baseScale = Number(ui.baseResScaleRange.value);
+        ui.baseResScaleVal.textContent = `${baseScale.toFixed(2)}x`;
+        ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
+        ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
+        ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
+
         ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
         ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
         ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
@@ -658,37 +776,31 @@
         });
       }
 
-      /**
-       * Updates the top-left HUD telemetry readout.
-       */
       function updateTelemetryHud() {
         const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
         const normalizedYaw = ((yawDeg + 540) % 360) - 180;
         const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
         const fovDeg = Number(ui.fovRange.value);
-        ui.hudTelemetry.textContent = `Yaw ${normalizedYaw}° / Pitch ${pitchDeg}° / FOV ${fovDeg}°`;
+        const nextText = `Yaw ${normalizedYaw}° / Pitch ${pitchDeg}° / FOV ${fovDeg}°`;
+
+        if (nextText !== lastTelemetryText) {
+          lastTelemetryText = nextText;
+          ui.hudTelemetry.textContent = nextText;
+        }
       }
 
-      /**
-       * Toggles panel collapse/expand state.
-       */
       function togglePanelCollapse() {
         ui.controlPanel.classList.toggle("collapsed");
         const isCollapsed = ui.controlPanel.classList.contains("collapsed");
         ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
       }
 
-      /**
-       * Creates a lightweight built-in 3D spatial reference environment on startup
-       * so the user can immediately experience horizon-locked PDF drag and wheel movement.
-       */
       function createDemoSpatialEnvironment() {
         if (!scene) return;
         disposeDemoSpatialEnvironment();
 
         demoRoot = new BABYLON.TransformNode("demoSpatialRoot", scene);
 
-        // Subtle circular floor grid lines
         const gridLines = [];
         const gridExtent = 14;
         const step = 2;
@@ -709,9 +821,9 @@
         );
         gridSystem.color = new BABYLON.Color3(0.22, 0.30, 0.42);
         gridSystem.alpha = 0.45;
+        gridSystem.isPickable = false;
         gridSystem.parent = demoRoot;
 
-        // Horizon ring at eye level (y = 1.5) to visually demonstrate strict horizon lock
         const ringPoints = [];
         const ringRadius = 10;
         const segments = 72;
@@ -732,14 +844,14 @@
         );
         horizonRing.color = new BABYLON.Color3(0.22, 0.74, 0.97);
         horizonRing.alpha = 0.55;
+        horizonRing.isPickable = false;
         horizonRing.parent = demoRoot;
 
-        // Surrounding spatial reference pillars at N / E / S / W
         const markers = [
-          { pos: new BABYLON.Vector3(0, 1.5, 8), color: new BABYLON.Color3(0.22, 0.74, 0.97) },  // North (Forward)
-          { pos: new BABYLON.Vector3(8, 1.5, 0), color: new BABYLON.Color3(0.30, 0.85, 0.65) },  // East
-          { pos: new BABYLON.Vector3(0, 1.5, -8), color: new BABYLON.Color3(0.95, 0.55, 0.35) }, // South
-          { pos: new BABYLON.Vector3(-8, 1.5, 0), color: new BABYLON.Color3(0.75, 0.55, 0.98) } // West
+          { pos: new BABYLON.Vector3(0, 1.5, 8), color: new BABYLON.Color3(0.22, 0.74, 0.97) },
+          { pos: new BABYLON.Vector3(8, 1.5, 0), color: new BABYLON.Color3(0.30, 0.85, 0.65) },
+          { pos: new BABYLON.Vector3(0, 1.5, -8), color: new BABYLON.Color3(0.95, 0.55, 0.35) },
+          { pos: new BABYLON.Vector3(-8, 1.5, 0), color: new BABYLON.Color3(0.75, 0.55, 0.98) }
         ];
 
         markers.forEach((m, idx) => {
@@ -749,21 +861,21 @@
             scene
           );
           pillar.position.copyFrom(m.pos);
+          pillar.isPickable = false;
           const mat = new BABYLON.StandardMaterial(`demoPillarMat_${idx}`, scene);
           mat.emissiveColor = m.color;
           mat.disableLighting = true;
           mat.alpha = 0.75;
+          mat.freeze();
           pillar.material = mat;
           pillar.parent = demoRoot;
         });
 
         sceneCenter = new BABYLON.Vector3(0, 1.5, 0);
         sceneRadius = 8.0;
+        wakeRenderLoop(300);
       }
 
-      /**
-       * Disposes the built-in startup demo environment when a 3DGS file is loaded.
-       */
       function disposeDemoSpatialEnvironment() {
         if (demoRoot) {
           demoRoot.dispose(false, true);
@@ -771,9 +883,6 @@
         }
       }
 
-      /**
-       * Disposes XYZ axes viewer and wireframe bounding box.
-       */
       function disposeHelpers() {
         if (axesViewer) {
           axesViewer.dispose();
@@ -785,9 +894,6 @@
         }
       }
 
-      /**
-       * Disposes currently loaded 3DGS model and helpers.
-       */
       function disposeCurrentModel() {
         if (currentRoot) {
           currentRoot.dispose(false, true);
@@ -796,12 +902,6 @@
         disposeHelpers();
       }
 
-      /**
-       * Updates XYZ axes and wireframe bounding box helpers.
-       * @param {BABYLON.Vector3} minVec
-       * @param {BABYLON.Vector3} maxVec
-       * @param {BABYLON.Vector3} centerVec
-       */
       function updateHelpers(minVec, maxVec, centerVec) {
         disposeHelpers();
         if (!scene) return;
@@ -826,17 +926,16 @@
             scene
           );
           boundsBoxMesh.position.copyFrom(centerVec);
+          boundsBoxMesh.isPickable = false;
           const mat = new BABYLON.StandardMaterial("boundsWireMat", scene);
           mat.wireframe = true;
           mat.emissiveColor = new BABYLON.Color3(0.22, 0.74, 0.97);
           mat.disableLighting = true;
+          mat.freeze();
           boundsBoxMesh.material = mat;
         }
       }
 
-      /**
-       * Resets camera position to the center of the scene and levels yaw/pitch with zero roll.
-       */
       function resetCameraView() {
         if (!camera) return;
         camera.position.copyFrom(sceneCenter);
@@ -849,14 +948,12 @@
         camera.rotationQuaternion = null;
         camera.rotation.set(0, 0, 0);
         updateTelemetryHud();
+        wakeRenderLoop(450);
       }
 
-      /**
-       * Applies model orientation leveling, auto-scaling, manual scale, FOV, and camera reset.
-       * @param {boolean} resetCamera
-       */
       function applyTransformsAndFit(resetCamera = false) {
         updateUIReadouts();
+        syncHardwareScaling(isDragging);
         if (!camera || !scene) return;
 
         camera.fov = degToRad(Number(ui.fovRange.value));
@@ -865,11 +962,12 @@
           updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
           if (resetCamera) {
             resetCameraView();
+          } else {
+            wakeRenderLoop(300);
           }
           return;
         }
 
-        // Initial orientation is upright (flipXCheck unchecked by default)
         const flipRad = ui.flipXCheck.checked ? Math.PI : 0;
         const rx = degToRad(Number(ui.rotXRange.value));
         const ry = degToRad(Number(ui.rotYRange.value));
@@ -911,42 +1009,56 @@
 
         if (resetCamera) {
           resetCameraView();
+        } else {
+          wakeRenderLoop(450);
         }
 
         updateHelpers(bounds.min, bounds.max, sceneCenter);
       }
 
       /**
-       * Exports a PNG screenshot of the current view.
+       * Captures a full-resolution PNG screenshot safely even with preserveDrawingBuffer: false.
        */
       function exportSnapshot() {
-        if (!engine || !camera) return;
+        if (!engine || !camera || !scene) return;
         try {
-          BABYLON.ScreenshotTools.CreateScreenshot(
-            engine,
-            camera,
-            { precision: 1 },
-            (dataUrl) => {
-              const a = document.createElement("a");
-              const base = currentFileName
-                ? currentFileName.replace(/\.[^.]+$/, "")
-                : "3dgs_3dspace_view";
-              a.href = dataUrl;
-              a.download = `${base}_snapshot.png`;
-              a.click();
-            }
-          );
+          // Ensure base full resolution before capture
+          dynamicResHoldUntil = 0;
+          syncHardwareScaling(false);
+          scene.render();
+
+          const triggerDownload = (dataUrl) => {
+            const a = document.createElement("a");
+            const base = currentFileName
+              ? currentFileName.replace(/\.[^.]+$/, "")
+              : "3dgs_3dspace_view";
+            a.href = dataUrl;
+            a.download = `${base}_snapshot.png`;
+            a.click();
+            wakeRenderLoop(250);
+          };
+
+          if (BABYLON.ScreenshotTools && BABYLON.ScreenshotTools.CreateScreenshotUsingRenderTarget) {
+            BABYLON.ScreenshotTools.CreateScreenshotUsingRenderTarget(
+              engine,
+              camera,
+              { precision: 1 },
+              triggerDownload
+            );
+          } else {
+            BABYLON.ScreenshotTools.CreateScreenshot(
+              engine,
+              camera,
+              { precision: 1 },
+              triggerDownload
+            );
+          }
         } catch (err) {
           console.error("スナップショット保存エラー:", err);
           setStatus("PNG保存に失敗しました。");
         }
       }
 
-      /**
-       * Reads a local File into an ArrayBuffer with progress reporting (0% -> 50%).
-       * @param {File} file
-       * @returns {Promise<ArrayBuffer>}
-       */
       function readFileAsArrayBufferWithProgress(file) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -973,10 +1085,6 @@
         });
       }
 
-      /**
-       * Loads a .ply / .splat / .spz file into the Babylon.js scene with progress tracking.
-       * @param {File} file
-       */
       async function load3DGSFile(file) {
         if (!file || isLoading || !scene) return;
 
@@ -998,12 +1106,12 @@
 
         disposeDemoSpatialEnvironment();
         disposeCurrentModel();
+        wakeRenderLoop(1000);
 
         let blobUrl = null;
         let fallbackTimer = null;
 
         try {
-          // Stage 1: FileReader (0% -> 50%)
           const arrayBuffer = await readFileAsArrayBufferWithProgress(file);
           const blob = new Blob([arrayBuffer]);
           blobUrl = URL.createObjectURL(blob);
@@ -1014,7 +1122,6 @@
             }
           }, 180);
 
-          // Stage 2: SceneLoader (50% -> 95%)
           const result = await BABYLON.SceneLoader.ImportMeshAsync(
             "",
             "",
@@ -1036,11 +1143,11 @@
             fallbackTimer = null;
           }
 
-          // Stage 3: Scene setup & normalization (95% -> 100%)
           updateProgress(96, "空間セットアップ中...");
 
           const root = new BABYLON.TransformNode("gsRoot", scene);
           for (const mesh of result.meshes) {
+            mesh.isPickable = false;
             if (!mesh.parent) {
               mesh.parent = root;
             }
@@ -1048,6 +1155,9 @@
           currentRoot = root;
 
           applyTransformsAndFit(true);
+          // Give GaussianSplattingMesh sort worker ample time to finish initial sort
+          wakeRenderLoop(1000);
+
           updateProgress(100, "読み込み完了");
           setStatus(`表示中: ${file.name}（${sizeMBText} / メッシュ数: ${result.meshes.length}）`);
 
@@ -1072,22 +1182,14 @@
         }
       }
 
-      /**
-       * Binds custom Insta360 3DSpace pointer & wheel controls to the canvas:
-       * - Left drag (button 0) AND Right drag (button 2): identical PDF hand-tool drag look rotation
-       * - Strict horizon lock: only yaw & pitch change, roll is locked to 0
-       * - Mouse wheel: strictly horizontal forward/backward movement along XZ plane (Y locked)
-       */
       function bindInsta360CameraControls() {
         const canvas = ui.canvas;
 
-        // Prevent browser right-click context menu on canvas so right-drag works seamlessly
         canvas.addEventListener("contextmenu", (e) => {
           e.preventDefault();
         });
 
         canvas.addEventListener("pointerdown", (e) => {
-          // Accept Left Mouse Button (0), Right Mouse Button (2), or Touch
           if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) {
             return;
           }
@@ -1096,6 +1198,7 @@
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
           canvas.classList.add("grabbing");
+          triggerDynamicInteraction(200);
           try {
             canvas.setPointerCapture(e.pointerId);
           } catch (_) {
@@ -1111,20 +1214,17 @@
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
 
-          // Scale rotation sensitivity proportionally to current FOV & user sensitivity slider
           const fovFactor = Number(ui.fovRange.value) / 75;
           const userSens = Number(ui.dragSensRange.value);
           const baseRadPerPx = 0.0028 * fovFactor * userSens;
 
-          // PDF-style "grab and pull" panning/rotation:
-          // Dragging right (dx > 0) pulls the scene right -> camera looks left (targetYaw decreases)
-          // Dragging down  (dy > 0) pulls the scene down  -> camera looks up   (targetPitch decreases)
           targetYaw -= dx * baseRadPerPx;
           targetPitch = clamp(
             targetPitch - dy * baseRadPerPx,
             -MAX_PITCH_RAD,
             MAX_PITCH_RAD
           );
+          triggerDynamicInteraction(160);
         });
 
         const endPointerDrag = (e) => {
@@ -1141,19 +1241,19 @@
           }
           activePointerId = null;
           canvas.classList.remove("grabbing");
+          // Schedule crisp high-resolution settle render after drag ends
+          wakeRenderLoop(450);
         };
 
         window.addEventListener("pointerup", endPointerDrag);
         window.addEventListener("pointercancel", endPointerDrag);
         window.addEventListener("blur", () => endPointerDrag(null));
 
-        // Mouse wheel = strictly horizontal movement (forward/backward on XZ plane, Y locked)
         canvas.addEventListener(
           "wheel",
           (e) => {
             e.preventDefault();
 
-            // Normalize wheel delta across mouse notch vs trackpad pixels
             let normalizedDelta = e.deltaY;
             if (e.deltaMode === 1) {
               normalizedDelta *= 32;
@@ -1165,26 +1265,29 @@
             const speedMult = Number(ui.moveSpeedRange.value);
             const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
 
-            // Scroll up (deltaY < 0) => move forward (+), Scroll down (deltaY > 0) => move backward (-)
             forwardVelocity += (-normalizedDelta / 100) * stepScale;
+            triggerDynamicInteraction(220);
           },
           { passive: false }
         );
       }
 
-      /**
-       * Initializes Babylon.js engine, scene, horizon-locked FreeCamera, and UI bindings.
-       */
       function initViewer() {
-        engine = new BABYLON.Engine(ui.canvas, true, {
-          preserveDrawingBuffer: true,
-          stencil: true
+        // Lightweight Engine Initialization tuned for 3D Gaussian Splatting:
+        // - antialias: false (Gaussians already have soft alpha falloff)
+        // - preserveDrawingBuffer: false (reduces framebuffer copy overhead)
+        // - stencil: false (reduces GPU memory bandwidth)
+        engine = new BABYLON.Engine(ui.canvas, false, {
+          preserveDrawingBuffer: false,
+          stencil: false,
+          powerPreference: "high-performance"
         });
 
         scene = new BABYLON.Scene(engine);
         scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+        // Disable per-frame pointer move raycasting against scene meshes
+        scene.skipPointerMovePicking = true;
 
-        // FreeCamera with explicit manual Euler Yaw/Pitch and Roll strictly locked to 0
         camera = new BABYLON.FreeCamera(
           "insta360SpaceCamera",
           new BABYLON.Vector3(0, 1.5, 0),
@@ -1195,30 +1298,35 @@
         camera.fov = degToRad(75);
         camera.minZ = 0.01;
         camera.maxZ = 1000;
-        // Do NOT attach default Babylon inputs so left/right drag & wheel obey custom 3DSpace rules
         scene.activeCamera = camera;
 
         new BABYLON.HemisphericLight("ambientLight", new BABYLON.Vector3(0, 1, 0), scene);
 
-        // Create built-in spatial reference environment on initial load
         createDemoSpatialEnvironment();
-
-        // Bind custom PDF-drag + wheel horizontal movement
         bindInsta360CameraControls();
 
-        // Per-frame inertial damping for look rotation, wheel horizontal movement, and WASD/QE keys
-        scene.onBeforeRenderObservable.add(() => {
+        // Update camera kinematics & detect whether scene is still in motion
+        function stepCameraAndMotion() {
           const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+          let hasMotion = false;
 
-          // 1. Smooth inertial damping for Yaw & Pitch while keeping Roll === 0 (Strict Horizon Lock)
-          const rotLerp = 1 - Math.exp(-18 * dt);
-          currentYaw += (targetYaw - currentYaw) * rotLerp;
-          currentPitch += (targetPitch - currentPitch) * rotLerp;
+          // 1. Inertial Yaw & Pitch damping (Strict Horizon Lock: Roll === 0)
+          const diffYaw = targetYaw - currentYaw;
+          const diffPitch = targetPitch - currentPitch;
+          if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
+            const rotLerp = 1 - Math.exp(-18 * dt);
+            currentYaw += diffYaw * rotLerp;
+            currentPitch += diffPitch * rotLerp;
+            hasMotion = true;
+          } else if (diffYaw !== 0 || diffPitch !== 0) {
+            currentYaw = targetYaw;
+            currentPitch = targetPitch;
+            hasMotion = true;
+          }
 
           camera.rotationQuaternion = null;
           camera.rotation.set(currentPitch, currentYaw, 0);
 
-          // Horizontal forward & right unit vectors on the XZ plane (Y component strictly 0)
           const forwardXZ = new BABYLON.Vector3(
             Math.sin(currentYaw),
             0,
@@ -1230,7 +1338,7 @@
             -Math.sin(currentYaw)
           );
 
-          // 2. Apply inertial horizontal wheel velocity (Y position never changes)
+          // 2. Inertial horizontal wheel velocity
           if (Math.abs(forwardVelocity) > 0.0001) {
             const lockedY = camera.position.y;
             camera.position.x += forwardXZ.x * forwardVelocity * dt * 7.5;
@@ -1241,6 +1349,7 @@
             if (Math.abs(forwardVelocity) < 0.0005) {
               forwardVelocity = 0;
             }
+            hasMotion = true;
           }
 
           // 3. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
@@ -1269,16 +1378,24 @@
                 camera.position.x += horizDir.x * walkSpeed;
                 camera.position.z += horizDir.z * walkSpeed;
                 camera.position.y = lockedY;
+                hasMotion = true;
+                triggerDynamicInteraction(160);
               }
             }
 
             if (moveUp !== 0) {
               camera.position.y += moveUp * walkSpeed * 0.8;
+              hasMotion = true;
+              triggerDynamicInteraction(160);
             }
           }
 
+          if (hasMotion) {
+            wakeRenderLoop(380);
+          }
+
           updateTelemetryHud();
-        });
+        }
 
         // File input handler
         ui.fileInput.addEventListener("change", (ev) => {
@@ -1287,6 +1404,17 @@
             load3DGSFile(file);
           }
         });
+
+        // Performance & Resolution controls
+        const onResolutionConfigChange = () => {
+          updateUIReadouts();
+          syncHardwareScaling(isDragging);
+          wakeRenderLoop(350);
+        };
+        ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
+        ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
+        ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
+        ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
 
         // Sensitivity & speed slider readouts
         ui.dragSensRange.addEventListener("input", updateUIReadouts);
@@ -1315,9 +1443,10 @@
         // Background color selector
         ui.bgSelect.addEventListener("change", () => {
           scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+          wakeRenderLoop(150);
         });
 
-        // Reset view (right panel & bottom bar)
+        // Reset view
         ui.resetViewBtn.addEventListener("click", resetCameraView);
         ui.bottomResetBtn.addEventListener("click", resetCameraView);
 
@@ -1379,6 +1508,7 @@
           }
 
           pressedKeys.add(e.code);
+          wakeRenderLoop(300);
 
           if (e.code === "KeyR") {
             resetCameraView();
@@ -1390,27 +1520,53 @@
 
         window.addEventListener("keyup", (e) => {
           pressedKeys.delete(e.code);
+          wakeRenderLoop(400);
         });
 
         window.addEventListener("blur", () => {
           pressedKeys.clear();
         });
 
-        // Initial UI & camera setup
+        // Initial UI, resolution & camera setup
         updateUIReadouts();
+        syncHardwareScaling(false);
         resetCameraView();
         updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
+        wakeRenderLoop(500);
 
-        // Render loop
+        // Optimized On-Demand Render Loop
         engine.runRenderLoop(() => {
-          if (scene) {
-            scene.render();
+          if (!scene) return;
+
+          stepCameraAndMotion();
+
+          const now = performance.now();
+          const isInteracting =
+            isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
+          syncHardwareScaling(isInteracting);
+
+          const shouldSkipIdle =
+            ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
+
+          if (shouldSkipIdle) {
+            if (!isRenderPaused) {
+              isRenderPaused = true;
+              updateRenderStateHud(true);
+            }
+            return;
           }
+
+          if (isRenderPaused) {
+            isRenderPaused = false;
+          }
+          updateRenderStateHud(false);
+          scene.render();
         });
 
         window.addEventListener("resize", () => {
           if (engine) {
             engine.resize();
+            wakeRenderLoop(300);
           }
         });
       }
