@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.10-1608</title>
+  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.11-1006</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -136,7 +136,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.10-1608
+        v2026.12.11-1006
       </span>
       <span id="hudFileName" class="truncate max-w-[190px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -227,7 +227,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.10-1608
+          v2026.12.11-1006
         </span>
       </div>
       <button
@@ -555,8 +555,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-10 16:08 JST)
-      const APP_VERSION = "v2026.12.10-1608";
+      // Release Version based on code issuance timestamp (2026-12-11 10:06 JST)
+      const APP_VERSION = "v2026.12.11-1006";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -567,12 +567,8 @@
       // Pitch clamp (+/- 85 deg) to strictly preserve horizon lock and prevent gimbal flip
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
 
-      // Background color presets
-      const BG_COLORS = {
-        dark: new BABYLON.Color4(14 / 255, 17 / 255, 23 / 255, 1.0),    // #0e1117
-        gray: new BABYLON.Color4(58 / 255, 64 / 255, 74 / 255, 1.0),    // #3a404a
-        light: new BABYLON.Color4(232 / 255, 236 / 255, 242 / 255, 1.0) // #e8ecf2
-      };
+      // Background color presets (populated inside initViewer after BABYLON check)
+      let BG_COLORS = null;
 
       // DOM Element References
       const ui = {
@@ -637,6 +633,7 @@
       let engine = null;
       let scene = null;
       let camera = null;
+      let isInitialized = false;
 
       // Strict horizon-locked camera orientation (Yaw around world Y, Pitch around local X, Roll ALWAYS 0)
       let currentYaw = 0;
@@ -666,7 +663,7 @@
       let currentRoot = null;
       let axesViewer = null;
       let boundsBoxMesh = null;
-      let sceneCenter = new BABYLON.Vector3(0, 1.4, 0);
+      let sceneCenter = null;
       let sceneRadius = 6.0;
       let currentFileName = "";
       let isLoading = false;
@@ -694,9 +691,15 @@
       }
 
       /**
+       * Yields one animation frame so UI progress overlays paint before heavy synchronous work.
+       * @returns {Promise<void>}
+       */
+      function waitNextFrame() {
+        return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      }
+
+      /**
        * Wakes the on-demand render loop for at least `graceMs` milliseconds.
-       * Keeping a short grace window after camera movement ensures Babylon's
-       * GaussianSplattingMesh Web Worker completes its final depth sort frame.
        * @param {number} [graceMs=400]
        */
       function wakeRenderLoop(graceMs = 400) {
@@ -731,7 +734,6 @@
         if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
           appliedHardwareScale = desiredScale;
           engine.setHardwareScalingLevel(desiredScale);
-          // Ensure a crisp frame is rendered right after resolution switches back
           wakeRenderLoop(360);
         }
       }
@@ -997,7 +999,7 @@
       }
 
       function resetCameraView() {
-        if (!camera) return;
+        if (!camera || !sceneCenter) return;
         camera.position.copyFrom(sceneCenter);
         currentYaw = 0;
         currentPitch = 0;
@@ -1144,8 +1146,23 @@
         });
       }
 
+      /**
+       * Loads a .ply / .splat / .spz file into the Babylon.js scene.
+       * Immediately updates UI and yields one frame so loading indicators paint smoothly.
+       * @param {File} file
+       */
       async function load3DGSFile(file) {
-        if (!file || isLoading || !scene) return;
+        if (!file) return;
+
+        if (!scene) {
+          setStatus("エラー: 3Dエンジンの初期化が完了していません。ページを再読み込みしてください。");
+          return;
+        }
+
+        if (isLoading) {
+          setStatus("現在別のファイルを読み込み中です。完了までお待ちください。");
+          return;
+        }
 
         const dotIdx = file.name.lastIndexOf(".");
         const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
@@ -1158,14 +1175,16 @@
         currentFileName = file.name;
         const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
 
-        setLoadingOverlayVisible(true, file.name, sizeMBText);
-        updateProgress(0, "ファイル読み込み中...");
-        setStatus(`読み込み中: ${file.name} (${sizeMBText})`);
+        // Immediately paint loading UI before starting FileReader / SceneLoader
         ui.hudFileName.textContent = file.name;
+        setLoadingOverlayVisible(true, file.name, sizeMBText);
+        updateProgress(2, "ファイル読み込み準備中...");
+        setStatus(`読み込み開始: ${file.name} (${sizeMBText})`);
+        await waitNextFrame();
 
         disposeDemoSpatialEnvironment();
         disposeCurrentModel();
-        wakeRenderLoop(1000);
+        wakeRenderLoop(1200);
 
         let blobUrl = null;
         let fallbackTimer = null;
@@ -1181,21 +1200,36 @@
             }
           }, 180);
 
-          const result = await BABYLON.SceneLoader.ImportMeshAsync(
-            "",
-            "",
-            blobUrl,
-            scene,
-            (ev) => {
-              if (ev && ev.lengthComputable && ev.total > 0) {
-                const pct = 50 + (ev.loaded / ev.total) * 45;
-                updateProgress(pct, "3DGSデータ解析中...");
-              } else if (currentProgress < 90) {
-                updateProgress(currentProgress + 3, "3DGSデータ解析中...");
-              }
-            },
-            ext
-          );
+          const onImportProgress = (ev) => {
+            if (ev && ev.lengthComputable && ev.total > 0) {
+              const pct = 50 + (ev.loaded / ev.total) * 45;
+              updateProgress(pct, "3DGSデータ解析中...");
+            } else if (currentProgress < 90) {
+              updateProgress(currentProgress + 3, "3DGSデータ解析中...");
+            }
+          };
+
+          let result;
+          try {
+            result = await BABYLON.SceneLoader.ImportMeshAsync(
+              "",
+              "",
+              blobUrl,
+              scene,
+              onImportProgress,
+              ext
+            );
+          } catch (blobErr) {
+            console.warn("Blob URLでの読込を再試行します（Fileオブジェクト直接読込）:", blobErr);
+            result = await BABYLON.SceneLoader.ImportMeshAsync(
+              "",
+              "",
+              file,
+              scene,
+              onImportProgress,
+              ext
+            );
+          }
 
           if (fallbackTimer) {
             window.clearInterval(fallbackTimer);
@@ -1214,7 +1248,6 @@
           currentRoot = root;
 
           applyTransformsAndFit(true);
-          // Give GaussianSplattingMesh sort worker ample time to finish initial sort
           wakeRenderLoop(1000);
 
           updateProgress(100, "読み込み完了");
@@ -1230,6 +1263,7 @@
           }
           disposeCurrentModel();
           createDemoSpatialEnvironment();
+          ui.hudFileName.textContent = "デモ空間（3DGS読込待機中）";
           updateProgress(0, "読み込みエラー");
           setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`);
           setLoadingOverlayVisible(false);
@@ -1300,7 +1334,6 @@
           }
           activePointerId = null;
           canvas.classList.remove("grabbing");
-          // Schedule crisp high-resolution settle render after drag ends
           wakeRenderLoop(450);
         };
 
@@ -1332,6 +1365,25 @@
       }
 
       function initViewer() {
+        if (isInitialized) return;
+
+        // Verify Babylon.js CDN loaded properly before instantiating any BABYLON objects
+        if (typeof BABYLON === "undefined") {
+          setStatus(
+            "エラー: Babylon.js ライブラリの読み込みに失敗しました。ネットワーク接続を確認して再読み込みしてください。"
+          );
+          return;
+        }
+
+        isInitialized = true;
+
+        BG_COLORS = {
+          dark: new BABYLON.Color4(14 / 255, 17 / 255, 23 / 255, 1.0),    // #0e1117
+          gray: new BABYLON.Color4(58 / 255, 64 / 255, 74 / 255, 1.0),    // #3a404a
+          light: new BABYLON.Color4(232 / 255, 236 / 255, 242 / 255, 1.0) // #e8ecf2
+        };
+        sceneCenter = new BABYLON.Vector3(0, 1.4, 0);
+
         // Lightweight Engine Initialization tuned for 3D Gaussian Splatting
         engine = new BABYLON.Engine(ui.canvas, false, {
           preserveDrawingBuffer: false,
@@ -1451,11 +1503,13 @@
           updateTelemetryHud();
         }
 
-        // File input handler
+        // File input handler: reset input value after selection so re-selecting same file works
         ui.fileInput.addEventListener("change", (ev) => {
-          const file = ev.target.files && ev.target.files[0];
+          const inputEl = ev.target;
+          const file = inputEl && inputEl.files && inputEl.files[0];
           if (file) {
             load3DGSFile(file);
+            inputEl.value = "";
           }
         });
 
@@ -1625,7 +1679,12 @@
         });
       }
 
-      window.addEventListener("DOMContentLoaded", initViewer);
+      // Reliable initialization regardless of whether DOMContentLoaded has already fired
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initViewer, { once: true });
+      } else {
+        initViewer();
+      }
     })();
   </script>
 </body>
