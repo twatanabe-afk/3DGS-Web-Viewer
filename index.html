@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.11-1006</title>
+  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.11-1013</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -136,7 +136,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.11-1006
+        v2026.12.11-1013
       </span>
       <span id="hudFileName" class="truncate max-w-[190px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -227,7 +227,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.11-1006
+          v2026.12.11-1013
         </span>
       </div>
       <button
@@ -555,8 +555,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-11 10:06 JST)
-      const APP_VERSION = "v2026.12.11-1006";
+      // Release Version based on code issuance timestamp (2026-12-11 10:13 JST)
+      const APP_VERSION = "v2026.12.11-1013";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -567,8 +567,13 @@
       // Pitch clamp (+/- 85 deg) to strictly preserve horizon lock and prevent gimbal flip
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
 
-      // Background color presets (populated inside initViewer after BABYLON check)
+      // Background color presets (populated inside initEngineAndScene after BABYLON check)
       let BG_COLORS = null;
+      const BG_CSS_COLORS = {
+        dark: "#0e1117",
+        gray: "#3a404a",
+        light: "#e8ecf2"
+      };
 
       // DOM Element References
       const ui = {
@@ -625,7 +630,7 @@
         fovVal: document.getElementById("fovVal")
       };
 
-      // Synchronize version badges from single source of truth
+      // Synchronize version badges immediately
       if (ui.hudAppVersion) ui.hudAppVersion.textContent = APP_VERSION;
       if (ui.panelAppVersion) ui.panelAppVersion.textContent = APP_VERSION;
 
@@ -633,7 +638,19 @@
       let engine = null;
       let scene = null;
       let camera = null;
-      let isInitialized = false;
+      let activeCanvas = ui.canvas;
+      let isBootstrapped = false;
+      let isEngineReady = false;
+
+      // Software 2D Canvas 3D Fallback State (used when WebGL & WebGPU are disabled by browser/sandbox)
+      let isSoftwareMode = false;
+      let swCtx = null;
+      let swLastFrameTime = 0;
+      let swCameraPos = { x: 0, y: 1.5, z: 0 };
+      let swPoints = null; // { count, positions: Float32Array, colors: Uint8Array }
+      let swRawBounds = { min: [-5, 0, -5], max: [5, 3, 5] };
+      let swModelMatrix = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+      let swWorldBounds = { min: [-5, 0, -5], max: [5, 3, 5] };
 
       // Strict horizon-locked camera orientation (Yaw around world Y, Pitch around local X, Roll ALWAYS 0)
       let currentYaw = 0;
@@ -691,11 +708,64 @@
       }
 
       /**
-       * Yields one animation frame so UI progress overlays paint before heavy synchronous work.
+       * Yields one animation frame so UI progress overlays paint before heavy work.
        * @returns {Promise<void>}
        */
       function waitNextFrame() {
         return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      }
+
+      /**
+       * Updates status message inside the right control panel with optional error highlight.
+       * @param {string} msg
+       * @param {boolean} [isError=false]
+       */
+      function setStatus(msg, isError = false) {
+        if (!ui.statusBox) return;
+        ui.statusBox.textContent = msg;
+        ui.statusBox.className = isError
+          ? "mt-2 rounded-xl border border-rose-500/40 bg-rose-950/55 px-3 py-2 text-xs leading-relaxed text-rose-200 break-words"
+          : "mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words";
+      }
+
+      // Global error traps so silent failures always surface in the status panel
+      window.addEventListener("error", (ev) => {
+        const message = ev && ev.message ? ev.message : "不明なスクリプトエラーが発生しました。";
+        setStatus(`エラー: ${message}`, true);
+      });
+
+      window.addEventListener("unhandledrejection", (ev) => {
+        const reason = ev && ev.reason
+          ? (ev.reason.message || String(ev.reason))
+          : "非同期処理エラーが発生しました。";
+        setStatus(`読込/処理エラー: ${reason}`, true);
+      });
+
+      /**
+       * Waits until window.BABYLON is available (handles slow CDN loads gracefully).
+       * @param {number} [timeoutMs=15000]
+       * @returns {Promise<typeof BABYLON>}
+       */
+      function waitForBabylon(timeoutMs = 15000) {
+        if (typeof window.BABYLON !== "undefined") {
+          return Promise.resolve(window.BABYLON);
+        }
+        return new Promise((resolve, reject) => {
+          const startedAt = performance.now();
+          const timer = window.setInterval(() => {
+            if (typeof window.BABYLON !== "undefined") {
+              window.clearInterval(timer);
+              resolve(window.BABYLON);
+            } else if (performance.now() - startedAt > timeoutMs) {
+              window.clearInterval(timer);
+              reject(
+                new Error(
+                  "Babylon.js ライブラリの読み込みがタイムアウトしました。ネットワーク接続を確認して再読み込みしてください。"
+                )
+              );
+            }
+          }, 80);
+        });
       }
 
       /**
@@ -718,12 +788,13 @@
       }
 
       /**
-       * Computes and applies the appropriate hardware scaling level based on
-       * base resolution setting and whether dynamic interaction is currently active.
+       * Computes and applies the appropriate hardware scaling level.
        * @param {boolean} isInteracting
        */
       function syncHardwareScaling(isInteracting) {
-        if (!engine) return;
+        if (!ui.baseResScaleRange || !ui.dynamicBoostRange || !ui.dynamicResCheck) {
+          return;
+        }
         const baseScale = Number(ui.baseResScaleRange.value) || 1.0;
         const boost =
           isInteracting && ui.dynamicResCheck.checked
@@ -733,7 +804,9 @@
 
         if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
           appliedHardwareScale = desiredScale;
-          engine.setHardwareScalingLevel(desiredScale);
+          if (engine && typeof engine.setHardwareScalingLevel === "function") {
+            engine.setHardwareScalingLevel(desiredScale);
+          }
           wakeRenderLoop(360);
         }
       }
@@ -743,9 +816,11 @@
        * @param {boolean} paused
        */
       function updateRenderStateHud(paused) {
+        if (!ui.hudRenderState) return;
+        const modePrefix = isSoftwareMode ? "SW描画" : "描画";
         const label = paused
           ? `待機省電力 (${appliedHardwareScale.toFixed(2)}x)`
-          : `描画 ${appliedHardwareScale.toFixed(2)}x`;
+          : `${modePrefix} ${appliedHardwareScale.toFixed(2)}x`;
         if (label !== lastRenderStateText) {
           lastRenderStateText = label;
           ui.hudRenderState.textContent = label;
@@ -753,14 +828,6 @@
             ? "inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300 border border-white/15 tabular-nums"
             : "inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300 border border-sky-400/25 tabular-nums";
         }
-      }
-
-      /**
-       * Updates status message inside the right control panel.
-       * @param {string} msg
-       */
-      function setStatus(msg) {
-        ui.statusBox.textContent = msg;
       }
 
       /**
@@ -772,15 +839,19 @@
         const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
         currentProgress = pct;
 
-        ui.overlayProgressFill.style.width = `${pct}%`;
-        ui.overlayPercentText.textContent = `${pct}%`;
-        ui.overlayProgressTrack.setAttribute("aria-valuenow", String(pct));
-        if (stageText) ui.overlayStageText.textContent = stageText;
+        if (ui.overlayProgressFill) ui.overlayProgressFill.style.width = `${pct}%`;
+        if (ui.overlayPercentText) ui.overlayPercentText.textContent = `${pct}%`;
+        if (ui.overlayProgressTrack) {
+          ui.overlayProgressTrack.setAttribute("aria-valuenow", String(pct));
+        }
+        if (stageText && ui.overlayStageText) ui.overlayStageText.textContent = stageText;
 
-        ui.panelProgressFill.style.width = `${pct}%`;
-        ui.panelProgressPercent.textContent = `${pct}%`;
-        ui.panelProgressTrack.setAttribute("aria-valuenow", String(pct));
-        if (stageText) ui.panelProgressStage.textContent = stageText;
+        if (ui.panelProgressFill) ui.panelProgressFill.style.width = `${pct}%`;
+        if (ui.panelProgressPercent) ui.panelProgressPercent.textContent = `${pct}%`;
+        if (ui.panelProgressTrack) {
+          ui.panelProgressTrack.setAttribute("aria-valuenow", String(pct));
+        }
+        if (stageText && ui.panelProgressStage) ui.panelProgressStage.textContent = stageText;
       }
 
       /**
@@ -790,9 +861,10 @@
        * @param {string} [sizeText]
        */
       function setLoadingOverlayVisible(visible, fileName, sizeText) {
+        if (!ui.loadingOverlay) return;
         if (visible) {
-          if (fileName) ui.overlayFileName.textContent = fileName;
-          if (sizeText) ui.overlayFileSize.textContent = sizeText;
+          if (fileName && ui.overlayFileName) ui.overlayFileName.textContent = fileName;
+          if (sizeText && ui.overlayFileSize) ui.overlayFileSize.textContent = sizeText;
           ui.loadingOverlay.classList.remove("hidden");
           ui.loadingOverlay.classList.add("flex");
         } else {
@@ -805,21 +877,29 @@
        * Updates numeric slider labels and active FOV preset button styling.
        */
       function updateUIReadouts() {
-        const baseScale = Number(ui.baseResScaleRange.value);
-        ui.baseResScaleVal.textContent = `${baseScale.toFixed(2)}x`;
-        ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
-        ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
-        ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
+        if (ui.baseResScaleRange && ui.baseResScaleVal) {
+          ui.baseResScaleVal.textContent = `${Number(ui.baseResScaleRange.value).toFixed(2)}x`;
+        }
+        if (ui.dynamicBoostRange && ui.dynamicBoostVal && ui.dynamicResCheck) {
+          ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
+          ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
+          ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
+        }
+        if (ui.dragSensRange && ui.dragSensVal) {
+          ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
+        }
+        if (ui.moveSpeedRange && ui.moveSpeedVal) {
+          ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
+        }
+        if (ui.rotXRange && ui.rotXVal) ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
+        if (ui.rotYRange && ui.rotYVal) ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
+        if (ui.rotZRange && ui.rotZVal) ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
+        if (ui.scaleRange && ui.scaleVal) {
+          ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
+        }
 
-        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
-        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
-        ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
-        ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
-        ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
-        ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
-
-        const fovDeg = Number(ui.fovRange.value);
-        ui.fovVal.textContent = `${fovDeg}°`;
+        const fovDeg = ui.fovRange ? Number(ui.fovRange.value) : 75;
+        if (ui.fovVal) ui.fovVal.textContent = `${fovDeg}°`;
 
         document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
           const isMatch = Number(btn.dataset.fov) === fovDeg;
@@ -833,10 +913,11 @@
        * Updates the top-left HUD telemetry readout only when text changes.
        */
       function updateTelemetryHud() {
+        if (!ui.hudTelemetry) return;
         const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
         const normalizedYaw = ((yawDeg + 540) % 360) - 180;
         const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
-        const fovDeg = Number(ui.fovRange.value);
+        const fovDeg = ui.fovRange ? Number(ui.fovRange.value) : 75;
         const nextText = `Yaw ${normalizedYaw}° / Pitch ${pitchDeg}° / FOV ${fovDeg}°`;
 
         if (nextText !== lastTelemetryText) {
@@ -849,6 +930,7 @@
        * Toggles panel collapse/expand state.
        */
       function togglePanelCollapse() {
+        if (!ui.controlPanel || !ui.togglePanelBtn) return;
         ui.controlPanel.classList.toggle("collapsed");
         const isCollapsed = ui.controlPanel.classList.contains("collapsed");
         ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
@@ -858,7 +940,7 @@
        * Creates a lightweight built-in 3D spatial reference environment on startup.
        */
       function createDemoSpatialEnvironment() {
-        if (!scene) return;
+        if (!scene || typeof window.BABYLON === "undefined") return;
         disposeDemoSpatialEnvironment();
 
         demoRoot = new BABYLON.TransformNode("demoSpatialRoot", scene);
@@ -966,9 +1048,9 @@
 
       function updateHelpers(minVec, maxVec, centerVec) {
         disposeHelpers();
-        if (!scene) return;
+        if (!scene || !centerVec) return;
 
-        if (ui.axesCheck.checked) {
+        if (ui.axesCheck && ui.axesCheck.checked) {
           const axisSize = Math.max(sceneRadius * 0.3, 0.8);
           axesViewer = new BABYLON.AxesViewer(scene, axisSize);
           axesViewer.xAxis.position.copyFrom(centerVec);
@@ -976,7 +1058,7 @@
           axesViewer.zAxis.position.copyFrom(centerVec);
         }
 
-        if (ui.boundsCheck.checked && currentRoot) {
+        if (ui.boundsCheck && ui.boundsCheck.checked && currentRoot) {
           const sizeVec = maxVec.subtract(minVec);
           boundsBoxMesh = BABYLON.MeshBuilder.CreateBox(
             "boundsWireBox",
@@ -999,26 +1081,124 @@
       }
 
       function resetCameraView() {
-        if (!camera || !sceneCenter) return;
-        camera.position.copyFrom(sceneCenter);
         currentYaw = 0;
         currentPitch = 0;
         targetYaw = 0;
         targetPitch = 0;
         forwardVelocity = 0;
 
+        if (isSoftwareMode) {
+          const cx = (swWorldBounds.min[0] + swWorldBounds.max[0]) * 0.5;
+          const cy = (swWorldBounds.min[1] + swWorldBounds.max[1]) * 0.5;
+          const cz = (swWorldBounds.min[2] + swWorldBounds.max[2]) * 0.5;
+          swCameraPos = swPoints ? { x: cx, y: cy, z: cz } : { x: 0, y: 1.5, z: 0 };
+          updateTelemetryHud();
+          wakeRenderLoop(450);
+          return;
+        }
+
+        if (!camera || !sceneCenter) return;
+        camera.position.copyFrom(sceneCenter);
         camera.rotationQuaternion = null;
         camera.rotation.set(0, 0, 0);
         updateTelemetryHud();
         wakeRenderLoop(450);
       }
 
+      /**
+       * Recomputes orientation matrix and world bounding box for Software Fallback Mode.
+       */
+      function updateSoftwareModelTransform() {
+        const flipRad = ui.flipXCheck && ui.flipXCheck.checked ? Math.PI : 0;
+        const rx = flipRad + degToRad(ui.rotXRange ? Number(ui.rotXRange.value) : 0);
+        const ry = degToRad(ui.rotYRange ? Number(ui.rotYRange.value) : 0);
+        const rz = degToRad(ui.rotZRange ? Number(ui.rotZRange.value) : 0);
+        const manualScale = ui.scaleRange ? Number(ui.scaleRange.value) : 1.0;
+
+        const cx = Math.cos(rx), sx = Math.sin(rx);
+        const cy = Math.cos(ry), sy = Math.sin(ry);
+        const cz = Math.cos(rz), sz = Math.sin(rz);
+
+        // Intrinsic YXZ Euler rotation matching Babylon.js Vector3 rotation
+        const r00 = cy * cz + sy * sx * sz;
+        const r01 = -cy * sz + sy * sx * cz;
+        const r02 = sy * cx;
+        const r10 = cx * sz;
+        const r11 = cx * cz;
+        const r12 = -sx;
+        const r20 = -sy * cz + cy * sx * sz;
+        const r21 = sy * sz + cy * sx * cz;
+        const r22 = cy * cx;
+
+        let totalScale = manualScale;
+        if (swPoints && ui.autoFitCheck && ui.autoFitCheck.checked) {
+          const dx = swRawBounds.max[0] - swRawBounds.min[0];
+          const dy = swRawBounds.max[1] - swRawBounds.min[1];
+          const dz = swRawBounds.max[2] - swRawBounds.min[2];
+          const maxDim = Math.max(dx, dy, dz);
+          if (maxDim > 0 && Number.isFinite(maxDim)) {
+            totalScale = (TARGET_SIZE / maxDim) * manualScale;
+          }
+        }
+
+        swModelMatrix = [
+          r00 * totalScale, r01 * totalScale, r02 * totalScale,
+          r10 * totalScale, r11 * totalScale, r12 * totalScale,
+          r20 * totalScale, r21 * totalScale, r22 * totalScale
+        ];
+
+        if (!swPoints) {
+          swWorldBounds = { min: [-8, 0, -8], max: [8, 3, 8] };
+          sceneRadius = 8.0;
+          return;
+        }
+
+        // Transform the 8 corners of rawBounds to obtain accurate world bounds
+        const mins = [Infinity, Infinity, Infinity];
+        const maxs = [-Infinity, -Infinity, -Infinity];
+        for (let ix = 0; ix < 2; ix++) {
+          const vx = ix === 0 ? swRawBounds.min[0] : swRawBounds.max[0];
+          for (let iy = 0; iy < 2; iy++) {
+            const vy = iy === 0 ? swRawBounds.min[1] : swRawBounds.max[1];
+            for (let iz = 0; iz < 2; iz++) {
+              const vz = iz === 0 ? swRawBounds.min[2] : swRawBounds.max[2];
+              const wx = swModelMatrix[0] * vx + swModelMatrix[1] * vy + swModelMatrix[2] * vz;
+              const wy = swModelMatrix[3] * vx + swModelMatrix[4] * vy + swModelMatrix[5] * vz;
+              const wz = swModelMatrix[6] * vx + swModelMatrix[7] * vy + swModelMatrix[8] * vz;
+              if (wx < mins[0]) mins[0] = wx;
+              if (wy < mins[1]) mins[1] = wy;
+              if (wz < mins[2]) mins[2] = wz;
+              if (wx > maxs[0]) maxs[0] = wx;
+              if (wy > maxs[1]) maxs[1] = wy;
+              if (wz > maxs[2]) maxs[2] = wz;
+            }
+          }
+        }
+        swWorldBounds = { min: mins, max: maxs };
+        const sxLen = maxs[0] - mins[0];
+        const syLen = maxs[1] - mins[1];
+        const szLen = maxs[2] - mins[2];
+        const diag = Math.hypot(sxLen, syLen, szLen);
+        sceneRadius = Number.isFinite(diag) && diag > 0.001 ? Math.max(diag * 0.65, 1.5) : 6.0;
+      }
+
       function applyTransformsAndFit(resetCamera = false) {
         updateUIReadouts();
         syncHardwareScaling(isDragging);
+
+        if (isSoftwareMode) {
+          updateSoftwareModelTransform();
+          if (resetCamera) {
+            resetCameraView();
+          } else {
+            wakeRenderLoop(450);
+          }
+          return;
+        }
+
         if (!camera || !scene) return;
 
-        camera.fov = degToRad(Number(ui.fovRange.value));
+        camera.fov = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
 
         if (!currentRoot) {
           updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
@@ -1030,18 +1210,18 @@
           return;
         }
 
-        const flipRad = ui.flipXCheck.checked ? Math.PI : 0;
-        const rx = degToRad(Number(ui.rotXRange.value));
-        const ry = degToRad(Number(ui.rotYRange.value));
-        const rz = degToRad(Number(ui.rotZRange.value));
-        const manualScale = Number(ui.scaleRange.value);
+        const flipRad = ui.flipXCheck && ui.flipXCheck.checked ? Math.PI : 0;
+        const rx = degToRad(ui.rotXRange ? Number(ui.rotXRange.value) : 0);
+        const ry = degToRad(ui.rotYRange ? Number(ui.rotYRange.value) : 0);
+        const rz = degToRad(ui.rotZRange ? Number(ui.rotZRange.value) : 0);
+        const manualScale = ui.scaleRange ? Number(ui.scaleRange.value) : 1.0;
 
         currentRoot.rotationQuaternion = null;
         currentRoot.scaling = new BABYLON.Vector3(1, 1, 1);
         currentRoot.rotation = new BABYLON.Vector3(flipRad + rx, ry, rz);
         currentRoot.computeWorldMatrix(true);
 
-        if (ui.autoFitCheck.checked) {
+        if (ui.autoFitCheck && ui.autoFitCheck.checked) {
           const rawBounds = currentRoot.getHierarchyBoundingVectors(true);
           const rawSize = rawBounds.max.subtract(rawBounds.min);
           const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
@@ -1082,6 +1262,26 @@
        * Captures a full-resolution PNG screenshot safely even with preserveDrawingBuffer: false.
        */
       function exportSnapshot() {
+        if (isSoftwareMode && activeCanvas) {
+          try {
+            dynamicResHoldUntil = 0;
+            syncHardwareScaling(false);
+            renderSoftwareScene(false);
+            const dataUrl = activeCanvas.toDataURL("image/png");
+            const a = document.createElement("a");
+            const base = currentFileName
+              ? currentFileName.replace(/\.[^.]+$/, "")
+              : "3dgs_3dspace_view";
+            a.href = dataUrl;
+            a.download = `${base}_${APP_VERSION}_snapshot.png`;
+            a.click();
+          } catch (err) {
+            console.error("スナップショット保存エラー:", err);
+            setStatus("PNG保存に失敗しました。", true);
+          }
+          return;
+        }
+
         if (!engine || !camera || !scene) return;
         try {
           dynamicResHoldUntil = 0;
@@ -1116,96 +1316,384 @@
           }
         } catch (err) {
           console.error("スナップショット保存エラー:", err);
-          setStatus("PNG保存に失敗しました。");
+          setStatus("PNG保存に失敗しました。", true);
         }
       }
 
-      function readFileAsArrayBufferWithProgress(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
+      /**
+       * Parses .ply / .splat / .spz files into point/splat buffers for Software Fallback Mode.
+       * @param {File} file
+       * @param {string} ext
+       * @returns {Promise<{count: number, positions: Float32Array, colors: Uint8Array, bounds: {min: number[], max: number[]}}>}
+       */
+      async function parse3DGSForSoftwareRenderer(file, ext) {
+        const MAX_SW_POINTS = 140000;
+        const SH_C0 = 0.28209479177387814;
 
-          reader.onprogress = (ev) => {
-            if (ev.lengthComputable && ev.total > 0) {
-              const pct = (ev.loaded / ev.total) * 50;
-              updateProgress(pct, "ファイル読み込み中...");
-            } else {
-              updateProgress(Math.min(45, currentProgress + 5), "ファイル読み込み中...");
+        let buffer = await file.arrayBuffer();
+        if (ext === ".spz") {
+          if (typeof DecompressionStream === "undefined") {
+            throw new Error("このブラウザは .spz の解凍（DecompressionStream）に対応していません。");
+          }
+          const ds = new DecompressionStream("gzip");
+          const decompressedStream = new Blob([buffer]).stream().pipeThrough(ds);
+          buffer = await new Response(decompressedStream).arrayBuffer();
+        }
+
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+
+        let totalPoints = 0;
+        let stride = 1;
+        let positions = null;
+        let colors = null;
+        let outCount = 0;
+
+        if (ext === ".splat") {
+          totalPoints = Math.floor(buffer.byteLength / 32);
+          if (totalPoints <= 0) throw new Error(".splat データが空です。");
+          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
+          const cap = Math.ceil(totalPoints / stride);
+          positions = new Float32Array(cap * 3);
+          colors = new Uint8Array(cap * 4);
+
+          for (let i = 0; i < totalPoints; i += stride) {
+            const off = i * 32;
+            positions[outCount * 3] = view.getFloat32(off, true);
+            positions[outCount * 3 + 1] = view.getFloat32(off + 4, true);
+            positions[outCount * 3 + 2] = view.getFloat32(off + 8, true);
+            colors[outCount * 4] = bytes[off + 24];
+            colors[outCount * 4 + 1] = bytes[off + 25];
+            colors[outCount * 4 + 2] = bytes[off + 26];
+            colors[outCount * 4 + 3] = bytes[off + 27];
+            outCount++;
+          }
+        } else if (ext === ".spz") {
+          if (buffer.byteLength < 16) throw new Error(".spz ヘッダが不正です。");
+          const magic = view.getUint32(0, true);
+          if (magic !== 0x5053474e) throw new Error(".spz マジックナンバーが一致しません。");
+          totalPoints = view.getUint32(4, true);
+          const fractionalBits = bytes[9] || 12;
+          const posScale = 1 / (1 << fractionalBits);
+          const posSectionBytes = totalPoints * 9;
+          const alphaOffset = 16 + posSectionBytes;
+          const colorOffset = alphaOffset + totalPoints;
+
+          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
+          const cap = Math.ceil(totalPoints / stride);
+          positions = new Float32Array(cap * 3);
+          colors = new Uint8Array(cap * 4);
+
+          const readInt24 = (offset) => {
+            let val = bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+            if (val & 0x800000) val |= 0xff000000;
+            return val * posScale;
+          };
+
+          for (let i = 0; i < totalPoints; i += stride) {
+            const pOff = 16 + i * 9;
+            positions[outCount * 3] = readInt24(pOff);
+            positions[outCount * 3 + 1] = readInt24(pOff + 3);
+            positions[outCount * 3 + 2] = readInt24(pOff + 6);
+
+            const cOff = colorOffset + i * 3;
+            colors[outCount * 4] = cOff < bytes.length ? bytes[cOff] : 200;
+            colors[outCount * 4 + 1] = cOff + 1 < bytes.length ? bytes[cOff + 1] : 215;
+            colors[outCount * 4 + 2] = cOff + 2 < bytes.length ? bytes[cOff + 2] : 235;
+            colors[outCount * 4 + 3] = alphaOffset + i < bytes.length ? bytes[alphaOffset + i] : 220;
+            outCount++;
+          }
+        } else {
+          // .ply parser (binary_little_endian & ascii)
+          const headerProbe = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 32768)));
+          const endMarker = "end_header";
+          const markerIdx = headerProbe.indexOf(endMarker);
+          if (markerIdx < 0) throw new Error(".ply ヘッダが見つかりません。");
+
+          let headerEndByte = markerIdx + endMarker.length;
+          if (bytes[headerEndByte] === 13 && bytes[headerEndByte + 1] === 10) {
+            headerEndByte += 2;
+          } else if (bytes[headerEndByte] === 10) {
+            headerEndByte += 1;
+          }
+
+          const headerLines = headerProbe.slice(0, markerIdx).split(/\r?\n/);
+          let isBinaryLE = false;
+          let inVertexElement = false;
+          const props = [];
+          let rowBytes = 0;
+
+          const typeSizes = {
+            char: 1, uchar: 1, int8: 1, uint8: 1,
+            short: 2, ushort: 2, int16: 2, uint16: 2,
+            int: 4, uint: 4, int32: 4, uint32: 4, float: 4, float32: 4,
+            double: 8, float64: 8
+          };
+
+          for (const rawLine of headerLines) {
+            const line = rawLine.trim();
+            if (line.startsWith("format ")) {
+              isBinaryLE = line.includes("binary_little_endian");
+            } else if (line.startsWith("element ")) {
+              const parts = line.split(/\s+/);
+              if (parts[1] === "vertex") {
+                inVertexElement = true;
+                totalPoints = parseInt(parts[2], 10) || 0;
+              } else {
+                inVertexElement = false;
+              }
+            } else if (inVertexElement && line.startsWith("property ")) {
+              const parts = line.split(/\s+/);
+              const pType = parts[1];
+              const pName = parts[2];
+              const sz = typeSizes[pType] || 4;
+              props.push({ name: pName, type: pType, offset: rowBytes, size: sz });
+              rowBytes += sz;
+            }
+          }
+
+          if (totalPoints <= 0 || rowBytes <= 0) {
+            throw new Error(".ply 頂点データが見つかりません。");
+          }
+
+          const propMap = new Map(props.map((p) => [p.name, p]));
+          const px = propMap.get("x");
+          const py = propMap.get("y");
+          const pz = propMap.get("z");
+          if (!px || !py || !pz) throw new Error(".ply に XYZ 座標が含まれていません。");
+
+          const fdc0 = propMap.get("f_dc_0");
+          const fdc1 = propMap.get("f_dc_1");
+          const fdc2 = propMap.get("f_dc_2");
+          const cred = propMap.get("red");
+          const cgreen = propMap.get("green");
+          const cblue = propMap.get("blue");
+          const popacity = propMap.get("opacity");
+
+          const readProp = (baseOff, prop) => {
+            if (!prop) return 0;
+            const o = baseOff + prop.offset;
+            switch (prop.type) {
+              case "float":
+              case "float32":
+                return view.getFloat32(o, true);
+              case "double":
+              case "float64":
+                return view.getFloat64(o, true);
+              case "uchar":
+              case "uint8":
+                return bytes[o];
+              case "char":
+              case "int8":
+                return view.getInt8(o);
+              case "short":
+              case "int16":
+                return view.getInt16(o, true);
+              case "ushort":
+              case "uint16":
+                return view.getUint16(o, true);
+              case "int":
+              case "int32":
+                return view.getInt32(o, true);
+              case "uint":
+              case "uint32":
+                return view.getUint32(o, true);
+              default:
+                return view.getFloat32(o, true);
             }
           };
 
-          reader.onload = () => {
-            updateProgress(50, "3DGSデータ解析中...");
-            resolve(reader.result);
-          };
+          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
+          const cap = Math.ceil(totalPoints / stride);
+          positions = new Float32Array(cap * 3);
+          colors = new Uint8Array(cap * 4);
 
-          reader.onerror = () => {
-            reject(reader.error || new Error("ファイルの読み込みに失敗しました。"));
-          };
+          if (isBinaryLE) {
+            for (let i = 0; i < totalPoints; i += stride) {
+              const baseOff = headerEndByte + i * rowBytes;
+              if (baseOff + rowBytes > buffer.byteLength) break;
 
-          reader.readAsArrayBuffer(file);
-        });
+              positions[outCount * 3] = readProp(baseOff, px);
+              positions[outCount * 3 + 1] = readProp(baseOff, py);
+              positions[outCount * 3 + 2] = readProp(baseOff, pz);
+
+              let r = 210, g = 225, b = 240, a = 230;
+              if (fdc0 && fdc1 && fdc2) {
+                r = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc0)) * 255), 0, 255);
+                g = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc1)) * 255), 0, 255);
+                b = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc2)) * 255), 0, 255);
+              } else if (cred && cgreen && cblue) {
+                r = clamp(Math.round(readProp(baseOff, cred)), 0, 255);
+                g = clamp(Math.round(readProp(baseOff, cgreen)), 0, 255);
+                b = clamp(Math.round(readProp(baseOff, cblue)), 0, 255);
+              }
+              if (popacity) {
+                const op = readProp(baseOff, popacity);
+                const sig = 1 / (1 + Math.exp(-op));
+                a = clamp(Math.round(sig * 255), 25, 255);
+              }
+
+              colors[outCount * 4] = r;
+              colors[outCount * 4 + 1] = g;
+              colors[outCount * 4 + 2] = b;
+              colors[outCount * 4 + 3] = a;
+              outCount++;
+            }
+          } else {
+            const bodyText = new TextDecoder().decode(bytes.subarray(headerEndByte));
+            const lines = bodyText.split(/\r?\n/);
+            const idxX = props.findIndex((p) => p.name === "x");
+            const idxY = props.findIndex((p) => p.name === "y");
+            const idxZ = props.findIndex((p) => p.name === "z");
+            const idxF0 = props.findIndex((p) => p.name === "f_dc_0");
+            const idxF1 = props.findIndex((p) => p.name === "f_dc_1");
+            const idxF2 = props.findIndex((p) => p.name === "f_dc_2");
+            const idxR = props.findIndex((p) => p.name === "red");
+            const idxG = props.findIndex((p) => p.name === "green");
+            const idxB = props.findIndex((p) => p.name === "blue");
+
+            for (let i = 0; i < Math.min(totalPoints, lines.length); i += stride) {
+              const cols = lines[i].trim().split(/\s+/);
+              if (cols.length < 3) continue;
+              positions[outCount * 3] = parseFloat(cols[idxX]) || 0;
+              positions[outCount * 3 + 1] = parseFloat(cols[idxY]) || 0;
+              positions[outCount * 3 + 2] = parseFloat(cols[idxZ]) || 0;
+
+              let r = 210, g = 225, b = 240;
+              if (idxF0 >= 0 && idxF1 >= 0 && idxF2 >= 0) {
+                r = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF0]) || 0)) * 255), 0, 255);
+                g = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF1]) || 0)) * 255), 0, 255);
+                b = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF2]) || 0)) * 255), 0, 255);
+              } else if (idxR >= 0 && idxG >= 0 && idxB >= 0) {
+                r = clamp(Math.round(parseFloat(cols[idxR]) || 0), 0, 255);
+                g = clamp(Math.round(parseFloat(cols[idxG]) || 0), 0, 255);
+                b = clamp(Math.round(parseFloat(cols[idxB]) || 0), 0, 255);
+              }
+              colors[outCount * 4] = r;
+              colors[outCount * 4 + 1] = g;
+              colors[outCount * 4 + 2] = b;
+              colors[outCount * 4 + 3] = 230;
+              outCount++;
+            }
+          }
+        }
+
+        const min = [Infinity, Infinity, Infinity];
+        const max = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < outCount; i++) {
+          const x = positions[i * 3];
+          const y = positions[i * 3 + 1];
+          const z = positions[i * 3 + 2];
+          if (x < min[0]) min[0] = x;
+          if (y < min[1]) min[1] = y;
+          if (z < min[2]) min[2] = z;
+          if (x > max[0]) max[0] = x;
+          if (y > max[1]) max[1] = y;
+          if (z > max[2]) max[2] = z;
+        }
+
+        return {
+          count: outCount,
+          totalOriginal: totalPoints,
+          positions: positions.subarray(0, outCount * 3),
+          colors: colors.subarray(0, outCount * 4),
+          bounds: outCount > 0 ? { min, max } : { min: [-4, -4, -4], max: [4, 4, 4] }
+        };
       }
 
       /**
-       * Loads a .ply / .splat / .spz file into the Babylon.js scene.
-       * Immediately updates UI and yields one frame so loading indicators paint smoothly.
+       * Loads a .ply / .splat / .spz file into the Babylon.js scene (or Software Fallback Renderer).
        * @param {File} file
        */
       async function load3DGSFile(file) {
         if (!file) return;
 
-        if (!scene) {
-          setStatus("エラー: 3Dエンジンの初期化が完了していません。ページを再読み込みしてください。");
-          return;
-        }
-
-        if (isLoading) {
-          setStatus("現在別のファイルを読み込み中です。完了までお待ちください。");
-          return;
-        }
+        // 1. Immediate synchronous UI feedback before any async work
+        const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+        if (ui.hudFileName) ui.hudFileName.textContent = file.name;
+        setLoadingOverlayVisible(true, file.name, sizeMBText);
+        updateProgress(5, "読み込み開始...");
+        setStatus(`読み込み開始: ${file.name} (${sizeMBText})`);
 
         const dotIdx = file.name.lastIndexOf(".");
         const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
         if (!SUPPORTED_EXTS.has(ext)) {
-          setStatus(`未対応の拡張子です: ${file.name}（.ply / .splat / .spz を選択してください）`);
+          setLoadingOverlayVisible(false);
+          updateProgress(0, "未対応形式");
+          if (ui.hudFileName) ui.hudFileName.textContent = "デモ空間（3DGS読込待機中）";
+          setStatus(
+            `未対応の拡張子です: ${file.name}（.ply / .splat / .spz を選択してください）`,
+            true
+          );
+          return;
+        }
+
+        if (isLoading) {
+          setStatus("現在別のファイルを読み込み中です。完了までお待ちください。", true);
           return;
         }
 
         isLoading = true;
         currentFileName = file.name;
-        const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-
-        // Immediately paint loading UI before starting FileReader / SceneLoader
-        ui.hudFileName.textContent = file.name;
-        setLoadingOverlayVisible(true, file.name, sizeMBText);
-        updateProgress(2, "ファイル読み込み準備中...");
-        setStatus(`読み込み開始: ${file.name} (${sizeMBText})`);
-        await waitNextFrame();
-
-        disposeDemoSpatialEnvironment();
-        disposeCurrentModel();
-        wakeRenderLoop(1200);
 
         let blobUrl = null;
         let fallbackTimer = null;
 
         try {
-          const arrayBuffer = await readFileAsArrayBufferWithProgress(file);
-          const blob = new Blob([arrayBuffer]);
-          blobUrl = URL.createObjectURL(blob);
+          await waitNextFrame();
+
+          updateProgress(12, "3Dエンジン準備中...");
+          await waitForBabylon(15000);
+          if (!isEngineReady) {
+            await initEngineAndScene();
+          }
+
+          // Branch A: Software 2D Canvas 3D Fallback Mode (when WebGL/WebGPU are blocked by browser/sandbox)
+          if (isSoftwareMode) {
+            updateProgress(35, "ソフトウェア3Dモードでデータ解析中...");
+            await waitNextFrame();
+
+            const parsed = await parse3DGSForSoftwareRenderer(file, ext);
+            swPoints = parsed;
+            swRawBounds = parsed.bounds;
+
+            updateProgress(92, "空間セットアップ中...");
+            applyTransformsAndFit(true);
+            wakeRenderLoop(1000);
+
+            updateProgress(100, "読み込み完了");
+            setStatus(
+              `表示中 [SW描画モード]: ${file.name}（${sizeMBText} / 表示点数: ${parsed.count.toLocaleString()} / 元頂点数: ${parsed.totalOriginal.toLocaleString()}）`
+            );
+
+            await new Promise((resolve) => window.setTimeout(resolve, 260));
+            setLoadingOverlayVisible(false);
+            return;
+          }
+
+          // Branch B: Hardware-accelerated Babylon.js Mode
+          if (!scene) {
+            throw new Error("3Dシーンの初期化に失敗しました。");
+          }
+
+          disposeDemoSpatialEnvironment();
+          disposeCurrentModel();
+          wakeRenderLoop(1500);
+
+          updateProgress(25, "3DGSデータ解析・展開中...");
 
           fallbackTimer = window.setInterval(() => {
-            if (currentProgress < 92) {
-              updateProgress(currentProgress + 2, "3DGSデータ解析中...");
+            if (currentProgress < 90) {
+              updateProgress(currentProgress + 3, "3DGSデータ解析・展開中...");
             }
           }, 180);
 
           const onImportProgress = (ev) => {
             if (ev && ev.lengthComputable && ev.total > 0) {
-              const pct = 50 + (ev.loaded / ev.total) * 45;
-              updateProgress(pct, "3DGSデータ解析中...");
-            } else if (currentProgress < 90) {
-              updateProgress(currentProgress + 3, "3DGSデータ解析中...");
+              const pct = 25 + (ev.loaded / ev.total) * 68;
+              updateProgress(pct, "3DGSデータ解析・展開中...");
+            } else if (currentProgress < 88) {
+              updateProgress(currentProgress + 4, "3DGSデータ解析・展開中...");
             }
           };
 
@@ -1214,17 +1702,18 @@
             result = await BABYLON.SceneLoader.ImportMeshAsync(
               "",
               "",
-              blobUrl,
+              file,
               scene,
               onImportProgress,
               ext
             );
-          } catch (blobErr) {
-            console.warn("Blob URLでの読込を再試行します（Fileオブジェクト直接読込）:", blobErr);
+          } catch (directFileErr) {
+            console.warn("File直接読込からBlob URL方式へフォールバックします:", directFileErr);
+            blobUrl = URL.createObjectURL(file);
             result = await BABYLON.SceneLoader.ImportMeshAsync(
               "",
               "",
-              file,
+              blobUrl,
               scene,
               onImportProgress,
               ext
@@ -1236,7 +1725,11 @@
             fallbackTimer = null;
           }
 
-          updateProgress(96, "空間セットアップ中...");
+          if (!result || !result.meshes || result.meshes.length === 0) {
+            throw new Error("ファイル内に表示可能な3DGSデータが見つかりませんでした。");
+          }
+
+          updateProgress(95, "空間セットアップ中...");
 
           const root = new BABYLON.TransformNode("gsRoot", scene);
           for (const mesh of result.meshes) {
@@ -1248,12 +1741,12 @@
           currentRoot = root;
 
           applyTransformsAndFit(true);
-          wakeRenderLoop(1000);
+          wakeRenderLoop(1200);
 
           updateProgress(100, "読み込み完了");
           setStatus(`表示中: ${file.name}（${sizeMBText} / メッシュ数: ${result.meshes.length}）`);
 
-          await new Promise((resolve) => window.setTimeout(resolve, 320));
+          await new Promise((resolve) => window.setTimeout(resolve, 260));
           setLoadingOverlayVisible(false);
         } catch (err) {
           console.error("3DGS読み込みエラー:", err);
@@ -1261,11 +1754,19 @@
             window.clearInterval(fallbackTimer);
             fallbackTimer = null;
           }
-          disposeCurrentModel();
-          createDemoSpatialEnvironment();
-          ui.hudFileName.textContent = "デモ空間（3DGS読込待機中）";
+          if (isSoftwareMode) {
+            swPoints = null;
+            applyTransformsAndFit(true);
+          } else {
+            disposeCurrentModel();
+            createDemoSpatialEnvironment();
+          }
+          if (ui.hudFileName) ui.hudFileName.textContent = "デモ空間（3DGS読込待機中）";
           updateProgress(0, "読み込みエラー");
-          setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`);
+          setStatus(
+            `読み込みエラー: ${err && err.message ? err.message : String(err)}`,
+            true
+          );
           setLoadingOverlayVisible(false);
         } finally {
           if (blobUrl) {
@@ -1275,8 +1776,62 @@
         }
       }
 
-      function bindInsta360CameraControls() {
-        const canvas = ui.canvas;
+      /**
+       * Registers File Input and Drag & Drop listeners FIRST, independent of 3D engine state,
+       * so file selection is guaranteed to be captured immediately.
+       */
+      function bindFileSelectionListeners() {
+        if (ui.fileInput) {
+          ui.fileInput.addEventListener("change", (ev) => {
+            const inputEl = ev.target;
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (file) {
+              load3DGSFile(file);
+              inputEl.value = "";
+            }
+          });
+        }
+
+        let dragDepth = 0;
+        window.addEventListener("dragenter", (e) => {
+          e.preventDefault();
+          dragDepth += 1;
+          if (ui.dropOverlay) {
+            ui.dropOverlay.classList.remove("hidden");
+            ui.dropOverlay.classList.add("flex");
+          }
+        });
+
+        window.addEventListener("dragover", (e) => {
+          e.preventDefault();
+        });
+
+        window.addEventListener("dragleave", (e) => {
+          e.preventDefault();
+          dragDepth = Math.max(0, dragDepth - 1);
+          if (dragDepth === 0 && ui.dropOverlay) {
+            ui.dropOverlay.classList.add("hidden");
+            ui.dropOverlay.classList.remove("flex");
+          }
+        });
+
+        window.addEventListener("drop", (e) => {
+          e.preventDefault();
+          dragDepth = 0;
+          if (ui.dropOverlay) {
+            ui.dropOverlay.classList.add("hidden");
+            ui.dropOverlay.classList.remove("flex");
+          }
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) {
+            load3DGSFile(file);
+          }
+        });
+      }
+
+      function bindInsta360CameraControls(targetCanvas) {
+        const canvas = targetCanvas || activeCanvas;
+        if (!canvas) return;
 
         canvas.addEventListener("contextmenu", (e) => {
           e.preventDefault();
@@ -1307,8 +1862,8 @@
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
 
-          const fovFactor = Number(ui.fovRange.value) / 75;
-          const userSens = Number(ui.dragSensRange.value);
+          const fovFactor = (ui.fovRange ? Number(ui.fovRange.value) : 75) / 75;
+          const userSens = ui.dragSensRange ? Number(ui.dragSensRange.value) : 1.0;
           const baseRadPerPx = 0.0028 * fovFactor * userSens;
 
           targetYaw -= dx * baseRadPerPx;
@@ -1354,7 +1909,7 @@
             }
             normalizedDelta = clamp(normalizedDelta, -180, 180);
 
-            const speedMult = Number(ui.moveSpeedRange.value);
+            const speedMult = ui.moveSpeedRange ? Number(ui.moveSpeedRange.value) : 1.0;
             const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
 
             forwardVelocity += (-normalizedDelta / 100) * stepScale;
@@ -1364,18 +1919,352 @@
         );
       }
 
-      function initViewer() {
-        if (isInitialized) return;
+      /**
+       * Shared horizon-locked camera kinematics step used by both Babylon.js and Software Fallback modes.
+       * @param {number} dt
+       */
+      function stepSharedKinematics(dt) {
+        let hasMotion = false;
 
-        // Verify Babylon.js CDN loaded properly before instantiating any BABYLON objects
-        if (typeof BABYLON === "undefined") {
-          setStatus(
-            "エラー: Babylon.js ライブラリの読み込みに失敗しました。ネットワーク接続を確認して再読み込みしてください。"
-          );
-          return;
+        // 1. Inertial Yaw & Pitch damping (Strict Horizon Lock: Roll === 0)
+        const diffYaw = targetYaw - currentYaw;
+        const diffPitch = targetPitch - currentPitch;
+        if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
+          const rotLerp = 1 - Math.exp(-18 * dt);
+          currentYaw += diffYaw * rotLerp;
+          currentPitch += diffPitch * rotLerp;
+          hasMotion = true;
+        } else if (diffYaw !== 0 || diffPitch !== 0) {
+          currentYaw = targetYaw;
+          currentPitch = targetPitch;
+          hasMotion = true;
         }
 
-        isInitialized = true;
+        const forwardX = Math.sin(currentYaw);
+        const forwardZ = Math.cos(currentYaw);
+        const rightX = Math.cos(currentYaw);
+        const rightZ = -Math.sin(currentYaw);
+
+        const pos = isSoftwareMode ? swCameraPos : camera.position;
+
+        // 2. Inertial horizontal wheel velocity
+        if (Math.abs(forwardVelocity) > 0.0001) {
+          const lockedY = pos.y;
+          pos.x += forwardX * forwardVelocity * dt * 7.5;
+          pos.z += forwardZ * forwardVelocity * dt * 7.5;
+          pos.y = lockedY;
+
+          forwardVelocity *= Math.exp(-10 * dt);
+          if (Math.abs(forwardVelocity) < 0.0005) {
+            forwardVelocity = 0;
+          }
+          hasMotion = true;
+        }
+
+        // 3. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
+        if (pressedKeys.size > 0) {
+          const speedMult = ui.moveSpeedRange ? Number(ui.moveSpeedRange.value) : 1.0;
+          const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
+          const lockedY = pos.y;
+
+          let moveForward = 0;
+          let moveRight = 0;
+          let moveUp = 0;
+
+          if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveForward += 1;
+          if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveForward -= 1;
+          if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) moveRight += 1;
+          if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) moveRight -= 1;
+          if (pressedKeys.has("KeyE")) moveUp += 1;
+          if (pressedKeys.has("KeyQ")) moveUp -= 1;
+
+          if (moveForward !== 0 || moveRight !== 0) {
+            const hx = forwardX * moveForward + rightX * moveRight;
+            const hz = forwardZ * moveForward + rightZ * moveRight;
+            const hLen = Math.hypot(hx, hz);
+            if (hLen > 0.0001) {
+              pos.x += (hx / hLen) * walkSpeed;
+              pos.z += (hz / hLen) * walkSpeed;
+              pos.y = lockedY;
+              hasMotion = true;
+              triggerDynamicInteraction(160);
+            }
+          }
+
+          if (moveUp !== 0) {
+            pos.y += moveUp * walkSpeed * 0.8;
+            hasMotion = true;
+            triggerDynamicInteraction(160);
+          }
+        }
+
+        if (!isSoftwareMode && camera) {
+          camera.rotationQuaternion = null;
+          camera.rotation.set(currentPitch, currentYaw, 0);
+        }
+
+        if (hasMotion) {
+          wakeRenderLoop(380);
+        }
+
+        updateTelemetryHud();
+      }
+
+      /**
+       * Renders the 3D scene on a 2D Canvas when WebGL & WebGPU are unavailable.
+       * @param {boolean} isInteracting
+       */
+      function renderSoftwareScene(isInteracting) {
+        if (!swCtx || !activeCanvas) return;
+        const scale = Math.max(appliedHardwareScale, 0.75);
+        const w = Math.max(1, Math.floor(window.innerWidth / scale));
+        const h = Math.max(1, Math.floor(window.innerHeight / scale));
+        if (activeCanvas.width !== w || activeCanvas.height !== h) {
+          activeCanvas.width = w;
+          activeCanvas.height = h;
+        }
+
+        const bgKey = ui.bgSelect ? ui.bgSelect.value : "dark";
+        swCtx.fillStyle = BG_CSS_COLORS[bgKey] || BG_CSS_COLORS.dark;
+        swCtx.fillRect(0, 0, w, h);
+
+        const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
+        const focal = (h * 0.5) / Math.tan(fovRad * 0.5);
+        const cxScreen = w * 0.5;
+        const cyScreen = h * 0.5;
+
+        const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
+        const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
+
+        const project = (wx, wy, wz) => {
+          const dx = wx - swCameraPos.x;
+          const dy = wy - swCameraPos.y;
+          const dz = wz - swCameraPos.z;
+          // World to camera yaw
+          const x1 = dx * cosY - dz * sinY;
+          const z1 = dx * sinY + dz * cosY;
+          // Camera yaw to pitch (Babylon FreeCamera positive pitch looks down)
+          const y2 = dy * cosP + z1 * sinP;
+          const z2 = -dy * sinP + z1 * cosP;
+          if (z2 <= 0.05) return null;
+          return {
+            x: cxScreen + (x1 / z2) * focal,
+            y: cyScreen - (y2 / z2) * focal,
+            z: z2
+          };
+        };
+
+        const drawLine3D = (p1, p2, strokeStyle, lineWidth = 1) => {
+          const a = project(p1[0], p1[1], p1[2]);
+          const b = project(p2[0], p2[1], p2[2]);
+          if (!a || !b) return;
+          swCtx.strokeStyle = strokeStyle;
+          swCtx.lineWidth = lineWidth;
+          swCtx.beginPath();
+          swCtx.moveTo(a.x, a.y);
+          swCtx.lineTo(b.x, b.y);
+          swCtx.stroke();
+        };
+
+        if (!swPoints) {
+          // Built-in spatial floor grid & horizon ring
+          const ext = 14;
+          for (let i = -ext; i <= ext; i += 2) {
+            drawLine3D([i, 0, -ext], [i, 0, ext], "rgba(56, 76, 107, 0.45)", 1);
+            drawLine3D([-ext, 0, i], [ext, 0, i], "rgba(56, 76, 107, 0.45)", 1);
+          }
+          const segs = 72;
+          for (let s = 0; s < segs; s++) {
+            const t0 = (s / segs) * Math.PI * 2;
+            const t1 = ((s + 1) / segs) * Math.PI * 2;
+            drawLine3D(
+              [Math.cos(t0) * 10, 1.5, Math.sin(t0) * 10],
+              [Math.cos(t1) * 10, 1.5, Math.sin(t1) * 10],
+              "rgba(56, 189, 248, 0.55)",
+              1.5
+            );
+          }
+          const pillars = [
+            { x: 0, z: 8, c: "rgba(56, 189, 248, 0.85)" },
+            { x: 8, z: 0, c: "rgba(76, 217, 166, 0.85)" },
+            { x: 0, z: -8, c: "rgba(242, 140, 89, 0.85)" },
+            { x: -8, z: 0, c: "rgba(191, 140, 250, 0.85)" }
+          ];
+          for (const p of pillars) {
+            drawLine3D([p.x, 0, p.z], [p.x, 3, p.z], p.c, 4);
+          }
+        } else {
+          // Render parsed 3DGS splats/points
+          const pts = swPoints.positions;
+          const cols = swPoints.colors;
+          const total = swPoints.count;
+          const m = swModelMatrix;
+          const step = isInteracting ? 2 : 1;
+
+          for (let i = 0; i < total; i += step) {
+            const vx = pts[i * 3];
+            const vy = pts[i * 3 + 1];
+            const vz = pts[i * 3 + 2];
+
+            const wx = m[0] * vx + m[1] * vy + m[2] * vz;
+            const wy = m[3] * vx + m[4] * vy + m[5] * vz;
+            const wz = m[6] * vx + m[7] * vy + m[8] * vz;
+
+            const proj = project(wx, wy, wz);
+            if (!proj) continue;
+            if (proj.x < -12 || proj.x > w + 12 || proj.y < -12 || proj.y > h + 12) continue;
+
+            const r = cols[i * 4];
+            const g = cols[i * 4 + 1];
+            const b = cols[i * 4 + 2];
+            const splatSize = clamp((focal * 0.024) / proj.z, 1.5, 9.0);
+            swCtx.fillStyle = `rgb(${r},${g},${b})`;
+            swCtx.fillRect(proj.x - splatSize * 0.5, proj.y - splatSize * 0.5, splatSize, splatSize);
+          }
+
+          if (ui.boundsCheck && ui.boundsCheck.checked) {
+            const mn = swWorldBounds.min;
+            const mx = swWorldBounds.max;
+            const c = "rgba(56, 189, 248, 0.8)";
+            drawLine3D([mn[0], mn[1], mn[2]], [mx[0], mn[1], mn[2]], c, 1);
+            drawLine3D([mx[0], mn[1], mn[2]], [mx[0], mn[1], mx[2]], c, 1);
+            drawLine3D([mx[0], mn[1], mx[2]], [mn[0], mn[1], mx[2]], c, 1);
+            drawLine3D([mn[0], mn[1], mx[2]], [mn[0], mn[1], mn[2]], c, 1);
+            drawLine3D([mn[0], mx[1], mn[2]], [mx[0], mx[1], mn[2]], c, 1);
+            drawLine3D([mx[0], mx[1], mn[2]], [mx[0], mx[1], mx[2]], c, 1);
+            drawLine3D([mx[0], mx[1], mx[2]], [mn[0], mx[1], mx[2]], c, 1);
+            drawLine3D([mn[0], mx[1], mx[2]], [mn[0], mx[1], mn[2]], c, 1);
+            drawLine3D([mn[0], mn[1], mn[2]], [mn[0], mx[1], mn[2]], c, 1);
+            drawLine3D([mx[0], mn[1], mn[2]], [mx[0], mx[1], mn[2]], c, 1);
+            drawLine3D([mx[0], mn[1], mx[2]], [mx[0], mx[1], mx[2]], c, 1);
+            drawLine3D([mn[0], mn[1], mx[2]], [mn[0], mx[1], mx[2]], c, 1);
+          }
+        }
+
+        if (ui.axesCheck && ui.axesCheck.checked) {
+          const cx = (swWorldBounds.min[0] + swWorldBounds.max[0]) * 0.5;
+          const cy = (swWorldBounds.min[1] + swWorldBounds.max[1]) * 0.5;
+          const cz = (swWorldBounds.min[2] + swWorldBounds.max[2]) * 0.5;
+          const len = Math.max(sceneRadius * 0.3, 0.8);
+          drawLine3D([cx, cy, cz], [cx + len, cy, cz], "#ef4444", 2);
+          drawLine3D([cx, cy, cz], [cx, cy + len, cz], "#22c55e", 2);
+          drawLine3D([cx, cy, cz], [cx, cy, cz + len], "#38bdf8", 2);
+        }
+      }
+
+      /**
+       * Attempts to acquire a WebGL2 or WebGL1 context with permissive options.
+       * @param {HTMLCanvasElement} canvas
+       * @returns {WebGL2RenderingContext | WebGLRenderingContext | null}
+       */
+      function tryCreateWebGLContext(canvas) {
+        const names = ["webgl2", "webgl", "experimental-webgl"];
+        const optSets = [
+          {
+            alpha: false,
+            antialias: false,
+            depth: true,
+            stencil: false,
+            preserveDrawingBuffer: false,
+            failIfMajorPerformanceCaveat: false,
+            powerPreference: "high-performance"
+          },
+          {
+            alpha: false,
+            antialias: false,
+            depth: true,
+            stencil: false,
+            preserveDrawingBuffer: false,
+            failIfMajorPerformanceCaveat: false
+          },
+          { failIfMajorPerformanceCaveat: false },
+          undefined
+        ];
+
+        for (const name of names) {
+          for (const opts of optSets) {
+            try {
+              const gl = opts ? canvas.getContext(name, opts) : canvas.getContext(name);
+              if (gl) return gl;
+            } catch (_) {
+              // Try next context configuration
+            }
+          }
+        }
+        return null;
+      }
+
+      /**
+       * Activates the built-in Software 2D Canvas 3D Renderer when WebGL & WebGPU are unavailable.
+       */
+      function initSoftwareFallbackRenderer() {
+        isSoftwareMode = true;
+        isEngineReady = true;
+
+        // Create a fresh 2D canvas so prior WebGL context probes never interfere with getContext("2d")
+        const swCanvas = document.createElement("canvas");
+        swCanvas.id = "renderCanvas";
+        swCanvas.className = ui.canvas ? ui.canvas.className : "";
+        if (ui.canvas && ui.canvas.parentNode) {
+          ui.canvas.parentNode.replaceChild(swCanvas, ui.canvas);
+        }
+        ui.canvas = swCanvas;
+        activeCanvas = swCanvas;
+        swCtx = swCanvas.getContext("2d", { alpha: false });
+
+        bindInsta360CameraControls(swCanvas);
+        updateUIReadouts();
+        syncHardwareScaling(false);
+        resetCameraView();
+        wakeRenderLoop(600);
+
+        setStatus(
+          "WebGL無効環境のため「ソフトウェア3D描画モード」で自動起動しました。.ply / .splat / .spz の読み込みと視点移動が可能です。"
+        );
+
+        swLastFrameTime = performance.now();
+        const runSoftwareLoop = (now) => {
+          const dt = Math.min(Math.max((now - swLastFrameTime) / 1000, 0.001), 0.05);
+          swLastFrameTime = now;
+
+          stepSharedKinematics(dt);
+
+          const isInteracting =
+            isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
+          syncHardwareScaling(isInteracting);
+
+          const shouldSkipIdle =
+            ui.idleSkipCheck && ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
+
+          if (shouldSkipIdle) {
+            if (!isRenderPaused) {
+              isRenderPaused = true;
+              updateRenderStateHud(true);
+            }
+          } else {
+            if (isRenderPaused) {
+              isRenderPaused = false;
+            }
+            updateRenderStateHud(false);
+            renderSoftwareScene(isInteracting);
+          }
+
+          window.requestAnimationFrame(runSoftwareLoop);
+        };
+        window.requestAnimationFrame(runSoftwareLoop);
+
+        window.addEventListener("resize", () => {
+          wakeRenderLoop(300);
+        });
+      }
+
+      /**
+       * Initializes Babylon.js engine (WebGL2/WebGL1 -> WebGPU -> Software 2D Canvas fallback).
+       */
+      async function initEngineAndScene() {
+        if (isEngineReady || typeof window.BABYLON === "undefined" || !ui.canvas) {
+          return;
+        }
 
         BG_COLORS = {
           dark: new BABYLON.Color4(14 / 255, 17 / 255, 23 / 255, 1.0),    // #0e1117
@@ -1384,15 +2273,47 @@
         };
         sceneCenter = new BABYLON.Vector3(0, 1.4, 0);
 
-        // Lightweight Engine Initialization tuned for 3D Gaussian Splatting
-        engine = new BABYLON.Engine(ui.canvas, false, {
-          preserveDrawingBuffer: false,
-          stencil: false,
-          powerPreference: "high-performance"
-        });
+        // 1. Try WebGL2 / WebGL1 context acquisition
+        const gl = tryCreateWebGLContext(ui.canvas);
+        if (gl) {
+          try {
+            engine = new BABYLON.Engine(gl, false, {
+              preserveDrawingBuffer: false,
+              stencil: false
+            });
+          } catch (glEngineErr) {
+            console.warn("WebGL Engine作成失敗:", glEngineErr);
+            engine = null;
+          }
+        }
+
+        // 2. Try WebGPU Engine if WebGL is unavailable
+        if (!engine && typeof BABYLON.WebGPUEngine !== "undefined" && navigator.gpu) {
+          try {
+            const supported = await BABYLON.WebGPUEngine.IsSupportedAsync;
+            if (supported) {
+              const gpuEngine = new BABYLON.WebGPUEngine(ui.canvas, {
+                antialias: false,
+                adaptToDeviceRatio: false
+              });
+              await gpuEngine.initAsync();
+              engine = gpuEngine;
+            }
+          } catch (gpuErr) {
+            console.warn("WebGPU Engine作成失敗:", gpuErr);
+            engine = null;
+          }
+        }
+
+        // 3. Fallback to built-in Software 2D Canvas 3D Renderer if neither WebGL nor WebGPU is enabled
+        if (!engine) {
+          initSoftwareFallbackRenderer();
+          return;
+        }
 
         scene = new BABYLON.Scene(engine);
-        scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+        const bgKey = ui.bgSelect ? ui.bgSelect.value : "dark";
+        scene.clearColor = BG_COLORS[bgKey] || BG_COLORS.dark;
         scene.skipPointerMovePicking = true;
 
         camera = new BABYLON.FreeCamera(
@@ -1409,204 +2330,121 @@
 
         new BABYLON.HemisphericLight("ambientLight", new BABYLON.Vector3(0, 1, 0), scene);
 
+        isEngineReady = true;
+
         createDemoSpatialEnvironment();
-        bindInsta360CameraControls();
+        bindInsta360CameraControls(ui.canvas);
 
-        function stepCameraAndMotion() {
+        syncHardwareScaling(false);
+        resetCameraView();
+        updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
+        wakeRenderLoop(500);
+
+        engine.runRenderLoop(() => {
+          if (!scene) return;
+
           const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-          let hasMotion = false;
+          stepSharedKinematics(dt);
 
-          // 1. Inertial Yaw & Pitch damping (Strict Horizon Lock: Roll === 0)
-          const diffYaw = targetYaw - currentYaw;
-          const diffPitch = targetPitch - currentPitch;
-          if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
-            const rotLerp = 1 - Math.exp(-18 * dt);
-            currentYaw += diffYaw * rotLerp;
-            currentPitch += diffPitch * rotLerp;
-            hasMotion = true;
-          } else if (diffYaw !== 0 || diffPitch !== 0) {
-            currentYaw = targetYaw;
-            currentPitch = targetPitch;
-            hasMotion = true;
-          }
+          const now = performance.now();
+          const isInteracting =
+            isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
+          syncHardwareScaling(isInteracting);
 
-          camera.rotationQuaternion = null;
-          camera.rotation.set(currentPitch, currentYaw, 0);
+          const shouldSkipIdle =
+            ui.idleSkipCheck && ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
 
-          const forwardXZ = new BABYLON.Vector3(
-            Math.sin(currentYaw),
-            0,
-            Math.cos(currentYaw)
-          );
-          const rightXZ = new BABYLON.Vector3(
-            Math.cos(currentYaw),
-            0,
-            -Math.sin(currentYaw)
-          );
-
-          // 2. Inertial horizontal wheel velocity
-          if (Math.abs(forwardVelocity) > 0.0001) {
-            const lockedY = camera.position.y;
-            camera.position.x += forwardXZ.x * forwardVelocity * dt * 7.5;
-            camera.position.z += forwardXZ.z * forwardVelocity * dt * 7.5;
-            camera.position.y = lockedY;
-
-            forwardVelocity *= Math.exp(-10 * dt);
-            if (Math.abs(forwardVelocity) < 0.0005) {
-              forwardVelocity = 0;
+          if (shouldSkipIdle) {
+            if (!isRenderPaused) {
+              isRenderPaused = true;
+              updateRenderStateHud(true);
             }
-            hasMotion = true;
+            return;
           }
 
-          // 3. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
-          if (pressedKeys.size > 0) {
-            const speedMult = Number(ui.moveSpeedRange.value);
-            const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
-            const lockedY = camera.position.y;
-
-            let moveForward = 0;
-            let moveRight = 0;
-            let moveUp = 0;
-
-            if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveForward += 1;
-            if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveForward -= 1;
-            if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) moveRight += 1;
-            if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) moveRight -= 1;
-            if (pressedKeys.has("KeyE")) moveUp += 1;
-            if (pressedKeys.has("KeyQ")) moveUp -= 1;
-
-            if (moveForward !== 0 || moveRight !== 0) {
-              const horizDir = forwardXZ
-                .scale(moveForward)
-                .add(rightXZ.scale(moveRight));
-              if (horizDir.lengthSquared() > 0.0001) {
-                horizDir.normalize();
-                camera.position.x += horizDir.x * walkSpeed;
-                camera.position.z += horizDir.z * walkSpeed;
-                camera.position.y = lockedY;
-                hasMotion = true;
-                triggerDynamicInteraction(160);
-              }
-            }
-
-            if (moveUp !== 0) {
-              camera.position.y += moveUp * walkSpeed * 0.8;
-              hasMotion = true;
-              triggerDynamicInteraction(160);
-            }
+          if (isRenderPaused) {
+            isRenderPaused = false;
           }
-
-          if (hasMotion) {
-            wakeRenderLoop(380);
-          }
-
-          updateTelemetryHud();
-        }
-
-        // File input handler: reset input value after selection so re-selecting same file works
-        ui.fileInput.addEventListener("change", (ev) => {
-          const inputEl = ev.target;
-          const file = inputEl && inputEl.files && inputEl.files[0];
-          if (file) {
-            load3DGSFile(file);
-            inputEl.value = "";
-          }
+          updateRenderStateHud(false);
+          scene.render();
         });
 
-        // Performance & Resolution controls
+        window.addEventListener("resize", () => {
+          if (engine) {
+            engine.resize();
+            wakeRenderLoop(300);
+          }
+        });
+      }
+
+      /**
+       * Binds all UI controls safely with null checks.
+       */
+      function bindUIControls() {
         const onResolutionConfigChange = () => {
           updateUIReadouts();
           syncHardwareScaling(isDragging);
           wakeRenderLoop(350);
         };
-        ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
-        ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
-        ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
-        ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
+        if (ui.baseResScaleRange) {
+          ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
+        }
+        if (ui.dynamicBoostRange) {
+          ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
+        }
+        if (ui.dynamicResCheck) {
+          ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
+        }
+        if (ui.idleSkipCheck) {
+          ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
+        }
 
-        // Sensitivity & speed slider readouts
-        ui.dragSensRange.addEventListener("input", updateUIReadouts);
-        ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
+        if (ui.dragSensRange) ui.dragSensRange.addEventListener("input", updateUIReadouts);
+        if (ui.moveSpeedRange) ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
 
-        // Model transform & helper controls
         const onTransformChange = () => applyTransformsAndFit(false);
-        ui.flipXCheck.addEventListener("change", onTransformChange);
-        ui.autoFitCheck.addEventListener("change", onTransformChange);
-        ui.axesCheck.addEventListener("change", onTransformChange);
-        ui.boundsCheck.addEventListener("change", onTransformChange);
-        ui.rotXRange.addEventListener("input", onTransformChange);
-        ui.rotYRange.addEventListener("input", onTransformChange);
-        ui.rotZRange.addEventListener("input", onTransformChange);
-        ui.scaleRange.addEventListener("input", onTransformChange);
-        ui.fovRange.addEventListener("input", onTransformChange);
+        if (ui.flipXCheck) ui.flipXCheck.addEventListener("change", onTransformChange);
+        if (ui.autoFitCheck) ui.autoFitCheck.addEventListener("change", onTransformChange);
+        if (ui.axesCheck) ui.axesCheck.addEventListener("change", onTransformChange);
+        if (ui.boundsCheck) ui.boundsCheck.addEventListener("change", onTransformChange);
+        if (ui.rotXRange) ui.rotXRange.addEventListener("input", onTransformChange);
+        if (ui.rotYRange) ui.rotYRange.addEventListener("input", onTransformChange);
+        if (ui.rotZRange) ui.rotZRange.addEventListener("input", onTransformChange);
+        if (ui.scaleRange) ui.scaleRange.addEventListener("input", onTransformChange);
+        if (ui.fovRange) ui.fovRange.addEventListener("input", onTransformChange);
 
-        // FOV preset pills
         document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
-            ui.fovRange.value = String(btn.dataset.fov);
+            if (ui.fovRange) ui.fovRange.value = String(btn.dataset.fov);
             applyTransformsAndFit(false);
           });
         });
 
-        // Background color selector
-        ui.bgSelect.addEventListener("change", () => {
-          scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
-          wakeRenderLoop(150);
-        });
+        if (ui.bgSelect) {
+          ui.bgSelect.addEventListener("change", () => {
+            if (scene && BG_COLORS) {
+              scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+              wakeRenderLoop(150);
+            }
+          });
+        }
 
-        // Reset view
-        ui.resetViewBtn.addEventListener("click", resetCameraView);
-        ui.bottomResetBtn.addEventListener("click", resetCameraView);
+        if (ui.resetViewBtn) ui.resetViewBtn.addEventListener("click", resetCameraView);
+        if (ui.bottomResetBtn) ui.bottomResetBtn.addEventListener("click", resetCameraView);
 
-        // Reset model pose sliders
-        ui.resetPoseBtn.addEventListener("click", () => {
-          ui.rotXRange.value = "0";
-          ui.rotYRange.value = "0";
-          ui.rotZRange.value = "0";
-          ui.scaleRange.value = "1.0";
-          applyTransformsAndFit(true);
-        });
+        if (ui.resetPoseBtn) {
+          ui.resetPoseBtn.addEventListener("click", () => {
+            if (ui.rotXRange) ui.rotXRange.value = "0";
+            if (ui.rotYRange) ui.rotYRange.value = "0";
+            if (ui.rotZRange) ui.rotZRange.value = "0";
+            if (ui.scaleRange) ui.scaleRange.value = "1.0";
+            applyTransformsAndFit(true);
+          });
+        }
 
-        // PNG snapshot export
-        ui.snapshotBtn.addEventListener("click", exportSnapshot);
+        if (ui.snapshotBtn) ui.snapshotBtn.addEventListener("click", exportSnapshot);
+        if (ui.togglePanelBtn) ui.togglePanelBtn.addEventListener("click", togglePanelCollapse);
 
-        // Panel collapse toggle
-        ui.togglePanelBtn.addEventListener("click", togglePanelCollapse);
-
-        // Full-screen drag & drop file loading
-        let dragDepth = 0;
-        window.addEventListener("dragenter", (e) => {
-          e.preventDefault();
-          dragDepth += 1;
-          ui.dropOverlay.classList.remove("hidden");
-          ui.dropOverlay.classList.add("flex");
-        });
-
-        window.addEventListener("dragover", (e) => {
-          e.preventDefault();
-        });
-
-        window.addEventListener("dragleave", (e) => {
-          e.preventDefault();
-          dragDepth = Math.max(0, dragDepth - 1);
-          if (dragDepth === 0) {
-            ui.dropOverlay.classList.add("hidden");
-            ui.dropOverlay.classList.remove("flex");
-          }
-        });
-
-        window.addEventListener("drop", (e) => {
-          e.preventDefault();
-          dragDepth = 0;
-          ui.dropOverlay.classList.add("hidden");
-          ui.dropOverlay.classList.remove("flex");
-          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-          if (file) {
-            load3DGSFile(file);
-          }
-        });
-
-        // Keyboard shortcuts & movement keys
         window.addEventListener("keydown", (e) => {
           const tag = document.activeElement
             ? document.activeElement.tagName.toLowerCase()
@@ -1634,56 +2472,35 @@
         window.addEventListener("blur", () => {
           pressedKeys.clear();
         });
-
-        // Initial UI, resolution & camera setup
-        updateUIReadouts();
-        syncHardwareScaling(false);
-        resetCameraView();
-        updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
-        wakeRenderLoop(500);
-
-        // Optimized On-Demand Render Loop
-        engine.runRenderLoop(() => {
-          if (!scene) return;
-
-          stepCameraAndMotion();
-
-          const now = performance.now();
-          const isInteracting =
-            isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
-          syncHardwareScaling(isInteracting);
-
-          const shouldSkipIdle =
-            ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
-
-          if (shouldSkipIdle) {
-            if (!isRenderPaused) {
-              isRenderPaused = true;
-              updateRenderStateHud(true);
-            }
-            return;
-          }
-
-          if (isRenderPaused) {
-            isRenderPaused = false;
-          }
-          updateRenderStateHud(false);
-          scene.render();
-        });
-
-        window.addEventListener("resize", () => {
-          if (engine) {
-            engine.resize();
-            wakeRenderLoop(300);
-          }
-        });
       }
 
-      // Reliable initialization regardless of whether DOMContentLoaded has already fired
+      /**
+       * Main bootstrapper:
+       * 1. Binds file input & drag/drop listeners FIRST (never blocked by engine startup).
+       * 2. Binds UI controls & updates readouts.
+       * 3. Waits for Babylon.js if needed and initializes the 3D engine.
+       */
+      async function bootstrapViewer() {
+        if (isBootstrapped) return;
+        isBootstrapped = true;
+
+        bindFileSelectionListeners();
+        bindUIControls();
+        updateUIReadouts();
+
+        try {
+          await waitForBabylon(15000);
+          await initEngineAndScene();
+        } catch (err) {
+          console.warn("Babylon初期化フォールバック:", err);
+          initSoftwareFallbackRenderer();
+        }
+      }
+
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initViewer, { once: true });
+        document.addEventListener("DOMContentLoaded", bootstrapViewer, { once: true });
       } else {
-        initViewer();
+        bootstrapViewer();
       }
     })();
   </script>
