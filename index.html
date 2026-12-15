@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0944</title>
+  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0956</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -93,7 +93,30 @@
 
     /* Centered loading overlay glassmorphism */
     #loadingOverlayCard {
-/* ... existing code ... -->
+      background: rgba(18, 22, 30, 0.93);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Subtle scrollbar for right panel */
+    #controlPanel::-webkit-scrollbar {
+      width: 6px;
+    }
+    #controlPanel::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #controlPanel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-slate-100 select-none">
+  <!-- Full-screen 3D Canvas -->
+  <canvas id="renderCanvas"></canvas>
+
   <!-- Top-Left Minimal 3DSpace HUD Badge -->
   <header
     id="topStatusBadge"
@@ -114,7 +137,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-0944
+        v2026.12.15-0956
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -228,7 +251,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-0944
+          v2026.12.15-0956
         </span>
       </div>
       <button
@@ -726,8 +749,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 09:44 JST)
-      const APP_VERSION = "v2026.12.15-0944";
+      // Release Version based on code issuance timestamp (2026-12-15 09:56 JST)
+      const APP_VERSION = "v2026.12.15-0956";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -832,6 +855,7 @@
       let scene = null;
       let camera = null;
       let activeCanvas = ui.canvas;
+      let resizeObserver = null;
       let isBootstrapped = false;
       let isEngineReady = false;
 
@@ -840,8 +864,8 @@
       let swCtx = null;
       let swLastFrameTime = 0;
       let swCameraPos = { x: 0, y: 1.5, z: 0 };
-      let swOriginalPoints = null; // Uncropped backup for restore
-      let swPoints = null; // Active splats: { count, totalOriginal, positions, colors, scales, rots, bounds }
+      let swOriginalPoints = null;
+      let swPoints = null;
       let swRawBounds = { min: [-5, 0, -5], max: [5, 3, 5] };
       let swModelMatrix = [1, 0, 0, 0, 1, 0, 0, 0, 1];
       let swModelScale = 1.0;
@@ -850,7 +874,7 @@
       let swDepthBuffer = null;
       const swSpriteCache = new Map();
 
-      // Babylon GPU Splat Data Backup & Active Mesh Reference (for Crop & Centers/Rings modes)
+      // Babylon GPU Splat Data Backup & Active Mesh Reference
       let gsMeshRef = null;
       let originalSplatsBuffer = null;
       let activeSplatsBuffer = null;
@@ -864,10 +888,10 @@
       let orbitTarget = { x: 0, y: 1.5, z: 0 };
       let orbitDistance = 8.0;
       let targetOrbitDistance = 8.0;
-      let cameraTransition = null; // Smooth fly-to / bookmark / view-cube animation
+      let cameraTransition = null;
       const cameraBookmarks = [];
 
-      // Strict horizon-locked camera orientation (Yaw around world Y, Pitch around local X, Roll ALWAYS 0)
+      // Strict horizon-locked camera orientation
       let currentYaw = 0;
       let currentPitch = 0;
       let targetYaw = 0;
@@ -876,7 +900,7 @@
       // Smooth inertial horizontal movement velocity (XZ plane)
       let forwardVelocity = 0;
 
-      // Pointer drag state (button 0 = rotate, button 2 in orbit mode = pan)
+      // Pointer drag state
       let isDragging = false;
       let dragButton = 0;
       let activePointerId = null;
@@ -903,39 +927,18 @@
       let currentProgress = 0;
       const pressedKeys = new Set();
 
-      /**
-       * Converts degrees to radians.
-       * @param {number} deg
-       * @returns {number}
-       */
       function degToRad(deg) {
         return (deg * Math.PI) / 180;
       }
 
-      /**
-       * Clamps a numeric value between min and max.
-       * @param {number} val
-       * @param {number} min
-       * @param {number} max
-       * @returns {number}
-       */
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
       }
 
-      /**
-       * Yields one animation frame so UI progress overlays paint before heavy work.
-       * @returns {Promise<void>}
-       */
       function waitNextFrame() {
         return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
       }
 
-      /**
-       * Updates status message inside the right control panel with optional error highlight.
-       * @param {string} msg
-       * @param {boolean} [isError=false]
-       */
       function setStatus(msg, isError = false) {
         if (!ui.statusBox) return;
         ui.statusBox.textContent = msg;
@@ -944,7 +947,6 @@
           : "mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words";
       }
 
-      // Global error traps so silent failures always surface in the status panel
       window.addEventListener("error", (ev) => {
         const message = ev && ev.message ? ev.message : "不明なスクリプトエラーが発生しました。";
         setStatus(`エラー: ${message}`, true);
@@ -957,11 +959,6 @@
         setStatus(`読込/処理エラー: ${reason}`, true);
       });
 
-      /**
-       * Waits until window.BABYLON is available (handles slow CDN loads gracefully).
-       * @param {number} [timeoutMs=15000]
-       * @returns {Promise<typeof BABYLON>}
-       */
       function waitForBabylon(timeoutMs = 15000) {
         if (typeof window.BABYLON !== "undefined") {
           return Promise.resolve(window.BABYLON);
@@ -986,27 +983,25 @@
 
       /**
        * Wakes the on-demand render loop for at least `graceMs` milliseconds.
-       * @param {number} [graceMs=400]
+       * Keeps a generous window so Babylon's GaussianSplattingMesh Web Worker
+       * always finishes its asynchronous depth sort and uploads the frame.
+       * @param {number} [graceMs=1600]
        */
-      function wakeRenderLoop(graceMs = 400) {
+      function wakeRenderLoop(graceMs = 1600) {
         idleRenderUntil = Math.max(idleRenderUntil, performance.now() + graceMs);
       }
 
       /**
        * Marks camera interaction as active so Dynamic Resolution temporarily lowers
        * rendering pixel count during fast drag/wheel/keyboard motion.
-       * @param {number} [holdMs=160]
+       * @param {number} [holdMs=180]
        */
-      function triggerDynamicInteraction(holdMs = 160) {
+      function triggerDynamicInteraction(holdMs = 180) {
         const now = performance.now();
         dynamicResHoldUntil = Math.max(dynamicResHoldUntil, now + holdMs);
-        idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 380);
+        idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 1400);
       }
 
-      /**
-       * Computes and applies the appropriate hardware scaling level.
-       * @param {boolean} isInteracting
-       */
       function syncHardwareScaling(isInteracting) {
         if (!ui.baseResScaleRange || !ui.dynamicBoostRange || !ui.dynamicResCheck) {
           return;
@@ -1023,14 +1018,10 @@
           if (engine && typeof engine.setHardwareScalingLevel === "function") {
             engine.setHardwareScalingLevel(desiredScale);
           }
-          wakeRenderLoop(360);
+          wakeRenderLoop(1200);
         }
       }
 
-      /**
-       * Updates the top-left render state pill only when its text changes.
-       * @param {boolean} paused
-       */
       function updateRenderStateHud(paused) {
         if (!ui.hudRenderState) return;
         const modePrefix = isSoftwareMode ? "SW描画" : "描画";
@@ -1046,11 +1037,6 @@
         }
       }
 
-      /**
-       * Updates both the centered overlay progress bar and the panel progress bar.
-       * @param {number} percent
-       * @param {string} stageText
-       */
       function updateProgress(percent, stageText) {
         const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
         currentProgress = pct;
@@ -1070,12 +1056,6 @@
         if (stageText && ui.panelProgressStage) ui.panelProgressStage.textContent = stageText;
       }
 
-      /**
-       * Shows or hides the centered translucent file loading overlay.
-       * @param {boolean} visible
-       * @param {string} [fileName]
-       * @param {string} [sizeText]
-       */
       function setLoadingOverlayVisible(visible, fileName, sizeText) {
         if (!ui.loadingOverlay) return;
         if (visible) {
@@ -1089,9 +1069,6 @@
         }
       }
 
-      /**
-       * Updates numeric slider labels and active FOV preset button styling.
-       */
       function updateUIReadouts() {
         if (ui.baseResScaleRange && ui.baseResScaleVal) {
           ui.baseResScaleVal.textContent = `${Number(ui.baseResScaleRange.value).toFixed(2)}x`;
@@ -1176,10 +1153,6 @@
         }
       }
 
-      /**
-       * Applies real-time color grading (brightness, contrast, saturation) to the canvas
-       * and opacity to the active model.
-       */
       function applyColorGrading() {
         updateUIReadouts();
         const b = ui.brightnessRange ? Number(ui.brightnessRange.value) : 100;
@@ -1193,14 +1166,9 @@
         if (gsMeshRef) {
           gsMeshRef.visibility = op;
         }
-        wakeRenderLoop(250);
+        wakeRenderLoop(800);
       }
 
-      /**
-       * Switches between Fly (first-person spatial walk) and Orbit (turntable) camera modes
-       * seamlessly preserving the current viewing direction.
-       * @param {"fly" | "orbit"} nextMode
-       */
       function setCameraMode(nextMode) {
         if (nextMode !== "fly" && nextMode !== "orbit") return;
         if (cameraMode === nextMode) return;
@@ -1229,13 +1197,9 @@
         cameraMode = nextMode;
         forwardVelocity = 0;
         updateUIReadouts();
-        wakeRenderLoop(400);
+        wakeRenderLoop(1200);
       }
 
-      /**
-       * Toggles Perspective vs Orthographic camera projection.
-       * @param {boolean} [forceState]
-       */
       function toggleOrthographicProjection(forceState) {
         isOrthographic = typeof forceState === "boolean" ? forceState : !isOrthographic;
         if (isOrthographic) {
@@ -1247,12 +1211,9 @@
         }
         syncCameraProjection();
         updateUIReadouts();
-        wakeRenderLoop(350);
+        wakeRenderLoop(1000);
       }
 
-      /**
-       * Synchronizes Babylon.js camera projection matrix (Perspective vs Orthographic).
-       */
       function syncCameraProjection() {
         if (!camera || !scene || typeof window.BABYLON === "undefined") return;
         if (isOrthographic) {
@@ -1271,10 +1232,6 @@
         }
       }
 
-      /**
-       * Smoothly animates the camera to a target pose (used by View Cube, Double-Click Focus, and Bookmarks).
-       * @param {object} goal
-       */
       function startCameraTransition(goal) {
         const startPos = isSoftwareMode
           ? { ...swCameraPos }
@@ -1302,13 +1259,9 @@
           cameraMode = goal.mode;
           updateUIReadouts();
         }
-        wakeRenderLoop(goal.duration ? goal.duration + 300 : 750);
+        wakeRenderLoop((goal.duration || 420) + 1400);
       }
 
-      /**
-       * Snaps view to a SuperSplat View Cube preset (front / back / left / right / top).
-       * @param {string} preset
-       */
       function applyViewCubePreset(preset) {
         const c = isSoftwareMode
           ? {
@@ -1359,11 +1312,6 @@
         });
       }
 
-      /**
-       * Double-click focus: finds the 3D point under the cursor and smoothly focuses/moves there.
-       * @param {number} clientX
-       * @param {number} clientY
-       */
       function focusAtScreenPoint(clientX, clientY) {
         if (!activeCanvas) return;
         const rect = activeCanvas.getBoundingClientRect();
@@ -1372,7 +1320,6 @@
 
         let focusPoint = null;
 
-        // 1. Software Mode: find closest visible splat near click coordinates
         if (isSoftwareMode && swPoints && swPoints.count > 0) {
           const w = activeCanvas.width;
           const h = activeCanvas.height;
@@ -1408,18 +1355,15 @@
           }
         }
 
-        // 2. Fallback / Babylon Mode: cast view ray and intersect focal distance or bounding sphere
         if (!focusPoint) {
           const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
           const aspect = Math.max(rect.width, 1) / Math.max(rect.height, 1);
           const tanHalf = Math.tan(fovRad * 0.5);
 
-          // Local camera ray
           const lx = nx * tanHalf * aspect;
           const ly = ny * tanHalf;
           const lz = 1.0;
 
-          // Rotate local ray by Pitch (X) then Yaw (Y)
           const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
           const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
 
@@ -1465,7 +1409,6 @@
             duration: 360
           });
         } else {
-          // Fly mode: glide partway toward the clicked focus point
           const origin = isSoftwareMode
             ? { ...swCameraPos }
             : camera
@@ -1484,9 +1427,6 @@
         setStatus("ダブルクリック位置へ視点をフォーカス移動しました。");
       }
 
-      /**
-       * Saves current camera state into the SuperSplat bookmark list and re-renders chips.
-       */
       function addCurrentCameraBookmark() {
         const idx = cameraBookmarks.length + 1;
         const pos = isSoftwareMode
@@ -1510,9 +1450,6 @@
         setStatus(`「視点 ${idx}」をブックマークに登録しました。`);
       }
 
-      /**
-       * Renders interactive bookmark pills in the Camera tab.
-       */
       function renderBookmarkChips() {
         if (!ui.bookmarkList) return;
         ui.bookmarkList.innerHTML = "";
@@ -1562,16 +1499,11 @@
         });
       }
 
-      /**
-       * Switches between Splats, Centers, and Rings display modes in both GPU and SW renderers.
-       * @param {"splats" | "centers" | "rings"} nextMode
-       */
       function setDisplayMode(nextMode) {
         if (nextMode !== "splats" && nextMode !== "centers" && nextMode !== "rings") return;
         displayMode = nextMode;
         updateUIReadouts();
 
-        // Update Babylon GPU splat buffer scales for Centers mode if available
         if (!isSoftwareMode && gsMeshRef && activeSplatsBuffer && typeof gsMeshRef.updateData === "function") {
           try {
             if (nextMode === "splats") {
@@ -1596,12 +1528,9 @@
           }
         }
 
-        wakeRenderLoop(450);
+        wakeRenderLoop(1600);
       }
 
-      /**
-       * Updates the 3D wireframe crop box preview in Babylon.js.
-       */
       function updateCropBoxHelper() {
         if (cropBoxMesh) {
           cropBoxMesh.dispose();
@@ -1643,10 +1572,6 @@
         cropBoxMesh.material = mat;
       }
 
-      /**
-       * Applies 3D Box Crop to delete splats outside the selected X/Y/Z bounds,
-       * reducing memory and rendering load in real time.
-       */
       function apply3DBoxCrop() {
         const fx = (ui.cropXRange ? Number(ui.cropXRange.value) : 100) / 100;
         const fy = (ui.cropYRange ? Number(ui.cropYRange.value) : 100) / 100;
@@ -1788,9 +1713,6 @@
         );
       }
 
-      /**
-       * Restores all original splats before cropping.
-       */
       function reset3DBoxCrop() {
         if (ui.cropXRange) ui.cropXRange.value = "100";
         if (ui.cropYRange) ui.cropYRange.value = "100";
@@ -1818,12 +1740,9 @@
           setStatus(`全スプラット（${total.toLocaleString()} 個）を復元しました。`);
         }
         updateCropBoxHelper();
-        wakeRenderLoop(350);
+        wakeRenderLoop(1200);
       }
 
-      /**
-       * Updates the top-left HUD telemetry readout only when text changes.
-       */
       function updateTelemetryHud() {
         if (!ui.hudTelemetry) return;
         const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
@@ -1838,9 +1757,6 @@
         }
       }
 
-      /**
-       * Toggles panel collapse/expand state.
-       */
       function togglePanelCollapse() {
         if (!ui.controlPanel || !ui.togglePanelBtn) return;
         ui.controlPanel.classList.toggle("collapsed");
@@ -1848,14 +1764,28 @@
         ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
       }
 
-      /**
-       * Creates a lightweight built-in 3D spatial reference environment on startup.
-       */
       function createDemoSpatialEnvironment() {
         if (!scene || typeof window.BABYLON === "undefined") return;
         disposeDemoSpatialEnvironment();
 
         demoRoot = new BABYLON.TransformNode("demoSpatialRoot", scene);
+
+        // Subtle reflective floor disc so space presence is immediately visible
+        const floorDisc = BABYLON.MeshBuilder.CreateDisc(
+          "demoFloorDisc",
+          { radius: 14, tessellation: 64 },
+          scene
+        );
+        floorDisc.rotation.x = Math.PI * 0.5;
+        floorDisc.position.y = -0.02;
+        floorDisc.isPickable = false;
+        const floorMat = new BABYLON.StandardMaterial("demoFloorMat", scene);
+        floorMat.emissiveColor = new BABYLON.Color3(0.08, 0.12, 0.19);
+        floorMat.disableLighting = true;
+        floorMat.alpha = 0.7;
+        floorMat.freeze();
+        floorDisc.material = floorMat;
+        floorDisc.parent = demoRoot;
 
         const gridLines = [];
         const gridExtent = 14;
@@ -1875,8 +1805,8 @@
           { lines: gridLines },
           scene
         );
-        gridSystem.color = new BABYLON.Color3(0.32, 0.46, 0.65);
-        gridSystem.alpha = 0.72;
+        gridSystem.color = new BABYLON.Color3(0.42, 0.62, 0.86);
+        gridSystem.alpha = 0.9;
         gridSystem.isPickable = false;
         gridSystem.parent = demoRoot;
 
@@ -1898,8 +1828,8 @@
           { points: ringPoints },
           scene
         );
-        horizonRing.color = new BABYLON.Color3(0.22, 0.78, 1.0);
-        horizonRing.alpha = 0.8;
+        horizonRing.color = new BABYLON.Color3(0.28, 0.82, 1.0);
+        horizonRing.alpha = 0.95;
         horizonRing.isPickable = false;
         horizonRing.parent = demoRoot;
 
@@ -1913,7 +1843,7 @@
         markers.forEach((m, idx) => {
           const pillar = BABYLON.MeshBuilder.CreateCylinder(
             `demoPillar_${idx}`,
-            { height: 3.0, diameter: 0.24, tessellation: 16 },
+            { height: 3.2, diameter: 0.34, tessellation: 16 },
             scene
           );
           pillar.position.copyFrom(m.pos);
@@ -1921,7 +1851,7 @@
           const mat = new BABYLON.StandardMaterial(`demoPillarMat_${idx}`, scene);
           mat.emissiveColor = m.color;
           mat.disableLighting = true;
-          mat.alpha = 0.75;
+          mat.alpha = 0.95;
           mat.freeze();
           pillar.material = mat;
           pillar.parent = demoRoot;
@@ -1929,7 +1859,7 @@
 
         sceneCenter = new BABYLON.Vector3(0, 1.5, 0);
         sceneRadius = 8.0;
-        wakeRenderLoop(300);
+        wakeRenderLoop(2500);
       }
 
       function disposeDemoSpatialEnvironment() {
@@ -2020,7 +1950,7 @@
               ? { x: center.x, y: center.y, z: center.z - orbitDistance }
               : { ...center };
           updateTelemetryHud();
-          wakeRenderLoop(450);
+          wakeRenderLoop(1600);
           return;
         }
 
@@ -2042,12 +1972,9 @@
         camera.rotation.set(0, 0, 0);
         syncCameraProjection();
         updateTelemetryHud();
-        wakeRenderLoop(450);
+        wakeRenderLoop(1600);
       }
 
-      /**
-       * Recomputes orientation matrix and world bounding box for Software Fallback Mode.
-       */
       function updateSoftwareModelTransform() {
         const flipRad = ui.flipXCheck && ui.flipXCheck.checked ? Math.PI : 0;
         const rx = flipRad + degToRad(ui.rotXRange ? Number(ui.rotXRange.value) : 0);
@@ -2059,7 +1986,6 @@
         const cy = Math.cos(ry), sy = Math.sin(ry);
         const cz = Math.cos(rz), sz = Math.sin(rz);
 
-        // Intrinsic YXZ Euler rotation matching Babylon.js Vector3 rotation
         const r00 = cy * cz + sy * sx * sz;
         const r01 = -cy * sz + sy * sx * cz;
         const r02 = sy * cx;
@@ -2121,10 +2047,6 @@
         sceneRadius = Number.isFinite(diag) && diag > 0.001 ? Math.max(diag * 0.65, 1.5) : 6.0;
       }
 
-      /**
-       * Applies model orientation leveling, auto-scaling, manual scale, FOV, and camera reset.
-       * @param {boolean} [resetCamera=false]
-       */
       function applyTransformsAndFit(resetCamera = false) {
         updateUIReadouts();
         syncHardwareScaling(isDragging);
@@ -2134,7 +2056,7 @@
           if (resetCamera) {
             resetCameraView();
           } else {
-            wakeRenderLoop(400);
+            wakeRenderLoop(1000);
           }
           return;
         }
@@ -2149,7 +2071,7 @@
           if (resetCamera) {
             resetCameraView();
           } else {
-            wakeRenderLoop(300);
+            wakeRenderLoop(1000);
           }
           return;
         }
@@ -2196,16 +2118,13 @@
         if (resetCamera) {
           resetCameraView();
         } else {
-          wakeRenderLoop(450);
+          wakeRenderLoop(1600);
         }
 
         updateHelpers(bounds.min, bounds.max, sceneCenter);
         updateCropBoxHelper();
       }
 
-      /**
-       * Captures a PNG screenshot in either Software Fallback Mode or Babylon.js Mode.
-       */
       function exportSnapshot() {
         const base = currentFileName
           ? currentFileName.replace(/\.[^.]+$/, "")
@@ -2240,7 +2159,7 @@
             a.href = dataUrl;
             a.download = filename;
             a.click();
-            wakeRenderLoop(250);
+            wakeRenderLoop(600);
           };
 
           if (BABYLON.ScreenshotTools && BABYLON.ScreenshotTools.CreateScreenshotUsingRenderTarget) {
@@ -2264,12 +2183,6 @@
         }
       }
 
-      /**
-       * Parses .ply / .splat / .spz files including 3DGS scale, rotation quaternion,
-       * sigmoid opacity, and SH DC color so splats blend into continuous textured surfaces.
-       * @param {File} file
-       * @param {string} ext
-       */
       async function parse3DGSForSoftwareRenderer(file, ext) {
         const MAX_SW_POINTS = 120000;
         const SH_C0 = 0.28209479177387814;
@@ -2399,7 +2312,6 @@
             outCount++;
           }
         } else {
-          // .ply parser (binary_little_endian & ascii)
           const headerProbe = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 32768)));
           const endMarker = "end_header";
           const markerIdx = headerProbe.indexOf(endMarker);
@@ -2651,16 +2563,9 @@
         };
       }
 
-      /**
-       * Loads a .ply / .splat / .spz file into the Babylon.js scene (or Software Fallback Renderer).
-       * Forces Babylon's SPLATFileLoader (pluginExtension = ".splat") so .ply files are never
-       * hijacked by the standard PLYFileLoader (which renders dots-only PointsCloud meshes).
-       * @param {File} file
-       */
       async function load3DGSFile(file) {
         if (!file) return;
 
-        // 1. Immediate synchronous UI feedback before any async work
         const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
         if (ui.hudFileName) ui.hudFileName.textContent = file.name;
         setLoadingOverlayVisible(true, file.name, sizeMBText);
@@ -2700,7 +2605,6 @@
             await initEngineAndScene();
           }
 
-          // Branch A: Software 2D Canvas 3D Fallback Mode
           if (isSoftwareMode) {
             updateProgress(35, "ソフトウェア3Dモードでデータ解析中...");
             await waitNextFrame();
@@ -2717,7 +2621,7 @@
 
             updateProgress(92, "空間セットアップ中...");
             applyTransformsAndFit(true);
-            wakeRenderLoop(1000);
+            wakeRenderLoop(2500);
 
             updateProgress(100, "読み込み完了");
             setStatus(
@@ -2729,14 +2633,13 @@
             return;
           }
 
-          // Branch B: Hardware-accelerated Babylon.js Mode
           if (!scene) {
             throw new Error("3Dシーンの初期化に失敗しました。");
           }
 
           disposeDemoSpatialEnvironment();
           disposeCurrentModel();
-          wakeRenderLoop(1500);
+          wakeRenderLoop(3000);
 
           updateProgress(25, "3DGSデータ解析・展開中...");
 
@@ -2755,8 +2658,6 @@
             }
           };
 
-          // Always pass ".splat" as pluginExtension to force Babylon's SPLATFileLoader,
-          // which auto-detects .ply / .splat / .spz headers and builds a full GaussianSplattingMesh.
           let result;
           try {
             result = await BABYLON.SceneLoader.ImportMeshAsync(
@@ -2821,7 +2722,8 @@
             setDisplayMode(displayMode);
           }
           applyTransformsAndFit(true);
-          wakeRenderLoop(1200);
+          // Keep rendering long enough for Babylon's GaussianSplattingMesh Web Worker sort
+          wakeRenderLoop(3000);
 
           updateProgress(100, "読み込み完了");
           const countInfo = splatCount > 0 ? ` / スプラット数: ${splatCount.toLocaleString()}` : "";
@@ -2854,14 +2756,6 @@
         }
       }
 
-      /**
-       * Returns a cached 32x32 radial Gaussian falloff sprite tinted to (r, g, b)
-       * so overlapping splats blend into continuous, textured surfaces in Software Mode.
-       * @param {number} r
-       * @param {number} g
-       * @param {number} b
-       * @returns {HTMLCanvasElement}
-       */
       function getGaussianSprite(r, g, b) {
         const qr = r & 0xfc;
         const qg = g & 0xfc;
@@ -2892,11 +2786,6 @@
         return sprite;
       }
 
-      /**
-       * Renders the 3D scene on a 2D Canvas with back-to-front depth sorting and
-       * radial Gaussian splats when WebGL & WebGPU are unavailable.
-       * @param {boolean} isInteracting
-       */
       function renderSoftwareScene(isInteracting) {
         if (!swCtx || !activeCanvas) return;
         const scale = Math.max(appliedHardwareScale, 0.75);
@@ -2951,11 +2840,10 @@
         };
 
         if (!swPoints) {
-          // Built-in spatial floor grid & horizon ring
           const ext = 14;
           for (let i = -ext; i <= ext; i += 2) {
-            drawLine3D([i, 0, -ext], [i, 0, ext], "rgba(56, 76, 107, 0.45)", 1);
-            drawLine3D([-ext, 0, i], [ext, 0, i], "rgba(56, 76, 107, 0.45)", 1);
+            drawLine3D([i, 0, -ext], [i, 0, ext], "rgba(76, 110, 155, 0.65)", 1);
+            drawLine3D([-ext, 0, i], [ext, 0, i], "rgba(76, 110, 155, 0.65)", 1);
           }
           const segs = 72;
           for (let s = 0; s < segs; s++) {
@@ -2964,21 +2852,20 @@
             drawLine3D(
               [Math.cos(t0) * 10, 1.5, Math.sin(t0) * 10],
               [Math.cos(t1) * 10, 1.5, Math.sin(t1) * 10],
-              "rgba(56, 189, 248, 0.55)",
+              "rgba(56, 189, 248, 0.75)",
               1.5
             );
           }
           const pillars = [
-            { x: 0, z: 8, c: "rgba(56, 189, 248, 0.85)" },
-            { x: 8, z: 0, c: "rgba(76, 217, 166, 0.85)" },
-            { x: 0, z: -8, c: "rgba(242, 140, 89, 0.85)" },
-            { x: -8, z: 0, c: "rgba(191, 140, 250, 0.85)" }
+            { x: 0, z: 8, c: "rgba(56, 189, 248, 0.9)" },
+            { x: 8, z: 0, c: "rgba(76, 217, 166, 0.9)" },
+            { x: 0, z: -8, c: "rgba(242, 140, 89, 0.9)" },
+            { x: -8, z: 0, c: "rgba(191, 140, 250, 0.9)" }
           ];
           for (const p of pillars) {
-            drawLine3D([p.x, 0, p.z], [p.x, 3, p.z], p.c, 4);
+            drawLine3D([p.x, 0, p.z], [p.x, 3.2, p.z], p.c, 4);
           }
         } else {
-          // Back-to-front sorted radial Gaussian splat rendering
           const pts = swPoints.positions;
           const cols = swPoints.colors;
           const scls = swPoints.scales;
@@ -3144,40 +3031,10 @@
         }
       }
 
-      /**
-       * Attempts to acquire a WebGL2 or WebGL1 context with permissive fallback flags.
-       * @param {HTMLCanvasElement} canvas
-       * @returns {WebGLRenderingContext | WebGL2RenderingContext | null}
-       */
-      function tryCreateWebGLContext(canvas) {
-        if (!canvas || typeof canvas.getContext !== "function") return null;
-        const attempts = [
-          { type: "webgl2", attrs: { alpha: false, antialias: false, depth: true, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false } },
-          { type: "webgl", attrs: { alpha: false, antialias: false, depth: true, stencil: false, preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false } },
-          { type: "webgl2", attrs: { failIfMajorPerformanceCaveat: false } },
-          { type: "webgl", attrs: { failIfMajorPerformanceCaveat: false } }
-        ];
-        for (const item of attempts) {
-          try {
-            const ctx = canvas.getContext(item.type, item.attrs);
-            if (ctx) return ctx;
-          } catch (_) {
-            // Try next context configuration
-          }
-        }
-        return null;
-      }
-
-      /**
-       * Switches the viewer cleanly into Software 2D Canvas 3D Mode when WebGL & WebGPU
-       * are blocked or unsupported by the current browser/iframe environment.
-       * @param {string} reasonMsg
-       */
       function initSoftwareFallbackRenderer(reasonMsg) {
         isSoftwareMode = true;
         isEngineReady = true;
 
-        // Replace canvas node cleanly in case a failed WebGL probe locked its context mode
         const freshCanvas = document.createElement("canvas");
         freshCanvas.id = "renderCanvas";
         if (activeCanvas && activeCanvas.parentNode) {
@@ -3191,11 +3048,12 @@
         sceneRadius = 8.0;
 
         bindInsta360CameraControls();
+        attachCanvasResizeObserver();
         updateUIReadouts();
         syncHardwareScaling(false);
         resetCameraView();
         renderSoftwareScene(false);
-        wakeRenderLoop(600);
+        wakeRenderLoop(2000);
 
         setStatus(
           `ソフトウェア3D描画モードで起動しました（${reasonMsg}）。.ply / .splat / .spz の読み込みや操作が可能です。`
@@ -3203,11 +3061,29 @@
       }
 
       /**
-       * Initializes Babylon.js engine (WebGL2/WebGL1 -> WebGPU -> Software Fallback) and scene.
+       * Observes canvas layout size changes (e.g. iframe opening/resizing) so
+       * Babylon.js or Software renderer immediately re-renders at the exact viewport size.
        */
+      function attachCanvasResizeObserver() {
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+          resizeObserver = null;
+        }
+        if (typeof ResizeObserver !== "undefined" && activeCanvas) {
+          resizeObserver = new ResizeObserver(() => {
+            if (engine && !isSoftwareMode) {
+              engine.resize();
+            }
+            syncCameraProjection();
+            wakeRenderLoop(800);
+          });
+          resizeObserver.observe(activeCanvas);
+        }
+      }
+
       async function initEngineAndScene() {
         if (isEngineReady) return;
-        const B = await waitForBabylon(15000);
+        const B = await waitForBabylon(8000);
 
         BG_COLORS = {
           dark: new B.Color4(14 / 255, 17 / 255, 23 / 255, 1.0),
@@ -3216,17 +3092,23 @@
         };
         sceneCenter = new B.Vector3(0, 1.5, 0);
 
-        const glCtx = tryCreateWebGLContext(activeCanvas);
-        if (glCtx) {
-          engine = new B.Engine(glCtx, false, {
-            preserveDrawingBuffer: false,
-            stencil: false,
+        // Use the proven Babylon.js Engine initialization with preserveDrawingBuffer: true
+        // so idle render skipping keeps the last rendered frame visible on screen.
+        let webglCreated = false;
+        try {
+          engine = new B.Engine(activeCanvas, true, {
+            preserveDrawingBuffer: true,
+            stencil: true,
             powerPreference: "high-performance",
             failIfMajorPerformanceCaveat: false
           });
-        } else {
-          // Pre-check WebGPU adapter availability before constructing WebGPUEngine
-          // so Babylon.js does not emit a fatal console error when adapter is null.
+          webglCreated = true;
+        } catch (glErr) {
+          console.warn("WebGLエンジン初期化不可、WebGPU/SWモードを確認します:", glErr);
+          webglCreated = false;
+        }
+
+        if (!webglCreated) {
           let hasWebGPUAdapter = false;
           if (
             typeof navigator !== "undefined" &&
@@ -3281,6 +3163,7 @@
 
         createDemoSpatialEnvironment();
         bindInsta360CameraControls();
+        attachCanvasResizeObserver();
         syncHardwareScaling(false);
         resetCameraView();
         updateHelpers(B.Vector3.Zero(), B.Vector3.Zero(), sceneCenter);
@@ -3288,12 +3171,9 @@
         isEngineReady = true;
         engine.resize();
         scene.render();
-        wakeRenderLoop(600);
+        wakeRenderLoop(2500);
       }
 
-      /**
-       * Binds custom Insta360 3DSpace pointer & wheel controls to the active canvas.
-       */
       function bindInsta360CameraControls() {
         const canvas = activeCanvas;
         if (!canvas || canvas.dataset.controlsBound === "1") return;
@@ -3370,14 +3250,9 @@
         );
       }
 
-      /**
-       * Updates camera kinematics & detects whether scene is still in motion.
-       * @param {number} dt
-       */
       function stepCameraAndMotion(dt) {
         let hasMotion = false;
 
-        // 0. Smooth fly-to / bookmark / view-cube transition
         if (cameraTransition) {
           const tr = cameraTransition;
           const elapsed = performance.now() - tr.startTime;
@@ -3418,12 +3293,11 @@
           if (rawT >= 1) {
             cameraTransition = null;
           }
-          wakeRenderLoop(380);
+          wakeRenderLoop(1400);
           updateTelemetryHud();
           return;
         }
 
-        // 1. Inertial Yaw & Pitch damping (Strict Horizon Lock: Roll === 0)
         const diffYaw = targetYaw - currentYaw;
         const diffPitch = targetPitch - currentPitch;
         if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
@@ -3442,7 +3316,6 @@
         const rightX = Math.cos(currentYaw);
         const rightZ = -Math.sin(currentYaw);
 
-        // 2. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
         let moveDeltaX = 0;
         let moveDeltaY = 0;
         let moveDeltaZ = 0;
@@ -3482,7 +3355,6 @@
         }
 
         if (cameraMode === "orbit") {
-          // Orbit Mode: smooth zoom & spherical positioning around orbitTarget
           const diffDist = targetOrbitDistance - orbitDistance;
           if (Math.abs(diffDist) > 0.0005) {
             orbitDistance += diffDist * (1 - Math.exp(-16 * dt));
@@ -3514,7 +3386,6 @@
             camera.rotation.set(currentPitch, currentYaw, 0);
           }
         } else {
-          // Fly Mode: inertial wheel velocity + horizontal XZ movement
           if (Math.abs(forwardVelocity) > 0.0001) {
             moveDeltaX += forwardX * forwardVelocity * dt * 7.5;
             moveDeltaZ += forwardZ * forwardVelocity * dt * 7.5;
@@ -3540,36 +3411,29 @@
         }
 
         if (hasMotion) {
-          wakeRenderLoop(380);
+          wakeRenderLoop(1400);
         }
 
         updateTelemetryHud();
       }
 
-      /**
-       * Registers all UI, file input, drag-and-drop, and keyboard listeners immediately,
-       * then initializes the 3D engine (with automatic WebGL -> WebGPU -> Software fallback).
-       */
       async function bootstrapViewer() {
         if (isBootstrapped) return;
         isBootstrapped = true;
 
         updateUIReadouts();
 
-        // 1. File input handler (registered first so file selection works immediately)
         if (ui.fileInput) {
           ui.fileInput.addEventListener("change", (ev) => {
             const inputEl = ev.target;
             const file = inputEl && inputEl.files && inputEl.files[0];
             if (file) {
               load3DGSFile(file);
-              // Clear value so re-selecting the exact same file still fires "change"
               inputEl.value = "";
             }
           });
         }
 
-        // 2. Full-screen drag & drop file loading
         let dragDepth = 0;
         window.addEventListener("dragenter", (e) => {
           e.preventDefault();
@@ -3606,7 +3470,6 @@
           }
         });
 
-        // 3. Global pointer move & release handlers
         window.addEventListener("pointermove", (e) => {
           if (!isDragging || e.pointerId !== activePointerId) return;
 
@@ -3615,7 +3478,6 @@
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
 
-          // Right-drag (or Shift+drag) in Orbit mode pans the orbit center
           if (cameraMode === "orbit" && (dragButton === 2 || e.shiftKey)) {
             const panScale = (orbitDistance * 0.0018) * (ui.dragSensRange ? Number(ui.dragSensRange.value) : 1.0);
             const rightX = Math.cos(currentYaw);
@@ -3665,29 +3527,26 @@
           if (activeCanvas) {
             activeCanvas.classList.remove("grabbing");
           }
-          wakeRenderLoop(450);
+          wakeRenderLoop(1600);
         };
 
         window.addEventListener("pointerup", endPointerDrag);
         window.addEventListener("pointercancel", endPointerDrag);
         window.addEventListener("blur", () => endPointerDrag(null));
 
-        // 4. Performance & Resolution controls
         const onResolutionConfigChange = () => {
           updateUIReadouts();
           syncHardwareScaling(isDragging);
-          wakeRenderLoop(350);
+          wakeRenderLoop(1000);
         };
         if (ui.baseResScaleRange) ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
         if (ui.dynamicBoostRange) ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
         if (ui.dynamicResCheck) ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
-        if (ui.idleSkipCheck) ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
+        if (ui.idleSkipCheck) ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(1000));
 
-        // 5. Sensitivity & speed slider readouts
         if (ui.dragSensRange) ui.dragSensRange.addEventListener("input", updateUIReadouts);
         if (ui.moveSpeedRange) ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
 
-        // 6. SuperSplat Inspector Tabs, View Cube, Camera Mode, Display Mode, Color Grading & Crop Controls
         document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
             const targetTab = btn.dataset.tab;
@@ -3742,7 +3601,7 @@
         const onCropRangeChange = () => {
           updateUIReadouts();
           updateCropBoxHelper();
-          wakeRenderLoop(300);
+          wakeRenderLoop(800);
         };
         if (ui.cropBoxCheck) ui.cropBoxCheck.addEventListener("change", onCropRangeChange);
         if (ui.cropXRange) ui.cropXRange.addEventListener("input", onCropRangeChange);
@@ -3751,7 +3610,6 @@
         if (ui.applyCropBtn) ui.applyCropBtn.addEventListener("click", apply3DBoxCrop);
         if (ui.resetCropBtn) ui.resetCropBtn.addEventListener("click", reset3DBoxCrop);
 
-        // 7. Model transform & helper controls
         const onTransformChange = () => applyTransformsAndFit(false);
         if (ui.flipXCheck) ui.flipXCheck.addEventListener("change", onTransformChange);
         if (ui.autoFitCheck) ui.autoFitCheck.addEventListener("change", onTransformChange);
@@ -3777,7 +3635,7 @@
             if (scene && BG_COLORS) {
               scene.clearColor = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
             }
-            wakeRenderLoop(150);
+            wakeRenderLoop(500);
           });
         }
 
@@ -3797,7 +3655,6 @@
         if (ui.snapshotBtn) ui.snapshotBtn.addEventListener("click", exportSnapshot);
         if (ui.togglePanelBtn) ui.togglePanelBtn.addEventListener("click", togglePanelCollapse);
 
-        // 7. Keyboard shortcuts & movement keys
         window.addEventListener("keydown", (e) => {
           const tag = document.activeElement
             ? document.activeElement.tagName.toLowerCase()
@@ -3807,7 +3664,7 @@
           }
 
           pressedKeys.add(e.code);
-          wakeRenderLoop(300);
+          wakeRenderLoop(1000);
 
           if (e.code === "KeyR") {
             resetCameraView();
@@ -3823,7 +3680,7 @@
 
         window.addEventListener("keyup", (e) => {
           pressedKeys.delete(e.code);
-          wakeRenderLoop(400);
+          wakeRenderLoop(1400);
         });
 
         window.addEventListener("blur", () => {
@@ -3835,10 +3692,9 @@
             engine.resize();
           }
           syncCameraProjection();
-          wakeRenderLoop(300);
+          wakeRenderLoop(800);
         });
 
-        // 8. Initialize 3D Engine & Scene (with automatic WebGL -> WebGPU -> Software fallback)
         try {
           await initEngineAndScene();
         } catch (initErr) {
@@ -3846,47 +3702,53 @@
           initSoftwareFallbackRenderer("初期化フォールバック");
         }
 
-        // 9. Unified On-Demand Render Loop (works for both Babylon.js and Software 3D Mode)
         swLastFrameTime = performance.now();
-        const renderFrame = (now) => {
+        const renderStep = () => {
+          const now = performance.now();
           const dt = clamp((now - swLastFrameTime) / 1000, 0.001, 0.05);
           swLastFrameTime = now;
 
-          if (isEngineReady) {
-            stepCameraAndMotion(dt);
+          if (!isEngineReady) return;
 
-            const isInteracting =
-              isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
-            syncHardwareScaling(isInteracting);
+          stepCameraAndMotion(dt);
 
-            const shouldSkipIdle =
-              ui.idleSkipCheck && ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
+          const isInteracting =
+            isDragging || pressedKeys.size > 0 || now < dynamicResHoldUntil;
+          syncHardwareScaling(isInteracting);
 
-            if (shouldSkipIdle) {
-              if (!isRenderPaused) {
-                isRenderPaused = true;
-                updateRenderStateHud(true);
-              }
-            } else {
-              if (isRenderPaused) {
-                isRenderPaused = false;
-              }
-              updateRenderStateHud(false);
-              if (isSoftwareMode) {
-                renderSoftwareScene(isInteracting);
-              } else if (scene) {
-                scene.render();
-              }
+          const shouldSkipIdle =
+            ui.idleSkipCheck && ui.idleSkipCheck.checked && !isLoading && now > idleRenderUntil;
+
+          if (shouldSkipIdle) {
+            if (!isRenderPaused) {
+              isRenderPaused = true;
+              updateRenderStateHud(true);
             }
+            return;
           }
 
-          window.requestAnimationFrame(renderFrame);
+          if (isRenderPaused) {
+            isRenderPaused = false;
+          }
+          updateRenderStateHud(false);
+          if (isSoftwareMode) {
+            renderSoftwareScene(isInteracting);
+          } else if (scene) {
+            scene.render();
+          }
         };
 
-        window.requestAnimationFrame(renderFrame);
+        if (engine && !isSoftwareMode) {
+          engine.runRenderLoop(renderStep);
+        } else {
+          const swLoop = () => {
+            renderStep();
+            window.requestAnimationFrame(swLoop);
+          };
+          window.requestAnimationFrame(swLoop);
+        }
       }
 
-      // Start immediately if DOM is already parsed, otherwise wait for DOMContentLoaded
       if (document.readyState === "loading") {
         window.addEventListener("DOMContentLoaded", bootstrapViewer);
       } else {
