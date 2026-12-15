@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (Insta360 3DSpace Style) v2026.12.14-1853</title>
+  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0925</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -58,9 +58,9 @@
       right: 14px;
       left: auto;
       z-index: 30;
-      width: 356px;
+      width: 364px;
       max-width: calc(100vw - 28px);
-      max-height: calc(100vh - 110px);
+      max-height: calc(100vh - 104px);
       background: var(--panel-bg);
       border: 1px solid var(--panel-border);
       backdrop-filter: blur(14px);
@@ -72,7 +72,7 @@
       display: none;
     }
 
-    /* Bottom Insta360 3DSpace floating pill bar */
+    /* Bottom Insta360 / SuperSplat floating pill bar */
     #bottomPillBar {
       background: rgba(18, 22, 30, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -81,8 +81,9 @@
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
     }
 
-    /* Top-left minimal status badge */
-    #topStatusBadge {
+    /* Top-left minimal status badge & view cube bar */
+    #topStatusBadge,
+    #viewCubeBar {
       background: rgba(18, 22, 30, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.12);
       backdrop-filter: blur(10px);
@@ -92,34 +93,11 @@
 
     /* Centered loading overlay glassmorphism */
     #loadingOverlayCard {
-      background: rgba(18, 22, 30, 0.93);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
-    }
-
-    /* Subtle scrollbar for right panel */
-    #controlPanel::-webkit-scrollbar {
-      width: 6px;
-    }
-    #controlPanel::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    #controlPanel::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.18);
-      border-radius: 9999px;
-    }
-  </style>
-</head>
-<body class="text-slate-100 select-none">
-  <!-- Full-screen 3D Canvas -->
-  <canvas id="renderCanvas"></canvas>
-
+/* ... existing code ... -->
   <!-- Top-Left Minimal 3DSpace HUD Badge -->
   <header
     id="topStatusBadge"
-    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-395px)] rounded-2xl px-3.5 py-2.5 text-xs hidden sm:block"
+    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-400px)] rounded-2xl px-3.5 py-2 text-xs hidden sm:block"
   >
     <div class="flex flex-wrap items-center gap-2">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
@@ -136,9 +114,9 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.14-1853
+        v2026.12.15-0925
       </span>
-      <span id="hudFileName" class="truncate max-w-[190px] font-semibold text-white">
+      <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
       </span>
       <span class="text-white/20">|</span>
@@ -147,6 +125,29 @@
       </span>
     </div>
   </header>
+
+  <!-- SuperSplat-style View Cube & Orthographic Bar -->
+  <div
+    id="viewCubeBar"
+    aria-label="方位ショートカット・投影切替"
+    class="fixed top-3.5 sm:top-16 left-3.5 z-20 flex flex-wrap items-center gap-1 rounded-2xl p-1.5 text-[11px]"
+  >
+    <span class="px-1.5 font-semibold text-slate-400">視点:</span>
+    <button type="button" data-view-preset="front" class="view-preset-btn rounded-lg px-2 py-1 font-medium text-slate-200 hover:bg-white/15 active:scale-95 transition">正面</button>
+    <button type="button" data-view-preset="back" class="view-preset-btn rounded-lg px-2 py-1 font-medium text-slate-200 hover:bg-white/15 active:scale-95 transition">背面</button>
+    <button type="button" data-view-preset="left" class="view-preset-btn rounded-lg px-2 py-1 font-medium text-slate-200 hover:bg-white/15 active:scale-95 transition">左</button>
+    <button type="button" data-view-preset="right" class="view-preset-btn rounded-lg px-2 py-1 font-medium text-slate-200 hover:bg-white/15 active:scale-95 transition">右</button>
+    <button type="button" data-view-preset="top" class="view-preset-btn rounded-lg px-2 py-1 font-medium text-slate-200 hover:bg-white/15 active:scale-95 transition">真上</button>
+    <span class="mx-0.5 h-3.5 w-px bg-white/15"></span>
+    <button
+      id="orthoToggleBtn"
+      type="button"
+      title="透視投影と平行投影を切り替え (P)"
+      class="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition"
+    >
+      平行投影 (P)
+    </button>
+  </div>
 
   <!-- Full-screen Drag & Drop Overlay -->
   <div
@@ -221,13 +222,13 @@
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="inline-block h-2.5 w-2.5 rounded-full bg-sky-400 shrink-0"></span>
         <h1 class="truncate text-sm font-bold tracking-tight text-white">
-          3DGS 3DSpace Viewer
+          3DGS Studio Viewer
         </h1>
         <span
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.14-1853
+          v2026.12.15-0925
         </span>
       </div>
       <button
@@ -241,11 +242,16 @@
 
     <!-- Collapsible Panel Body -->
     <div id="panelBody" class="mt-3 space-y-3">
-      <!-- Section 1: File Loading & Basic Actions -->
+      <!-- Section 1: File Loading & Basic Actions (Always visible) -->
       <section class="border-t border-white/10 pt-3">
-        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          ファイル読込・出力
-        </h2>
+        <div class="mb-2 flex items-center justify-between">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            ファイル読込・出力
+          </h2>
+          <span id="splatCountBadge" class="font-mono text-[10px] text-sky-300 tabular-nums">
+            スプラット: -
+          </span>
+        </div>
 
         <input
           id="fileInput"
@@ -255,8 +261,8 @@
         />
 
         <!-- Compact Progress Bar inside Panel -->
-        <div class="mt-2.5 rounded-xl border border-white/10 bg-black/30 p-2.5">
-          <div class="mb-1.5 flex items-center justify-between text-[11px]">
+        <div class="mt-2 rounded-xl border border-white/10 bg-black/30 p-2">
+          <div class="mb-1 flex items-center justify-between text-[11px]">
             <span id="panelProgressStage" class="text-slate-300">待機中</span>
             <span id="panelProgressPercent" class="font-mono font-semibold text-sky-300 tabular-nums">
               0%
@@ -269,7 +275,7 @@
             aria-valuemax="100"
             aria-valuenow="0"
             id="panelProgressTrack"
-            class="h-2 w-full overflow-hidden rounded-full bg-white/10"
+            class="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
           >
             <div
               id="panelProgressFill"
@@ -278,18 +284,18 @@
           </div>
         </div>
 
-        <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+        <div class="mt-2 grid grid-cols-2 gap-1.5">
           <button
             id="resetViewBtn"
             type="button"
-            class="rounded-xl bg-sky-400 px-2.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300 active:scale-95 transition"
+            class="rounded-xl bg-sky-400 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-300 active:scale-95 transition"
           >
             視点リセット (R)
           </button>
           <button
             id="snapshotBtn"
             type="button"
-            class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+            class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
           >
             PNG保存
           </button>
@@ -306,187 +312,365 @@
         </div>
       </section>
 
-      <!-- Section 2: Performance & Render Optimization -->
-      <section class="border-t border-white/10 pt-3">
-        <div class="mb-2 flex items-center justify-between">
-          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            描画パフォーマンス最適化
-          </h2>
-          <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-            軽量モード対応
-          </span>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300" title="数値が大きいほど描画ピクセル数が減り軽くなります">
-              基準解像度倍率
-            </label>
-            <input
-              id="baseResScaleRange"
-              type="range"
-              min="0.75"
-              max="2.5"
-              step="0.25"
-              value="1.0"
-              class="flex-1 cursor-pointer accent-sky-400"
-            />
-            <span id="baseResScaleVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">
-              1.00x
-            </span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300" title="ドラッグや移動中だけ一時的に加算する縮小倍率">
-              操作時縮小加算
-            </label>
-            <input
-              id="dynamicBoostRange"
-              type="range"
-              min="0.25"
-              max="1.5"
-              step="0.25"
-              value="0.5"
-              class="flex-1 cursor-pointer accent-sky-400"
-            />
-            <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">
-              +0.50x
-            </span>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-0.5">
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="dynamicResCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-              <span>操作中の動的解像度</span>
-            </label>
-
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-              <span>待機時描画スキップ</span>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 3: Navigation Sensitivity & Speed -->
-      <section class="border-t border-white/10 pt-3">
-        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          操作感度・移動速度（水平維持）
-        </h2>
-
-        <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <label for="dragSensRange" class="w-24 shrink-0 text-xs text-slate-300">ドラッグ感度</label>
-            <input id="dragSensRange" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="dragSensVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">ホイール移動速度</label>
-            <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section 4: Coordinate & Display Helpers -->
-      <section class="border-t border-white/10 pt-3">
-        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          座標補正・表示補助
-        </h2>
-
-        <div class="grid grid-cols-2 gap-2">
-          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-            <input id="flipXCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
-            <span>上下反転（X軸 180°）</span>
-          </label>
-
-          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-            <input id="autoFitCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-            <span>自動サイズ調整</span>
-          </label>
-
-          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-            <input id="axesCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
-            <span>XYZ軸表示</span>
-          </label>
-
-          <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-            <input id="boundsCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
-            <span>外枠ボックス</span>
-          </label>
-        </div>
-
-        <div class="mt-2.5 flex items-center gap-2">
-          <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
-          <select
-            id="bgSelect"
-            class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
-          >
-            <option value="dark" selected>ダーク（#0e1117）</option>
-            <option value="gray">ニュートラルグレー（#3a404a）</option>
-            <option value="light">ライト（#e8ecf2）</option>
-          </select>
-        </div>
-      </section>
-
-      <!-- Section 5: Model Horizon Leveling & Scale Sliders -->
-      <section class="border-t border-white/10 pt-3">
-        <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          モデル水平レベル・スケール補正
-        </h2>
-
-        <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <label for="rotXRange" class="w-20 shrink-0 text-xs text-slate-300">ピッチ (X)</label>
-            <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="rotXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label for="rotYRange" class="w-20 shrink-0 text-xs text-slate-300">ヨー (Y)</label>
-            <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="rotYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label for="rotZRange" class="w-20 shrink-0 text-xs text-slate-300">ロール (Z)</label>
-            <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="rotZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <label for="scaleRange" class="w-20 shrink-0 text-xs text-slate-300">手動倍率</label>
-            <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-            <span id="scaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
-          </div>
-        </div>
-
+      <!-- SuperSplat-style Inspector Tabs -->
+      <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 border border-white/10" role="tablist">
         <button
-          id="resetPoseBtn"
           type="button"
-          class="mt-2.5 w-full rounded-xl border border-white/15 bg-white/10 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+          data-tab="camera"
+          class="inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
         >
-          モデル補正をリセット
+          カメラ・視点
         </button>
-      </section>
+        <button
+          type="button"
+          data-tab="appearance"
+          class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
+        >
+          表示・色調
+        </button>
+        <button
+          type="button"
+          data-tab="crop"
+          class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
+        >
+          クロップ・補正
+        </button>
+      </div>
+
+      <!-- TAB 1: Camera Navigation, Bookmarks & Performance -->
+      <div id="tab-camera" class="inspector-tab-panel space-y-3">
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              カメラモード (Vキー切替)
+            </h2>
+            <span class="text-[10px] text-slate-400">ダブルクリックで注視移動</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-black/35 p-1 border border-white/10">
+            <button
+              type="button"
+              data-cam-mode="fly"
+              class="cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            >
+              Fly（空間内移動）
+            </button>
+            <button
+              type="button"
+              data-cam-mode="orbit"
+              class="cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
+            >
+              Orbit（外周回転）
+            </button>
+          </div>
+
+          <div class="mt-2 space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="dragSensRange" class="w-24 shrink-0 text-xs text-slate-300">ドラッグ感度</label>
+              <input id="dragSensRange" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="dragSensVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">移動・ズーム速度</label>
+              <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Camera Bookmarks -->
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              視点ブックマーク（カメラ遷移）
+            </h2>
+            <button
+              id="addBookmarkBtn"
+              type="button"
+              class="rounded-lg bg-sky-500/20 border border-sky-400/30 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/30 active:scale-95 transition"
+            >
+              + 現在視点を登録
+            </button>
+          </div>
+          <div id="bookmarkList" class="flex flex-wrap gap-1.5">
+            <span class="text-[11px] text-slate-400">登録済みの視点はありません</span>
+          </div>
+        </section>
+
+        <!-- Performance Optimization -->
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              描画パフォーマンス最適化
+            </h2>
+            <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              軽量モード対応
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300">基準解像度倍率</label>
+              <input id="baseResScaleRange" type="range" min="0.75" max="2.5" step="0.25" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="baseResScaleVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300">操作時縮小加算</label>
+              <input id="dynamicBoostRange" type="range" min="0.25" max="1.5" step="0.25" value="0.5" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">+0.50x</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+              <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="dynamicResCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+                <span>操作中の動的解像度</span>
+              </label>
+
+              <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+                <span>待機時描画スキップ</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: Display Modes (Splats/Centers/Rings) & Color Grading -->
+      <div id="tab-appearance" class="inspector-tab-panel hidden space-y-3">
+        <section class="border-t border-white/10 pt-2.5">
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            表示モード（SuperSplatスタイル）
+          </h2>
+          <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1 border border-white/10">
+            <button type="button" data-display-mode="splats" class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
+              Splats
+            </button>
+            <button type="button" data-display-mode="centers" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+              Centers
+            </button>
+            <button type="button" data-display-mode="rings" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+              Rings
+            </button>
+          </div>
+        </section>
+
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              色調・見た目補正
+            </h2>
+            <button id="resetColorBtn" type="button" class="text-[11px] text-sky-300 hover:underline">
+              初期値に戻す
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="brightnessRange" class="w-20 shrink-0 text-xs text-slate-300">明るさ</label>
+              <input id="brightnessRange" type="range" min="50" max="180" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="brightnessVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="contrastRange" class="w-20 shrink-0 text-xs text-slate-300">コントラスト</label>
+              <input id="contrastRange" type="range" min="50" max="180" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="contrastVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="saturateRange" class="w-20 shrink-0 text-xs text-slate-300">彩度</label>
+              <input id="saturateRange" type="range" min="0" max="200" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="saturateVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="opacityRange" class="w-20 shrink-0 text-xs text-slate-300">不透明度</label>
+              <input id="opacityRange" type="range" min="15" max="100" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="border-t border-white/10 pt-2.5">
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            背景・表示補助
+          </h2>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="axesCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+              <span>XYZ軸表示</span>
+            </label>
+
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="boundsCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+              <span>外枠ボックス</span>
+            </label>
+          </div>
+
+          <div class="mt-2 flex items-center gap-2">
+            <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
+            <select
+              id="bgSelect"
+              class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+            >
+              <option value="dark" selected>ダーク（#0e1117）</option>
+              <option value="gray">ニュートラルグレー（#3a404a）</option>
+              <option value="light">ライト（#e8ecf2）</option>
+            </select>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: 3D Box Crop & Model Horizon Leveling -->
+      <div id="tab-crop" class="inspector-tab-panel hidden space-y-3">
+        <!-- 3D Box Crop Section -->
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              3Dボックスクロップ（不要粒削除）
+            </h2>
+            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-amber-300">
+              <input id="cropBoxCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-amber-400" />
+              <span>枠を表示</span>
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="cropXRange" class="w-20 shrink-0 text-xs text-slate-300">X範囲 (幅)</label>
+              <input id="cropXRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <span id="cropXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="cropYRange" class="w-20 shrink-0 text-xs text-slate-300">Y範囲 (高さ)</label>
+              <input id="cropYRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <span id="cropYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="cropZRange" class="w-20 shrink-0 text-xs text-slate-300">Z範囲 (奥行)</label>
+              <input id="cropZRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <span id="cropZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+          </div>
+
+          <div class="mt-2 grid grid-cols-2 gap-1.5">
+            <button
+              id="applyCropBtn"
+              type="button"
+              class="rounded-xl bg-amber-400 px-2 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 active:scale-95 transition"
+            >
+              枠外を削除（軽量化）
+            </button>
+            <button
+              id="resetCropBtn"
+              type="button"
+              class="rounded-xl border border-white/15 bg-white/10 px-2 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+            >
+              全スプラット復元
+            </button>
+          </div>
+        </section>
+
+        <!-- Model Horizon Leveling & Scale Sliders -->
+        <section class="border-t border-white/10 pt-2.5">
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            モデル水平レベル・スケール補正
+          </h2>
+
+          <div class="mb-2 grid grid-cols-2 gap-2">
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="flipXCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+              <span>上下反転（X軸 180°）</span>
+            </label>
+
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="autoFitCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+              <span>自動サイズ調整</span>
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="rotXRange" class="w-20 shrink-0 text-xs text-slate-300">ピッチ (X)</label>
+              <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="rotXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="rotYRange" class="w-20 shrink-0 text-xs text-slate-300">ヨー (Y)</label>
+              <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="rotYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="rotZRange" class="w-20 shrink-0 text-xs text-slate-300">ロール (Z)</label>
+              <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="rotZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="scaleRange" class="w-20 shrink-0 text-xs text-slate-300">手動倍率</label>
+              <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="scaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
+            </div>
+          </div>
+
+          <button
+            id="resetPoseBtn"
+            type="button"
+            class="mt-2 w-full rounded-xl border border-white/15 bg-white/10 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+          >
+            モデル補正をリセット
+          </button>
+        </section>
+      </div>
 
       <!-- Controls Guide -->
-      <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平は常に維持）<br />
-        <span class="font-semibold text-slate-200">マウスホイール：</span>見ている向きへ水平前進・後退<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ調整 ・ R リセット ・ Space パネル開閉
+      <footer class="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-slate-400">
+        <span class="font-semibold text-slate-200">Fly / Orbit (V)：</span>左ドラッグ回転 ・ 右ドラッグ平行移動（Orbit） ・ ダブルクリック注視移動<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD 移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R リセット
       </footer>
     </div>
   </aside>
 
-  <!-- Bottom Insta360-Style Floating Pill Bar -->
+  <!-- Bottom SuperSplat & Insta360 Floating Pill Bar -->
   <nav
     id="bottomPillBar"
-    aria-label="カメラ・画角コントロールバー"
-    class="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-4xl rounded-full px-3.5 py-2 text-xs"
+    aria-label="カメラ・表示モード・画角コントロールバー"
+    class="fixed bottom-3.5 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-5xl rounded-full px-3.5 py-2 text-xs"
   >
-    <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+    <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
+      <!-- Fly / Orbit Mode Toggle -->
+      <div class="flex items-center gap-1 rounded-full bg-black/40 p-1" role="group" aria-label="カメラモード">
+        <button type="button" data-cam-mode="fly" class="cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
+          Fly
+        </button>
+        <button type="button" data-cam-mode="orbit" class="cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+          Orbit
+        </button>
+      </div>
+
+      <span class="hidden sm:inline-block h-4 w-px bg-white/15"></span>
+
+      <!-- Display Mode Toggle (Splats / Centers / Rings) -->
+      <div class="hidden md:flex items-center gap-1 rounded-full bg-black/40 p-1" role="group" aria-label="表示モード">
+        <button type="button" data-display-mode="splats" class="display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
+          Splats
+        </button>
+        <button type="button" data-display-mode="centers" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+          Centers
+        </button>
+        <button type="button" data-display-mode="rings" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+          Rings
+        </button>
+      </div>
+
+      <span class="hidden md:inline-block h-4 w-px bg-white/15"></span>
+
       <!-- FOV Preset Pills -->
       <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="画角プリセット">
         <button
@@ -512,10 +696,8 @@
         </button>
       </div>
 
-      <span class="hidden sm:inline-block h-4 w-px bg-white/15"></span>
-
       <!-- FOV Slider -->
-      <div class="flex items-center gap-2">
+      <div class="hidden sm:flex items-center gap-2">
         <label for="fovRange" class="text-slate-300 font-medium">画角</label>
         <input
           id="fovRange"
@@ -524,20 +706,9 @@
           max="125"
           step="1"
           value="75"
-          class="w-24 sm:w-28 cursor-pointer accent-sky-400"
+          class="w-24 cursor-pointer accent-sky-400"
         />
         <span id="fovVal" class="w-9 text-right font-mono text-slate-100 tabular-nums">75°</span>
-      </div>
-
-      <span class="hidden md:inline-block h-4 w-px bg-white/15"></span>
-
-      <!-- Concise Control Guide Badge -->
-      <div class="hidden md:flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-slate-300">
-        <span class="text-emerald-300 font-semibold">水平維持ON</span>
-        <span class="text-white/25">|</span>
-        <span>左/右ドラッグ: PDF風視点移動</span>
-        <span class="text-white/25">|</span>
-        <span>ホイール: 水平移動</span>
       </div>
 
       <!-- Reset View Button -->
@@ -546,7 +717,7 @@
         type="button"
         class="rounded-full bg-white/15 px-3 py-1.5 font-semibold text-sky-300 hover:bg-white/25 active:scale-95 transition"
       >
-        視点リセット (R)
+        リセット (R)
       </button>
     </div>
   </nav>
@@ -555,8 +726,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-14 18:53 JST)
-      const APP_VERSION = "v2026.12.14-1853";
+      // Release Version based on code issuance timestamp (2026-12-15 09:25 JST)
+      const APP_VERSION = "v2026.12.15-0925";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -582,9 +753,11 @@
         hudAppVersion: document.getElementById("hudAppVersion"),
         hudFileName: document.getElementById("hudFileName"),
         hudTelemetry: document.getElementById("hudTelemetry"),
+        orthoToggleBtn: document.getElementById("orthoToggleBtn"),
         controlPanel: document.getElementById("controlPanel"),
         panelAppVersion: document.getElementById("panelAppVersion"),
         togglePanelBtn: document.getElementById("togglePanelBtn"),
+        splatCountBadge: document.getElementById("splatCountBadge"),
         dropOverlay: document.getElementById("dropOverlay"),
         loadingOverlay: document.getElementById("loadingOverlay"),
         overlayStageText: document.getElementById("overlayStageText"),
@@ -602,6 +775,8 @@
         bottomResetBtn: document.getElementById("bottomResetBtn"),
         snapshotBtn: document.getElementById("snapshotBtn"),
         statusBox: document.getElementById("statusBox"),
+        addBookmarkBtn: document.getElementById("addBookmarkBtn"),
+        bookmarkList: document.getElementById("bookmarkList"),
         baseResScaleRange: document.getElementById("baseResScaleRange"),
         baseResScaleVal: document.getElementById("baseResScaleVal"),
         dynamicBoostRange: document.getElementById("dynamicBoostRange"),
@@ -612,6 +787,24 @@
         dragSensVal: document.getElementById("dragSensVal"),
         moveSpeedRange: document.getElementById("moveSpeedRange"),
         moveSpeedVal: document.getElementById("moveSpeedVal"),
+        resetColorBtn: document.getElementById("resetColorBtn"),
+        brightnessRange: document.getElementById("brightnessRange"),
+        brightnessVal: document.getElementById("brightnessVal"),
+        contrastRange: document.getElementById("contrastRange"),
+        contrastVal: document.getElementById("contrastVal"),
+        saturateRange: document.getElementById("saturateRange"),
+        saturateVal: document.getElementById("saturateVal"),
+        opacityRange: document.getElementById("opacityRange"),
+        opacityVal: document.getElementById("opacityVal"),
+        cropBoxCheck: document.getElementById("cropBoxCheck"),
+        cropXRange: document.getElementById("cropXRange"),
+        cropXVal: document.getElementById("cropXVal"),
+        cropYRange: document.getElementById("cropYRange"),
+        cropYVal: document.getElementById("cropYVal"),
+        cropZRange: document.getElementById("cropZRange"),
+        cropZVal: document.getElementById("cropZVal"),
+        applyCropBtn: document.getElementById("applyCropBtn"),
+        resetCropBtn: document.getElementById("resetCropBtn"),
         flipXCheck: document.getElementById("flipXCheck"),
         autoFitCheck: document.getElementById("autoFitCheck"),
         axesCheck: document.getElementById("axesCheck"),
@@ -642,12 +835,13 @@
       let isBootstrapped = false;
       let isEngineReady = false;
 
-      // Software 2D Canvas 3D Fallback State (used when WebGL & WebGPU are disabled by browser/sandbox)
+      // Software 2D Canvas 3D Fallback State
       let isSoftwareMode = false;
       let swCtx = null;
       let swLastFrameTime = 0;
       let swCameraPos = { x: 0, y: 1.5, z: 0 };
-      let swPoints = null; // { count, totalOriginal, positions, colors, scales, rots, bounds }
+      let swOriginalPoints = null; // Uncropped backup for restore
+      let swPoints = null; // Active splats: { count, totalOriginal, positions, colors, scales, rots, bounds }
       let swRawBounds = { min: [-5, 0, -5], max: [5, 3, 5] };
       let swModelMatrix = [1, 0, 0, 0, 1, 0, 0, 0, 1];
       let swModelScale = 1.0;
@@ -655,6 +849,23 @@
       let swSortIndices = null;
       let swDepthBuffer = null;
       const swSpriteCache = new Map();
+
+      // Babylon GPU Splat Data Backup & Active Mesh Reference (for Crop & Centers/Rings modes)
+      let gsMeshRef = null;
+      let originalSplatsBuffer = null;
+      let activeSplatsBuffer = null;
+      let cropBoxMesh = null;
+
+      // SuperSplat Navigation, Projection, Display Mode & Bookmarks State
+      let cameraMode = "fly"; // "fly" | "orbit"
+      let isOrthographic = false;
+      let orthoHalfHeight = 4.5;
+      let displayMode = "splats"; // "splats" | "centers" | "rings"
+      let orbitTarget = { x: 0, y: 1.5, z: 0 };
+      let orbitDistance = 8.0;
+      let targetOrbitDistance = 8.0;
+      let cameraTransition = null; // Smooth fly-to / bookmark / view-cube animation
+      const cameraBookmarks = [];
 
       // Strict horizon-locked camera orientation (Yaw around world Y, Pitch around local X, Roll ALWAYS 0)
       let currentYaw = 0;
@@ -665,8 +876,9 @@
       // Smooth inertial horizontal movement velocity (XZ plane)
       let forwardVelocity = 0;
 
-      // Pointer drag state
+      // Pointer drag state (button 0 = rotate, button 2 in orbit mode = pan)
       let isDragging = false;
+      let dragButton = 0;
       let activePointerId = null;
       let lastPointerX = 0;
       let lastPointerY = 0;
@@ -895,12 +1107,719 @@
         if (ui.moveSpeedRange && ui.moveSpeedVal) {
           ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
         }
+        if (ui.brightnessRange && ui.brightnessVal) {
+          ui.brightnessVal.textContent = `${ui.brightnessRange.value}%`;
+        }
+        if (ui.contrastRange && ui.contrastVal) {
+          ui.contrastVal.textContent = `${ui.contrastRange.value}%`;
+        }
+        if (ui.saturateRange && ui.saturateVal) {
+          ui.saturateVal.textContent = `${ui.saturateRange.value}%`;
+        }
+        if (ui.opacityRange && ui.opacityVal) {
+          ui.opacityVal.textContent = `${ui.opacityRange.value}%`;
+        }
+        if (ui.cropXRange && ui.cropXVal) ui.cropXVal.textContent = `${ui.cropXRange.value}%`;
+        if (ui.cropYRange && ui.cropYVal) ui.cropYVal.textContent = `${ui.cropYRange.value}%`;
+        if (ui.cropZRange && ui.cropZVal) ui.cropZVal.textContent = `${ui.cropZRange.value}%`;
+
         if (ui.rotXRange && ui.rotXVal) ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
         if (ui.rotYRange && ui.rotYVal) ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
         if (ui.rotZRange && ui.rotZVal) ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
         if (ui.scaleRange && ui.scaleVal) {
           ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
         }
+
+        const fovDeg = ui.fovRange ? Number(ui.fovRange.value) : 75;
+        if (ui.fovVal) ui.fovVal.textContent = `${fovDeg}°`;
+
+        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
+          const isMatch = Number(btn.dataset.fov) === fovDeg;
+          btn.className = isMatch
+            ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+
+        document.querySelectorAll(".cam-mode-btn").forEach((btn) => {
+          const isMatch = btn.dataset.camMode === cameraMode;
+          btn.className = isMatch
+            ? "cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            : "cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+
+        document.querySelectorAll(".cam-mode-pill").forEach((btn) => {
+          const isMatch = btn.dataset.camMode === cameraMode;
+          btn.className = isMatch
+            ? "cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+
+        document.querySelectorAll(".display-mode-btn").forEach((btn) => {
+          const isMatch = btn.dataset.displayMode === displayMode;
+          btn.className = isMatch
+            ? "display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            : "display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+
+        document.querySelectorAll(".display-mode-pill").forEach((btn) => {
+          const isMatch = btn.dataset.displayMode === displayMode;
+          btn.className = isMatch
+            ? "display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+
+        if (ui.orthoToggleBtn) {
+          ui.orthoToggleBtn.textContent = isOrthographic ? "透視投影 (P)" : "平行投影 (P)";
+          ui.orthoToggleBtn.className = isOrthographic
+            ? "rounded-lg border border-sky-400/50 bg-sky-400/25 px-2.5 py-1 font-semibold text-sky-200 hover:bg-sky-400/35 active:scale-95 transition"
+            : "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition";
+        }
+      }
+
+      /**
+       * Applies real-time color grading (brightness, contrast, saturation) to the canvas
+       * and opacity to the active model.
+       */
+      function applyColorGrading() {
+        updateUIReadouts();
+        const b = ui.brightnessRange ? Number(ui.brightnessRange.value) : 100;
+        const c = ui.contrastRange ? Number(ui.contrastRange.value) : 100;
+        const s = ui.saturateRange ? Number(ui.saturateRange.value) : 100;
+        const op = ui.opacityRange ? Number(ui.opacityRange.value) / 100 : 1.0;
+
+        if (activeCanvas) {
+          activeCanvas.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+        }
+        if (gsMeshRef) {
+          gsMeshRef.visibility = op;
+        }
+        wakeRenderLoop(250);
+      }
+
+      /**
+       * Switches between Fly (first-person spatial walk) and Orbit (turntable) camera modes
+       * seamlessly preserving the current viewing direction.
+       * @param {"fly" | "orbit"} nextMode
+       */
+      function setCameraMode(nextMode) {
+        if (nextMode !== "fly" && nextMode !== "orbit") return;
+        if (cameraMode === nextMode) return;
+
+        const camPos = isSoftwareMode
+          ? { ...swCameraPos }
+          : camera
+          ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
+          : { x: 0, y: 1.5, z: 0 };
+
+        const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+        const dirY = -Math.sin(currentPitch);
+        const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+
+        if (nextMode === "orbit") {
+          const dist = Math.max(sceneRadius * 1.35, 2.5);
+          orbitDistance = dist;
+          targetOrbitDistance = dist;
+          orbitTarget = {
+            x: camPos.x + dirX * dist,
+            y: camPos.y + dirY * dist,
+            z: camPos.z + dirZ * dist
+          };
+        }
+
+        cameraMode = nextMode;
+        forwardVelocity = 0;
+        updateUIReadouts();
+        wakeRenderLoop(400);
+      }
+
+      /**
+       * Toggles Perspective vs Orthographic camera projection.
+       * @param {boolean} [forceState]
+       */
+      function toggleOrthographicProjection(forceState) {
+        isOrthographic = typeof forceState === "boolean" ? forceState : !isOrthographic;
+        if (isOrthographic) {
+          orthoHalfHeight = Math.max(
+            (cameraMode === "orbit" ? orbitDistance : sceneRadius * 1.1) *
+              Math.tan(degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75) * 0.5),
+            0.5
+          );
+        }
+        syncCameraProjection();
+        updateUIReadouts();
+        wakeRenderLoop(350);
+      }
+
+      /**
+       * Synchronizes Babylon.js camera projection matrix (Perspective vs Orthographic).
+       */
+      function syncCameraProjection() {
+        if (!camera || !scene || typeof window.BABYLON === "undefined") return;
+        if (isOrthographic) {
+          camera.mode = BABYLON.Camera.ORTHOGRAPHIC_CAMERA;
+          const aspect =
+            engine && engine.getRenderHeight() > 0
+              ? engine.getRenderWidth() / engine.getRenderHeight()
+              : window.innerWidth / Math.max(window.innerHeight, 1);
+          camera.orthoTop = orthoHalfHeight;
+          camera.orthoBottom = -orthoHalfHeight;
+          camera.orthoRight = orthoHalfHeight * aspect;
+          camera.orthoLeft = -orthoHalfHeight * aspect;
+        } else {
+          camera.mode = BABYLON.Camera.PERSPECTIVE_CAMERA;
+          camera.fov = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
+        }
+      }
+
+      /**
+       * Smoothly animates the camera to a target pose (used by View Cube, Double-Click Focus, and Bookmarks).
+       * @param {object} goal
+       */
+      function startCameraTransition(goal) {
+        const startPos = isSoftwareMode
+          ? { ...swCameraPos }
+          : camera
+          ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
+          : { x: 0, y: 1.5, z: 0 };
+
+        cameraTransition = {
+          startTime: performance.now(),
+          duration: goal.duration || 420,
+          fromYaw: currentYaw,
+          toYaw: typeof goal.yaw === "number" ? goal.yaw : currentYaw,
+          fromPitch: currentPitch,
+          toPitch: typeof goal.pitch === "number" ? goal.pitch : currentPitch,
+          fromPos: startPos,
+          toPos: goal.pos || startPos,
+          fromTarget: { ...orbitTarget },
+          toTarget: goal.orbitTarget || { ...orbitTarget },
+          fromDist: orbitDistance,
+          toDist: typeof goal.orbitDistance === "number" ? goal.orbitDistance : orbitDistance,
+          fromFov: ui.fovRange ? Number(ui.fovRange.value) : 75,
+          toFov: typeof goal.fov === "number" ? goal.fov : (ui.fovRange ? Number(ui.fovRange.value) : 75)
+        };
+        if (goal.mode && goal.mode !== cameraMode) {
+          cameraMode = goal.mode;
+          updateUIReadouts();
+        }
+        wakeRenderLoop(goal.duration ? goal.duration + 300 : 750);
+      }
+
+      /**
+       * Snaps view to a SuperSplat View Cube preset (front / back / left / right / top).
+       * @param {string} preset
+       */
+      function applyViewCubePreset(preset) {
+        const c = isSoftwareMode
+          ? {
+              x: (swWorldBounds.min[0] + swWorldBounds.max[0]) * 0.5,
+              y: (swWorldBounds.min[1] + swWorldBounds.max[1]) * 0.5,
+              z: (swWorldBounds.min[2] + swWorldBounds.max[2]) * 0.5
+            }
+          : sceneCenter
+          ? { x: sceneCenter.x, y: sceneCenter.y, z: sceneCenter.z }
+          : { x: 0, y: 1.5, z: 0 };
+
+        const dist = Math.max(sceneRadius * 1.45, 3.0);
+        let yaw = 0;
+        let pitch = 0;
+        if (preset === "front") {
+          yaw = 0;
+          pitch = 0;
+        } else if (preset === "back") {
+          yaw = Math.PI;
+          pitch = 0;
+        } else if (preset === "left") {
+          yaw = Math.PI * 0.5;
+          pitch = 0;
+        } else if (preset === "right") {
+          yaw = -Math.PI * 0.5;
+          pitch = 0;
+        } else if (preset === "top") {
+          yaw = currentYaw;
+          pitch = degToRad(82);
+        }
+
+        const dirX = Math.sin(yaw) * Math.cos(pitch);
+        const dirY = -Math.sin(pitch);
+        const dirZ = Math.cos(yaw) * Math.cos(pitch);
+
+        startCameraTransition({
+          mode: "orbit",
+          yaw,
+          pitch,
+          orbitTarget: c,
+          orbitDistance: dist,
+          pos: {
+            x: c.x - dirX * dist,
+            y: c.y - dirY * dist,
+            z: c.z - dirZ * dist
+          },
+          duration: 380
+        });
+      }
+
+      /**
+       * Double-click focus: finds the 3D point under the cursor and smoothly focuses/moves there.
+       * @param {number} clientX
+       * @param {number} clientY
+       */
+      function focusAtScreenPoint(clientX, clientY) {
+        if (!activeCanvas) return;
+        const rect = activeCanvas.getBoundingClientRect();
+        const nx = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+        const ny = -(((clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1);
+
+        let focusPoint = null;
+
+        // 1. Software Mode: find closest visible splat near click coordinates
+        if (isSoftwareMode && swPoints && swPoints.count > 0) {
+          const w = activeCanvas.width;
+          const h = activeCanvas.height;
+          const px = ((clientX - rect.left) / Math.max(rect.width, 1)) * w;
+          const py = ((clientY - rect.top) / Math.max(rect.height, 1)) * h;
+          const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
+          const focal = (h * 0.5) / Math.tan(fovRad * 0.5);
+          const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
+          const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
+          const m = swModelMatrix;
+          const pts = swPoints.positions;
+
+          let bestZ = Infinity;
+          for (let i = 0; i < swPoints.count; i++) {
+            const vx = pts[i * 3], vy = pts[i * 3 + 1], vz = pts[i * 3 + 2];
+            const wx = m[0] * vx + m[1] * vy + m[2] * vz;
+            const wy = m[3] * vx + m[4] * vy + m[5] * vz;
+            const wz = m[6] * vx + m[7] * vy + m[8] * vz;
+            const dx = wx - swCameraPos.x;
+            const dy = wy - swCameraPos.y;
+            const dz = wz - swCameraPos.z;
+            const z1 = dx * sinY + dz * cosY;
+            const z2 = -dy * sinP + z1 * cosP;
+            if (z2 <= 0.1) continue;
+            const x1 = dx * cosY - dz * sinY;
+            const y2 = dy * cosP + z1 * sinP;
+            const sx = w * 0.5 + (x1 / z2) * focal;
+            const sy = h * 0.5 - (y2 / z2) * focal;
+            if (Math.hypot(sx - px, sy - py) < 28 && z2 < bestZ) {
+              bestZ = z2;
+              focusPoint = { x: wx, y: wy, z: wz };
+            }
+          }
+        }
+
+        // 2. Fallback / Babylon Mode: cast view ray and intersect focal distance or bounding sphere
+        if (!focusPoint) {
+          const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
+          const aspect = Math.max(rect.width, 1) / Math.max(rect.height, 1);
+          const tanHalf = Math.tan(fovRad * 0.5);
+
+          // Local camera ray
+          const lx = nx * tanHalf * aspect;
+          const ly = ny * tanHalf;
+          const lz = 1.0;
+
+          // Rotate local ray by Pitch (X) then Yaw (Y)
+          const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
+          const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
+
+          const py1 = ly * cosP - lz * sinP;
+          const pz1 = ly * sinP + lz * cosP;
+          const rx = lx * cosY + pz1 * sinY;
+          const ry = py1;
+          const rz = -lx * sinY + pz1 * cosY;
+          const rLen = Math.hypot(rx, ry, rz) || 1;
+          const dir = { x: rx / rLen, y: ry / rLen, z: rz / rLen };
+
+          const origin = isSoftwareMode
+            ? { ...swCameraPos }
+            : camera
+            ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
+            : { x: 0, y: 1.5, z: 0 };
+
+          const hitDist =
+            cameraMode === "orbit"
+              ? orbitDistance
+              : Math.max(sceneRadius * 0.65, 2.0);
+          focusPoint = {
+            x: origin.x + dir.x * hitDist,
+            y: origin.y + dir.y * hitDist,
+            z: origin.z + dir.z * hitDist
+          };
+        }
+
+        if (cameraMode === "orbit") {
+          const newDist = Math.max(orbitDistance * 0.72, 1.2);
+          const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+          const dirY = -Math.sin(currentPitch);
+          const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+          startCameraTransition({
+            mode: "orbit",
+            orbitTarget: focusPoint,
+            orbitDistance: newDist,
+            pos: {
+              x: focusPoint.x - dirX * newDist,
+              y: focusPoint.y - dirY * newDist,
+              z: focusPoint.z - dirZ * newDist
+            },
+            duration: 360
+          });
+        } else {
+          // Fly mode: glide partway toward the clicked focus point
+          const origin = isSoftwareMode
+            ? { ...swCameraPos }
+            : camera
+            ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
+            : { x: 0, y: 1.5, z: 0 };
+          startCameraTransition({
+            mode: "fly",
+            pos: {
+              x: origin.x + (focusPoint.x - origin.x) * 0.65,
+              y: origin.y + (focusPoint.y - origin.y) * 0.65,
+              z: origin.z + (focusPoint.z - origin.z) * 0.65
+            },
+            duration: 360
+          });
+        }
+        setStatus("ダブルクリック位置へ視点をフォーカス移動しました。");
+      }
+
+      /**
+       * Saves current camera state into the SuperSplat bookmark list and re-renders chips.
+       */
+      function addCurrentCameraBookmark() {
+        const idx = cameraBookmarks.length + 1;
+        const pos = isSoftwareMode
+          ? { ...swCameraPos }
+          : camera
+          ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
+          : { x: 0, y: 1.5, z: 0 };
+
+        cameraBookmarks.push({
+          id: Date.now() + Math.random(),
+          label: `視点 ${idx}`,
+          mode: cameraMode,
+          pos,
+          orbitTarget: { ...orbitTarget },
+          orbitDistance,
+          yaw: currentYaw,
+          pitch: currentPitch,
+          fov: ui.fovRange ? Number(ui.fovRange.value) : 75
+        });
+        renderBookmarkChips();
+        setStatus(`「視点 ${idx}」をブックマークに登録しました。`);
+      }
+
+      /**
+       * Renders interactive bookmark pills in the Camera tab.
+       */
+      function renderBookmarkChips() {
+        if (!ui.bookmarkList) return;
+        ui.bookmarkList.innerHTML = "";
+        if (cameraBookmarks.length === 0) {
+          const empty = document.createElement("span");
+          empty.className = "text-[11px] text-slate-400";
+          empty.textContent = "登録済みの視点はありません";
+          ui.bookmarkList.appendChild(empty);
+          return;
+        }
+
+        cameraBookmarks.forEach((bm, index) => {
+          const wrap = document.createElement("div");
+          wrap.className =
+            "inline-flex items-center rounded-lg border border-white/15 bg-white/10 text-xs overflow-hidden";
+
+          const goBtn = document.createElement("button");
+          goBtn.type = "button";
+          goBtn.className = "px-2.5 py-1 font-medium text-slate-100 hover:bg-sky-400/25 transition";
+          goBtn.textContent = `${index + 1}. ${bm.label}`;
+          goBtn.addEventListener("click", () => {
+            startCameraTransition({
+              mode: bm.mode,
+              pos: { ...bm.pos },
+              orbitTarget: { ...bm.orbitTarget },
+              orbitDistance: bm.orbitDistance,
+              yaw: bm.yaw,
+              pitch: bm.pitch,
+              fov: bm.fov,
+              duration: 450
+            });
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "px-1.5 py-1 text-slate-400 hover:bg-rose-500/30 hover:text-rose-200 transition";
+          delBtn.textContent = "×";
+          delBtn.title = "削除";
+          delBtn.addEventListener("click", () => {
+            cameraBookmarks.splice(index, 1);
+            renderBookmarkChips();
+          });
+
+          wrap.appendChild(goBtn);
+          wrap.appendChild(delBtn);
+          ui.bookmarkList.appendChild(wrap);
+        });
+      }
+
+      /**
+       * Switches between Splats, Centers, and Rings display modes in both GPU and SW renderers.
+       * @param {"splats" | "centers" | "rings"} nextMode
+       */
+      function setDisplayMode(nextMode) {
+        if (nextMode !== "splats" && nextMode !== "centers" && nextMode !== "rings") return;
+        displayMode = nextMode;
+        updateUIReadouts();
+
+        // Update Babylon GPU splat buffer scales for Centers mode if available
+        if (!isSoftwareMode && gsMeshRef && activeSplatsBuffer && typeof gsMeshRef.updateData === "function") {
+          try {
+            if (nextMode === "splats") {
+              gsMeshRef.updateData(activeSplatsBuffer.slice(0));
+            } else {
+              const modified = activeSplatsBuffer.slice(0);
+              const dv = new DataView(modified);
+              const u8 = new Uint8Array(modified);
+              const count = Math.floor(modified.byteLength / 32);
+              const targetRadius = nextMode === "centers" ? 0.0045 : 0.012;
+              for (let i = 0; i < count; i++) {
+                const off = i * 32;
+                dv.setFloat32(off + 12, targetRadius, true);
+                dv.setFloat32(off + 16, targetRadius, true);
+                dv.setFloat32(off + 20, targetRadius, true);
+                u8[off + 27] = 255;
+              }
+              gsMeshRef.updateData(modified);
+            }
+          } catch (err) {
+            console.warn("表示モード切替時のバッファ更新をスキップしました:", err);
+          }
+        }
+
+        wakeRenderLoop(450);
+      }
+
+      /**
+       * Updates the 3D wireframe crop box preview in Babylon.js.
+       */
+      function updateCropBoxHelper() {
+        if (cropBoxMesh) {
+          cropBoxMesh.dispose();
+          cropBoxMesh = null;
+        }
+        if (isSoftwareMode || !scene || !ui.cropBoxCheck || !ui.cropBoxCheck.checked) return;
+
+        const rx = (ui.cropXRange ? Number(ui.cropXRange.value) : 100) / 100;
+        const ry = (ui.cropYRange ? Number(ui.cropYRange.value) : 100) / 100;
+        const rz = (ui.cropZRange ? Number(ui.cropZRange.value) : 100) / 100;
+
+        let minV = new BABYLON.Vector3(-4, 0, -4);
+        let maxV = new BABYLON.Vector3(4, 3, 4);
+        if (currentRoot) {
+          const b = currentRoot.getHierarchyBoundingVectors(true);
+          minV = b.min;
+          maxV = b.max;
+        }
+
+        const center = minV.add(maxV).scale(0.5);
+        const size = maxV.subtract(minV);
+
+        cropBoxMesh = BABYLON.MeshBuilder.CreateBox(
+          "cropPreviewBox",
+          {
+            width: Math.max(size.x * rx, 0.05),
+            height: Math.max(size.y * ry, 0.05),
+            depth: Math.max(size.z * rz, 0.05)
+          },
+          scene
+        );
+        cropBoxMesh.position.copyFrom(center);
+        cropBoxMesh.isPickable = false;
+        const mat = new BABYLON.StandardMaterial("cropPreviewMat", scene);
+        mat.wireframe = true;
+        mat.emissiveColor = new BABYLON.Color3(0.98, 0.75, 0.14);
+        mat.disableLighting = true;
+        mat.freeze();
+        cropBoxMesh.material = mat;
+      }
+
+      /**
+       * Applies 3D Box Crop to delete splats outside the selected X/Y/Z bounds,
+       * reducing memory and rendering load in real time.
+       */
+      function apply3DBoxCrop() {
+        const fx = (ui.cropXRange ? Number(ui.cropXRange.value) : 100) / 100;
+        const fy = (ui.cropYRange ? Number(ui.cropYRange.value) : 100) / 100;
+        const fz = (ui.cropZRange ? Number(ui.cropZRange.value) : 100) / 100;
+
+        if (isSoftwareMode) {
+          if (!swOriginalPoints) {
+            setStatus("クロップ対象の3DGSデータが読み込まれていません。", true);
+            return;
+          }
+          const src = swOriginalPoints;
+          const cx = (src.bounds.min[0] + src.bounds.max[0]) * 0.5;
+          const cy = (src.bounds.min[1] + src.bounds.max[1]) * 0.5;
+          const cz = (src.bounds.min[2] + src.bounds.max[2]) * 0.5;
+          const hx = Math.max((src.bounds.max[0] - src.bounds.min[0]) * 0.5 * fx, 0.001);
+          const hy = Math.max((src.bounds.max[1] - src.bounds.min[1]) * 0.5 * fy, 0.001);
+          const hz = Math.max((src.bounds.max[2] - src.bounds.min[2]) * 0.5 * fz, 0.001);
+
+          const keep = [];
+          for (let i = 0; i < src.count; i++) {
+            const x = src.positions[i * 3];
+            const y = src.positions[i * 3 + 1];
+            const z = src.positions[i * 3 + 2];
+            if (Math.abs(x - cx) <= hx && Math.abs(y - cy) <= hy && Math.abs(z - cz) <= hz) {
+              keep.push(i);
+            }
+          }
+
+          if (keep.length === 0) {
+            setStatus("クロップ範囲内にスプラットが残りませんでした。範囲を広げてください。", true);
+            return;
+          }
+
+          const n = keep.length;
+          const positions = new Float32Array(n * 3);
+          const colors = new Uint8Array(n * 4);
+          const scales = new Float32Array(n * 3);
+          const rots = new Float32Array(n * 4);
+          const min = [Infinity, Infinity, Infinity];
+          const max = [-Infinity, -Infinity, -Infinity];
+
+          for (let k = 0; k < n; k++) {
+            const idx = keep[k];
+            const x = src.positions[idx * 3];
+            const y = src.positions[idx * 3 + 1];
+            const z = src.positions[idx * 3 + 2];
+            positions[k * 3] = x;
+            positions[k * 3 + 1] = y;
+            positions[k * 3 + 2] = z;
+            if (x < min[0]) min[0] = x;
+            if (y < min[1]) min[1] = y;
+            if (z < min[2]) min[2] = z;
+            if (x > max[0]) max[0] = x;
+            if (y > max[1]) max[1] = y;
+            if (z > max[2]) max[2] = z;
+
+            colors.set(src.colors.subarray(idx * 4, idx * 4 + 4), k * 4);
+            scales.set(src.scales.subarray(idx * 3, idx * 3 + 3), k * 3);
+            rots.set(src.rots.subarray(idx * 4, idx * 4 + 4), k * 4);
+          }
+
+          swPoints = {
+            count: n,
+            totalOriginal: src.totalOriginal,
+            positions,
+            colors,
+            scales,
+            rots,
+            bounds: { min, max }
+          };
+          swRawBounds = swPoints.bounds;
+          if (ui.splatCountBadge) {
+            ui.splatCountBadge.textContent = `スプラット: ${n.toLocaleString()}`;
+          }
+          applyTransformsAndFit(false);
+          setStatus(`クロップ適用完了: ${n.toLocaleString()} 個のスプラットを残しました。`);
+          return;
+        }
+
+        if (!gsMeshRef || !originalSplatsBuffer || typeof gsMeshRef.updateData !== "function") {
+          setStatus("現在の環境ではGPUバッファの直接クロップに対応していません。", true);
+          return;
+        }
+
+        const dv = new DataView(originalSplatsBuffer);
+        const total = Math.floor(originalSplatsBuffer.byteLength / 32);
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (let i = 0; i < total; i++) {
+          const off = i * 32;
+          const x = dv.getFloat32(off, true);
+          const y = dv.getFloat32(off + 4, true);
+          const z = dv.getFloat32(off + 8, true);
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+
+        const cx = (minX + maxX) * 0.5;
+        const cy = (minY + maxY) * 0.5;
+        const cz = (minZ + maxZ) * 0.5;
+        const hx = Math.max((maxX - minX) * 0.5 * fx, 0.001);
+        const hy = Math.max((maxY - minY) * 0.5 * fy, 0.001);
+        const hz = Math.max((maxZ - minZ) * 0.5 * fz, 0.001);
+
+        const keptOffsets = [];
+        for (let i = 0; i < total; i++) {
+          const off = i * 32;
+          const x = dv.getFloat32(off, true);
+          const y = dv.getFloat32(off + 4, true);
+          const z = dv.getFloat32(off + 8, true);
+          if (Math.abs(x - cx) <= hx && Math.abs(y - cy) <= hy && Math.abs(z - cz) <= hz) {
+            keptOffsets.push(off);
+          }
+        }
+
+        if (keptOffsets.length === 0) {
+          setStatus("クロップ範囲内にスプラットが残りませんでした。範囲を広げてください。", true);
+          return;
+        }
+
+        const srcBytes = new Uint8Array(originalSplatsBuffer);
+        const outBytes = new Uint8Array(keptOffsets.length * 32);
+        for (let k = 0; k < keptOffsets.length; k++) {
+          const off = keptOffsets[k];
+          outBytes.set(srcBytes.subarray(off, off + 32), k * 32);
+        }
+
+        activeSplatsBuffer = outBytes.buffer;
+        setDisplayMode(displayMode);
+        if (ui.splatCountBadge) {
+          ui.splatCountBadge.textContent = `スプラット: ${keptOffsets.length.toLocaleString()}`;
+        }
+        setStatus(
+          `クロップ適用完了: ${keptOffsets.length.toLocaleString()} / ${total.toLocaleString()} 個を残しました。`
+        );
+      }
+
+      /**
+       * Restores all original splats before cropping.
+       */
+      function reset3DBoxCrop() {
+        if (ui.cropXRange) ui.cropXRange.value = "100";
+        if (ui.cropYRange) ui.cropYRange.value = "100";
+        if (ui.cropZRange) ui.cropZRange.value = "100";
+        updateUIReadouts();
+
+        if (isSoftwareMode && swOriginalPoints) {
+          swPoints = swOriginalPoints;
+          swRawBounds = swPoints.bounds;
+          if (ui.splatCountBadge) {
+            ui.splatCountBadge.textContent = `スプラット: ${swPoints.count.toLocaleString()}`;
+          }
+          applyTransformsAndFit(false);
+          setStatus("全スプラットを復元しました。");
+          return;
+        }
+
+        if (gsMeshRef && originalSplatsBuffer && typeof gsMeshRef.updateData === "function") {
+          activeSplatsBuffer = originalSplatsBuffer.slice(0);
+          setDisplayMode(displayMode);
+          const total = Math.floor(originalSplatsBuffer.byteLength / 32);
+          if (ui.splatCountBadge) {
+            ui.splatCountBadge.textContent = `スプラット: ${total.toLocaleString()}`;
+          }
+          setStatus(`全スプラット（${total.toLocaleString()} 個）を復元しました。`);
+        }
+        updateCropBoxHelper();
+        wakeRenderLoop(350);
+      }
 
         const fovDeg = ui.fovRange ? Number(ui.fovRange.value) : 75;
         if (ui.fovVal) ui.fovVal.textContent = `${fovDeg}°`;
@@ -1040,6 +1959,10 @@
           boundsBoxMesh.dispose();
           boundsBoxMesh = null;
         }
+        if (cropBoxMesh) {
+          cropBoxMesh.dispose();
+          cropBoxMesh = null;
+        }
       }
 
       function disposeCurrentModel() {
@@ -1047,6 +1970,9 @@
           currentRoot.dispose(false, true);
           currentRoot = null;
         }
+        gsMeshRef = null;
+        originalSplatsBuffer = null;
+        activeSplatsBuffer = null;
         disposeHelpers();
       }
 
@@ -1085,6 +2011,7 @@
       }
 
       function resetCameraView() {
+        cameraTransition = null;
         currentYaw = 0;
         currentPitch = 0;
         targetYaw = 0;
@@ -1095,16 +2022,36 @@
           const cx = (swWorldBounds.min[0] + swWorldBounds.max[0]) * 0.5;
           const cy = (swWorldBounds.min[1] + swWorldBounds.max[1]) * 0.5;
           const cz = (swWorldBounds.min[2] + swWorldBounds.max[2]) * 0.5;
-          swCameraPos = swPoints ? { x: cx, y: cy, z: cz } : { x: 0, y: 1.5, z: 0 };
+          const center = swPoints ? { x: cx, y: cy, z: cz } : { x: 0, y: 1.5, z: 0 };
+          orbitTarget = { ...center };
+          orbitDistance = Math.max(sceneRadius * 1.4, 3.0);
+          targetOrbitDistance = orbitDistance;
+          swCameraPos =
+            cameraMode === "orbit"
+              ? { x: center.x, y: center.y, z: center.z - orbitDistance }
+              : { ...center };
           updateTelemetryHud();
           wakeRenderLoop(450);
           return;
         }
 
         if (!camera || !sceneCenter) return;
-        camera.position.copyFrom(sceneCenter);
+        orbitTarget = { x: sceneCenter.x, y: sceneCenter.y, z: sceneCenter.z };
+        orbitDistance = Math.max(sceneRadius * 1.4, 3.0);
+        targetOrbitDistance = orbitDistance;
+
+        if (cameraMode === "orbit") {
+          camera.position.set(
+            orbitTarget.x,
+            orbitTarget.y,
+            orbitTarget.z - orbitDistance
+          );
+        } else {
+          camera.position.copyFrom(sceneCenter);
+        }
         camera.rotationQuaternion = null;
         camera.rotation.set(0, 0, 0);
+        syncCameraProjection();
         updateTelemetryHud();
         wakeRenderLoop(450);
       }
@@ -1205,10 +2152,11 @@
 
         if (!camera || !scene) return;
 
-        camera.fov = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
+        syncCameraProjection();
 
         if (!currentRoot) {
           updateHelpers(BABYLON.Vector3.Zero(), BABYLON.Vector3.Zero(), sceneCenter);
+          updateCropBoxHelper();
           if (resetCamera) {
             resetCameraView();
           } else {
@@ -1263,6 +2211,7 @@
         }
 
         updateHelpers(bounds.min, bounds.max, sceneCenter);
+        updateCropBoxHelper();
       }
 
       /**
@@ -1768,10 +2717,14 @@
             await waitNextFrame();
 
             const parsed = await parse3DGSForSoftwareRenderer(file, ext);
+            swOriginalPoints = parsed;
             swPoints = parsed;
             swRawBounds = parsed.bounds;
             swSortIndices = new Int32Array(parsed.count);
             swDepthBuffer = new Float32Array(parsed.count);
+            if (ui.splatCountBadge) {
+              ui.splatCountBadge.textContent = `スプラット: ${parsed.count.toLocaleString()}`;
+            }
 
             updateProgress(92, "空間セットアップ中...");
             applyTransformsAndFit(true);
@@ -1859,12 +2812,25 @@
             if (typeof mesh.splatCount === "number") {
               splatCount += mesh.splatCount;
             }
+            if (mesh.splatsData && !gsMeshRef) {
+              gsMeshRef = mesh;
+              originalSplatsBuffer = mesh.splatsData.slice(0);
+              activeSplatsBuffer = mesh.splatsData.slice(0);
+            }
             if (!mesh.parent) {
               mesh.parent = root;
             }
           }
           currentRoot = root;
+          if (ui.splatCountBadge) {
+            ui.splatCountBadge.textContent =
+              splatCount > 0 ? `スプラット: ${splatCount.toLocaleString()}` : "スプラット: 読込済";
+          }
 
+          applyColorGrading();
+          if (displayMode !== "splats") {
+            setDisplayMode(displayMode);
+          }
           applyTransformsAndFit(true);
           wakeRenderLoop(1200);
 
@@ -1957,7 +2923,9 @@
         swCtx.fillRect(0, 0, w, h);
 
         const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
-        const focal = (h * 0.5) / Math.tan(fovRad * 0.5);
+        const focal = isOrthographic
+          ? (h * 0.5) / Math.max(orthoHalfHeight, 0.1)
+          : (h * 0.5) / Math.tan(fovRad * 0.5);
         const cxScreen = w * 0.5;
         const cyScreen = h * 0.5;
 
@@ -1973,9 +2941,10 @@
           const y2 = dy * cosP + z1 * sinP;
           const z2 = -dy * sinP + z1 * cosP;
           if (z2 <= 0.05) return null;
+          const projScale = isOrthographic ? focal : focal / z2;
           return {
-            x: cxScreen + (x1 / z2) * focal,
-            y: cyScreen - (y2 / z2) * focal,
+            x: cxScreen + x1 * projScale,
+            y: cyScreen - y2 * projScale,
             z: z2
           };
         };
@@ -2067,6 +3036,8 @@
           visibleSlice.sort((a, b) => swDepthBuffer[b] - swDepthBuffer[a]);
 
           const scaleMult = swModelScale * 2.6 * (isInteracting ? 1.25 : 1.0);
+          const userOpacity = ui.opacityRange ? Number(ui.opacityRange.value) / 100 : 1.0;
+
           for (let k = 0; k < visibleCount; k++) {
             const i = visibleSlice[k];
             const z2 = swDepthBuffer[i];
@@ -2085,26 +3056,73 @@
             const z1 = dx * sinY + dz * cosY;
             const y2 = dy * cosP + z1 * sinP;
 
-            const screenX = cxScreen + (x1 / z2) * focal;
-            const screenY = cyScreen - (y2 / z2) * focal;
-
-            const s0 = scls[i * 3];
-            const s1 = scls[i * 3 + 1];
-            const s2 = scls[i * 3 + 2];
-            const meanRadius3D = (s0 + s1 + s2) * 0.333333 * scaleMult;
-            const diam = clamp((focal * meanRadius3D * 2.0) / z2, 3.5, 96.0);
-            const halfDiam = diam * 0.5;
+            const projScale = isOrthographic ? focal : focal / z2;
+            const screenX = cxScreen + x1 * projScale;
+            const screenY = cyScreen - y2 * projScale;
 
             const r = cols[i * 4];
             const g = cols[i * 4 + 1];
             const b = cols[i * 4 + 2];
-            const alpha = (cols[i * 4 + 3] / 255) * 0.92;
+            const alpha = (cols[i * 4 + 3] / 255) * 0.92 * userOpacity;
 
-            swCtx.globalAlpha = alpha;
-            const sprite = getGaussianSprite(r, g, b);
-            swCtx.drawImage(sprite, screenX - halfDiam, screenY - halfDiam, diam, diam);
+            if (displayMode === "centers") {
+              swCtx.globalAlpha = Math.min(1, alpha + 0.15);
+              swCtx.fillStyle = `rgb(${r},${g},${b})`;
+              swCtx.fillRect(screenX - 1.25, screenY - 1.25, 2.5, 2.5);
+            } else if (displayMode === "rings") {
+              const s0 = scls[i * 3];
+              const s1 = scls[i * 3 + 1];
+              const s2 = scls[i * 3 + 2];
+              const meanRadius3D = (s0 + s1 + s2) * 0.333333 * scaleMult;
+              const radPx = clamp(projScale * meanRadius3D, 2.0, 42.0);
+              swCtx.globalAlpha = alpha;
+              swCtx.strokeStyle = `rgb(${r},${g},${b})`;
+              swCtx.lineWidth = 1.1;
+              swCtx.beginPath();
+              swCtx.arc(screenX, screenY, radPx, 0, Math.PI * 2);
+              swCtx.stroke();
+            } else {
+              const s0 = scls[i * 3];
+              const s1 = scls[i * 3 + 1];
+              const s2 = scls[i * 3 + 2];
+              const meanRadius3D = (s0 + s1 + s2) * 0.333333 * scaleMult;
+              const diam = clamp(projScale * meanRadius3D * 2.0, 3.5, 96.0);
+              const halfDiam = diam * 0.5;
+
+              swCtx.globalAlpha = alpha;
+              const sprite = getGaussianSprite(r, g, b);
+              swCtx.drawImage(sprite, screenX - halfDiam, screenY - halfDiam, diam, diam);
+            }
           }
           swCtx.globalAlpha = 1.0;
+
+          if (ui.cropBoxCheck && ui.cropBoxCheck.checked) {
+            const fx = (ui.cropXRange ? Number(ui.cropXRange.value) : 100) / 100;
+            const fy = (ui.cropYRange ? Number(ui.cropYRange.value) : 100) / 100;
+            const fz = (ui.cropZRange ? Number(ui.cropZRange.value) : 100) / 100;
+            const b0 = swWorldBounds.min;
+            const b1 = swWorldBounds.max;
+            const cx = (b0[0] + b1[0]) * 0.5;
+            const cy = (b0[1] + b1[1]) * 0.5;
+            const cz = (b0[2] + b1[2]) * 0.5;
+            const hx = (b1[0] - b0[0]) * 0.5 * fx;
+            const hy = (b1[1] - b0[1]) * 0.5 * fy;
+            const hz = (b1[2] - b0[2]) * 0.5 * fz;
+            const corners = [
+              [cx - hx, cy - hy, cz - hz], [cx + hx, cy - hy, cz - hz],
+              [cx + hx, cy + hy, cz - hz], [cx - hx, cy + hy, cz - hz],
+              [cx - hx, cy - hy, cz + hz], [cx + hx, cy - hy, cz + hz],
+              [cx + hx, cy + hy, cz + hz], [cx - hx, cy + hy, cz + hz]
+            ];
+            const edges = [
+              [0, 1], [1, 2], [2, 3], [3, 0],
+              [4, 5], [5, 6], [6, 7], [7, 4],
+              [0, 4], [1, 5], [2, 6], [3, 7]
+            ];
+            for (const [a, b] of edges) {
+              drawLine3D(corners[a], corners[b], "rgba(250, 204, 21, 0.85)", 1.5);
+            }
+          }
 
           if (ui.boundsCheck && ui.boundsCheck.checked) {
             const b0 = swWorldBounds.min;
@@ -2297,7 +3315,9 @@
           if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) {
             return;
           }
+          cameraTransition = null;
           isDragging = true;
+          dragButton = e.pointerType === "mouse" ? e.button : 0;
           activePointerId = e.pointerId;
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
@@ -2310,10 +3330,16 @@
           }
         });
 
+        canvas.addEventListener("dblclick", (e) => {
+          e.preventDefault();
+          focusAtScreenPoint(e.clientX, e.clientY);
+        });
+
         canvas.addEventListener(
           "wheel",
           (e) => {
             e.preventDefault();
+            cameraTransition = null;
 
             let normalizedDelta = e.deltaY;
             if (e.deltaMode === 1) {
@@ -2324,8 +3350,27 @@
             normalizedDelta = clamp(normalizedDelta, -180, 180);
 
             const speedMult = ui.moveSpeedRange ? Number(ui.moveSpeedRange.value) : 1.0;
-            const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
 
+            if (isOrthographic) {
+              const zoomFactor = 1 + (normalizedDelta / 600) * speedMult;
+              orthoHalfHeight = clamp(orthoHalfHeight * zoomFactor, 0.15, sceneRadius * 12);
+              syncCameraProjection();
+              triggerDynamicInteraction(160);
+              return;
+            }
+
+            if (cameraMode === "orbit") {
+              const zoomStep = Math.max(orbitDistance * 0.12, 0.25) * speedMult;
+              targetOrbitDistance = clamp(
+                targetOrbitDistance + (normalizedDelta / 100) * zoomStep,
+                0.25,
+                Math.max(sceneRadius * 20, 40)
+              );
+              triggerDynamicInteraction(200);
+              return;
+            }
+
+            const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
             forwardVelocity += (-normalizedDelta / 100) * stepScale;
             triggerDynamicInteraction(220);
           },
@@ -2339,6 +3384,52 @@
        */
       function stepCameraAndMotion(dt) {
         let hasMotion = false;
+
+        // 0. Smooth fly-to / bookmark / view-cube transition
+        if (cameraTransition) {
+          const tr = cameraTransition;
+          const elapsed = performance.now() - tr.startTime;
+          const rawT = clamp(elapsed / Math.max(tr.duration, 1), 0, 1);
+          const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+          currentYaw = tr.fromYaw + (tr.toYaw - tr.fromYaw) * ease;
+          currentPitch = tr.fromPitch + (tr.toPitch - tr.fromPitch) * ease;
+          targetYaw = currentYaw;
+          targetPitch = currentPitch;
+
+          orbitTarget.x = tr.fromTarget.x + (tr.toTarget.x - tr.fromTarget.x) * ease;
+          orbitTarget.y = tr.fromTarget.y + (tr.toTarget.y - tr.fromTarget.y) * ease;
+          orbitTarget.z = tr.fromTarget.z + (tr.toTarget.z - tr.fromTarget.z) * ease;
+          orbitDistance = tr.fromDist + (tr.toDist - tr.fromDist) * ease;
+          targetOrbitDistance = orbitDistance;
+
+          const nextX = tr.fromPos.x + (tr.toPos.x - tr.fromPos.x) * ease;
+          const nextY = tr.fromPos.y + (tr.toPos.y - tr.fromPos.y) * ease;
+          const nextZ = tr.fromPos.z + (tr.toPos.z - tr.fromPos.z) * ease;
+
+          if (isSoftwareMode) {
+            swCameraPos.x = nextX;
+            swCameraPos.y = nextY;
+            swCameraPos.z = nextZ;
+          } else if (camera) {
+            camera.position.set(nextX, nextY, nextZ);
+            camera.rotationQuaternion = null;
+            camera.rotation.set(currentPitch, currentYaw, 0);
+          }
+
+          if (ui.fovRange && Math.abs(tr.toFov - tr.fromFov) > 0.01) {
+            ui.fovRange.value = String(Math.round(tr.fromFov + (tr.toFov - tr.fromFov) * ease));
+            updateUIReadouts();
+            syncCameraProjection();
+          }
+
+          if (rawT >= 1) {
+            cameraTransition = null;
+          }
+          wakeRenderLoop(380);
+          updateTelemetryHud();
+          return;
+        }
 
         // 1. Inertial Yaw & Pitch damping (Strict Horizon Lock: Roll === 0)
         const diffYaw = targetYaw - currentYaw;
@@ -2359,23 +3450,11 @@
         const rightX = Math.cos(currentYaw);
         const rightZ = -Math.sin(currentYaw);
 
-        // 2. Inertial horizontal wheel velocity
+        // 2. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
         let moveDeltaX = 0;
         let moveDeltaY = 0;
         let moveDeltaZ = 0;
 
-        if (Math.abs(forwardVelocity) > 0.0001) {
-          moveDeltaX += forwardX * forwardVelocity * dt * 7.5;
-          moveDeltaZ += forwardZ * forwardVelocity * dt * 7.5;
-
-          forwardVelocity *= Math.exp(-10 * dt);
-          if (Math.abs(forwardVelocity) < 0.0005) {
-            forwardVelocity = 0;
-          }
-          hasMotion = true;
-        }
-
-        // 3. Keyboard horizontal movement (WASD / Arrow keys) & vertical adjustment (Q / E)
         if (pressedKeys.size > 0) {
           const speedMult = ui.moveSpeedRange ? Number(ui.moveSpeedRange.value) : 1.0;
           const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
@@ -2410,16 +3489,62 @@
           }
         }
 
-        if (isSoftwareMode) {
-          swCameraPos.x += moveDeltaX;
-          swCameraPos.y += moveDeltaY;
-          swCameraPos.z += moveDeltaZ;
-        } else if (camera) {
-          camera.rotationQuaternion = null;
-          camera.rotation.set(currentPitch, currentYaw, 0);
-          camera.position.x += moveDeltaX;
-          camera.position.y += moveDeltaY;
-          camera.position.z += moveDeltaZ;
+        if (cameraMode === "orbit") {
+          // Orbit Mode: smooth zoom & spherical positioning around orbitTarget
+          const diffDist = targetOrbitDistance - orbitDistance;
+          if (Math.abs(diffDist) > 0.0005) {
+            orbitDistance += diffDist * (1 - Math.exp(-16 * dt));
+            hasMotion = true;
+          } else if (diffDist !== 0) {
+            orbitDistance = targetOrbitDistance;
+            hasMotion = true;
+          }
+
+          orbitTarget.x += moveDeltaX;
+          orbitTarget.y += moveDeltaY;
+          orbitTarget.z += moveDeltaZ;
+
+          const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+          const dirY = -Math.sin(currentPitch);
+          const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+
+          const camX = orbitTarget.x - dirX * orbitDistance;
+          const camY = orbitTarget.y - dirY * orbitDistance;
+          const camZ = orbitTarget.z - dirZ * orbitDistance;
+
+          if (isSoftwareMode) {
+            swCameraPos.x = camX;
+            swCameraPos.y = camY;
+            swCameraPos.z = camZ;
+          } else if (camera) {
+            camera.position.set(camX, camY, camZ);
+            camera.rotationQuaternion = null;
+            camera.rotation.set(currentPitch, currentYaw, 0);
+          }
+        } else {
+          // Fly Mode: inertial wheel velocity + horizontal XZ movement
+          if (Math.abs(forwardVelocity) > 0.0001) {
+            moveDeltaX += forwardX * forwardVelocity * dt * 7.5;
+            moveDeltaZ += forwardZ * forwardVelocity * dt * 7.5;
+
+            forwardVelocity *= Math.exp(-10 * dt);
+            if (Math.abs(forwardVelocity) < 0.0005) {
+              forwardVelocity = 0;
+            }
+            hasMotion = true;
+          }
+
+          if (isSoftwareMode) {
+            swCameraPos.x += moveDeltaX;
+            swCameraPos.y += moveDeltaY;
+            swCameraPos.z += moveDeltaZ;
+          } else if (camera) {
+            camera.rotationQuaternion = null;
+            camera.rotation.set(currentPitch, currentYaw, 0);
+            camera.position.x += moveDeltaX;
+            camera.position.y += moveDeltaY;
+            camera.position.z += moveDeltaZ;
+          }
         }
 
         if (hasMotion) {
@@ -2498,61 +3623,104 @@
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
 
+          // Right-drag (or Shift+drag) in Orbit mode pans the orbit center
+          if (cameraMode === "orbit" && (dragButton === 2 || e.shiftKey)) {
+            const panScale = (orbitDistance * 0.0018) * (ui.dragSensRange ? Number(ui.dragSensRange.value) : 1.0);
+            const rightX = Math.cos(currentYaw);
+            const rightZ = -Math.sin(currentYaw);
+            orbitTarget.x -= rightX * dx * panScale;
+            orbitTarget.z -= rightZ * dx * panScale;
+            orbitTarget.y += dy * panScale;
+            triggerDynamicInteraction(160);
+            return;
+          }
+
           const fovFactor = (ui.fovRange ? Number(ui.fovRange.value) : 75) / 75;
           const userSens = ui.dragSensRange ? Number(ui.dragSensRange.value) : 1.0;
           const baseRadPerPx = 0.0028 * fovFactor * userSens;
 
-          targetYaw -= dx * baseRadPerPx;
-          targetPitch = clamp(
-            targetPitch - dy * baseRadPerPx,
-            -MAX_PITCH_RAD,
-            MAX_PITCH_RAD
-          );
+          if (cameraMode === "orbit") {
+            targetYaw += dx * baseRadPerPx;
+            targetPitch = clamp(
+              targetPitch + dy * baseRadPerPx,
+              -MAX_PITCH_RAD,
+              MAX_PITCH_RAD
+            );
+          } else {
+            targetYaw -= dx * baseRadPerPx;
+            targetPitch = clamp(
+              targetPitch - dy * baseRadPerPx,
+              -MAX_PITCH_RAD,
+              MAX_PITCH_RAD
+            );
+          }
           triggerDynamicInteraction(160);
         });
-
-        const endPointerDrag = (e) => {
-          if (!isDragging) return;
-          if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
-
-          isDragging = false;
-          if (activePointerId !== null && activeCanvas) {
-            try {
-              activeCanvas.releasePointerCapture(activePointerId);
-            } catch (_) {
-              // Ignore if already released
-            }
-          }
-          activePointerId = null;
-          if (activeCanvas) {
-            activeCanvas.classList.remove("grabbing");
-          }
-          wakeRenderLoop(450);
-        };
-
-        window.addEventListener("pointerup", endPointerDrag);
-        window.addEventListener("pointercancel", endPointerDrag);
-        window.addEventListener("blur", () => {
-          endPointerDrag(null);
-          pressedKeys.clear();
+        // 6. SuperSplat Inspector Tabs, View Cube, Camera Mode, Display Mode, Color Grading & Crop Controls
+        document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const targetTab = btn.dataset.tab;
+            document.querySelectorAll(".inspector-tab-btn").forEach((b) => {
+              const active = b.dataset.tab === targetTab;
+              b.className = active
+                ? "inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
+                : "inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition";
+            });
+            document.querySelectorAll(".inspector-tab-panel").forEach((panel) => {
+              panel.classList.toggle("hidden", panel.id !== `tab-${targetTab}`);
+            });
+          });
         });
 
-        // 4. Performance & Resolution controls
-        const onResolutionConfigChange = () => {
+        document.querySelectorAll(".view-preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            applyViewCubePreset(btn.dataset.viewPreset);
+          });
+        });
+
+        if (ui.orthoToggleBtn) {
+          ui.orthoToggleBtn.addEventListener("click", () => toggleOrthographicProjection());
+        }
+
+        document.querySelectorAll(".cam-mode-btn, .cam-mode-pill").forEach((btn) => {
+          btn.addEventListener("click", () => setCameraMode(btn.dataset.camMode));
+        });
+
+        document.querySelectorAll(".display-mode-btn, .display-mode-pill").forEach((btn) => {
+          btn.addEventListener("click", () => setDisplayMode(btn.dataset.displayMode));
+        });
+
+        if (ui.addBookmarkBtn) {
+          ui.addBookmarkBtn.addEventListener("click", addCurrentCameraBookmark);
+        }
+
+        if (ui.brightnessRange) ui.brightnessRange.addEventListener("input", applyColorGrading);
+        if (ui.contrastRange) ui.contrastRange.addEventListener("input", applyColorGrading);
+        if (ui.saturateRange) ui.saturateRange.addEventListener("input", applyColorGrading);
+        if (ui.opacityRange) ui.opacityRange.addEventListener("input", applyColorGrading);
+        if (ui.resetColorBtn) {
+          ui.resetColorBtn.addEventListener("click", () => {
+            if (ui.brightnessRange) ui.brightnessRange.value = "100";
+            if (ui.contrastRange) ui.contrastRange.value = "100";
+            if (ui.saturateRange) ui.saturateRange.value = "100";
+            if (ui.opacityRange) ui.opacityRange.value = "100";
+            applyColorGrading();
+          });
+        }
+
+        const onCropRangeChange = () => {
           updateUIReadouts();
-          syncHardwareScaling(isDragging);
-          wakeRenderLoop(350);
+          updateCropBoxHelper();
+          wakeRenderLoop(300);
         };
-        if (ui.baseResScaleRange) ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
-        if (ui.dynamicBoostRange) ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
-        if (ui.dynamicResCheck) ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
-        if (ui.idleSkipCheck) ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
+        if (ui.cropBoxCheck) ui.cropBoxCheck.addEventListener("change", onCropRangeChange);
+        if (ui.cropXRange) ui.cropXRange.addEventListener("input", onCropRangeChange);
+        if (ui.cropYRange) ui.cropYRange.addEventListener("input", onCropRangeChange);
+        if (ui.cropZRange) ui.cropZRange.addEventListener("input", onCropRangeChange);
+        if (ui.applyCropBtn) ui.applyCropBtn.addEventListener("click", apply3DBoxCrop);
+        if (ui.resetCropBtn) ui.resetCropBtn.addEventListener("click", reset3DBoxCrop);
 
-        // 5. Sensitivity & speed slider readouts
-        if (ui.dragSensRange) ui.dragSensRange.addEventListener("input", updateUIReadouts);
-        if (ui.moveSpeedRange) ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
-
-        // 6. Model transform & helper controls
+        // 7. Model transform & helper controls
         const onTransformChange = () => applyTransformsAndFit(false);
         if (ui.flipXCheck) ui.flipXCheck.addEventListener("change", onTransformChange);
         if (ui.autoFitCheck) ui.autoFitCheck.addEventListener("change", onTransformChange);
@@ -2612,6 +3780,10 @@
 
           if (e.code === "KeyR") {
             resetCameraView();
+          } else if (e.code === "KeyV") {
+            setCameraMode(cameraMode === "fly" ? "orbit" : "fly");
+          } else if (e.code === "KeyP") {
+            toggleOrthographicProjection();
           } else if (e.code === "Space") {
             e.preventDefault();
             togglePanelCollapse();
@@ -2627,6 +3799,7 @@
           if (engine && !isSoftwareMode) {
             engine.resize();
           }
+          syncCameraProjection();
           wakeRenderLoop(300);
         });
 
