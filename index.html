@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0925</title>
+  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0944</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -114,7 +114,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-0925
+        v2026.12.15-0944
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -228,7 +228,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-0925
+          v2026.12.15-0944
         </span>
       </div>
       <button
@@ -726,8 +726,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 09:25 JST)
-      const APP_VERSION = "v2026.12.15-0925";
+      // Release Version based on code issuance timestamp (2026-12-15 09:44 JST)
+      const APP_VERSION = "v2026.12.15-0944";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -1821,17 +1821,6 @@
         wakeRenderLoop(350);
       }
 
-        const fovDeg = ui.fovRange ? Number(ui.fovRange.value) : 75;
-        if (ui.fovVal) ui.fovVal.textContent = `${fovDeg}°`;
-
-        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
-          const isMatch = Number(btn.dataset.fov) === fovDeg;
-          btn.className = isMatch
-            ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-            : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
-        });
-      }
-
       /**
        * Updates the top-left HUD telemetry readout only when text changes.
        */
@@ -1886,8 +1875,8 @@
           { lines: gridLines },
           scene
         );
-        gridSystem.color = new BABYLON.Color3(0.22, 0.30, 0.42);
-        gridSystem.alpha = 0.45;
+        gridSystem.color = new BABYLON.Color3(0.32, 0.46, 0.65);
+        gridSystem.alpha = 0.72;
         gridSystem.isPickable = false;
         gridSystem.parent = demoRoot;
 
@@ -1909,8 +1898,8 @@
           { points: ringPoints },
           scene
         );
-        horizonRing.color = new BABYLON.Color3(0.22, 0.74, 0.97);
-        horizonRing.alpha = 0.55;
+        horizonRing.color = new BABYLON.Color3(0.22, 0.78, 1.0);
+        horizonRing.alpha = 0.8;
         horizonRing.isPickable = false;
         horizonRing.parent = demoRoot;
 
@@ -3205,6 +3194,7 @@
         updateUIReadouts();
         syncHardwareScaling(false);
         resetCameraView();
+        renderSoftwareScene(false);
         wakeRenderLoop(600);
 
         setStatus(
@@ -3296,6 +3286,8 @@
         updateHelpers(B.Vector3.Zero(), B.Vector3.Zero(), sceneCenter);
 
         isEngineReady = true;
+        engine.resize();
+        scene.render();
         wakeRenderLoop(600);
       }
 
@@ -3656,6 +3648,45 @@
           }
           triggerDynamicInteraction(160);
         });
+
+        const endPointerDrag = (e) => {
+          if (!isDragging) return;
+          if (e && activePointerId !== null && e.pointerId !== activePointerId) return;
+
+          isDragging = false;
+          if (activePointerId !== null && activeCanvas) {
+            try {
+              activeCanvas.releasePointerCapture(activePointerId);
+            } catch (_) {
+              // Ignore if already released
+            }
+          }
+          activePointerId = null;
+          if (activeCanvas) {
+            activeCanvas.classList.remove("grabbing");
+          }
+          wakeRenderLoop(450);
+        };
+
+        window.addEventListener("pointerup", endPointerDrag);
+        window.addEventListener("pointercancel", endPointerDrag);
+        window.addEventListener("blur", () => endPointerDrag(null));
+
+        // 4. Performance & Resolution controls
+        const onResolutionConfigChange = () => {
+          updateUIReadouts();
+          syncHardwareScaling(isDragging);
+          wakeRenderLoop(350);
+        };
+        if (ui.baseResScaleRange) ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
+        if (ui.dynamicBoostRange) ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
+        if (ui.dynamicResCheck) ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
+        if (ui.idleSkipCheck) ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(300));
+
+        // 5. Sensitivity & speed slider readouts
+        if (ui.dragSensRange) ui.dragSensRange.addEventListener("input", updateUIReadouts);
+        if (ui.moveSpeedRange) ui.moveSpeedRange.addEventListener("input", updateUIReadouts);
+
         // 6. SuperSplat Inspector Tabs, View Cube, Camera Mode, Display Mode, Color Grading & Crop Controls
         document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
           btn.addEventListener("click", () => {
@@ -3793,6 +3824,10 @@
         window.addEventListener("keyup", (e) => {
           pressedKeys.delete(e.code);
           wakeRenderLoop(400);
+        });
+
+        window.addEventListener("blur", () => {
+          pressedKeys.clear();
         });
 
         window.addEventListener("resize", () => {
