@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat & 3DSpace Style) v2026.12.15-0956</title>
+  <title>3DGS Web Viewer (Large PLY Fast Engine) v2026.12.15-1331</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -58,7 +58,7 @@
       right: 14px;
       left: auto;
       z-index: 30;
-      width: 364px;
+      width: 368px;
       max-width: calc(100vw - 28px);
       max-height: calc(100vh - 104px);
       background: var(--panel-bg);
@@ -120,7 +120,7 @@
   <!-- Top-Left Minimal 3DSpace HUD Badge -->
   <header
     id="topStatusBadge"
-    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-400px)] rounded-2xl px-3.5 py-2 text-xs hidden sm:block"
+    class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-405px)] rounded-2xl px-3.5 py-2 text-xs hidden sm:block"
   >
     <div class="flex flex-wrap items-center gap-2">
       <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
@@ -134,10 +134,16 @@
         描画 1.00x
       </span>
       <span
+        id="hudFpsBadge"
+        class="inline-flex items-center rounded-full bg-amber-400/15 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-200 border border-amber-400/25 tabular-nums"
+      >
+        60 FPS
+      </span>
+      <span
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-0956
+        v2026.12.15-1331
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -179,10 +185,10 @@
   >
     <div class="rounded-2xl bg-slate-900/95 px-8 py-6 shadow-2xl border border-white/15">
       <p class="text-lg sm:text-xl font-bold text-white">
-        3DGSファイルをドロップして読み込み
+        3DGSファイルをドロップして高速読み込み
       </p>
       <p class="mt-2 text-xs sm:text-sm text-slate-300">
-        対応形式: .ply / .splat / .spz
+        対応形式: .ply（高速ストリーミング最適化） / .splat / .spz
       </p>
     </div>
   </div>
@@ -230,7 +236,7 @@
 
       <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
         <span id="overlayFileSize">0.00 MB</span>
-        <span>しばらくお待ちください</span>
+        <span id="overlaySubDetail">SH圧縮・高速変換パイプライン稼働中</span>
       </div>
     </div>
   </div>
@@ -251,7 +257,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-0956
+          v2026.12.15-1331
         </span>
       </div>
       <button
@@ -265,11 +271,11 @@
 
     <!-- Collapsible Panel Body -->
     <div id="panelBody" class="mt-3 space-y-3">
-      <!-- Section 1: File Loading & Basic Actions (Always visible) -->
+      <!-- Section 1: File Loading & Large PLY Fast Pipeline -->
       <section class="border-t border-white/10 pt-3">
         <div class="mb-2 flex items-center justify-between">
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            ファイル読込・出力
+            ファイル読込・大規模PLY最適化
           </h2>
           <span id="splatCountBadge" class="font-mono text-[10px] text-sky-300 tabular-nums">
             スプラット: -
@@ -282,6 +288,34 @@
           accept=".ply,.splat,.spz"
           class="block w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-slate-200 file:mr-2.5 file:cursor-pointer file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-300 hover:file:bg-sky-500/30"
         />
+
+        <!-- Large PLY Load Budget & Progressive Preview Options -->
+        <div class="mt-2 grid grid-cols-1 gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="maxSplatBudgetSelect" class="shrink-0 text-[11px] text-slate-300">
+              読込上限 (高速化)
+            </label>
+            <select
+              id="maxSplatBudgetSelect"
+              class="w-full rounded-lg border border-white/15 bg-slate-900/90 px-2 py-1 text-[11px] text-slate-100 focus:border-sky-400 focus:outline-none"
+            >
+              <option value="1200000" selected>自動最適化（最大 120万粒・推奨）</option>
+              <option value="500000">超高速・軽量（最大 50万粒）</option>
+              <option value="2500000">高精細（最大 250万粒）</option>
+              <option value="0">無制限（全スプラット読込）</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-200">
+              <input id="progressiveLoadCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+              <span>段階表示（軽量プレビュー即表示）</span>
+            </label>
+            <span class="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300">
+              SH圧縮ON
+            </span>
+          </div>
+        </div>
 
         <!-- Compact Progress Bar inside Panel -->
         <div class="mt-2 rounded-xl border border-white/10 bg-black/30 p-2">
@@ -331,7 +365,7 @@
           aria-live="polite"
           class="mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words"
         >
-          .ply / .splat / .spz を選択するか画面にドロップしてください。
+          .ply / .splat / .spz を選択するか画面にドロップしてください。大きな .ply は自動で高速コンパクト形式へ変換されます。
         </div>
       </section>
 
@@ -428,7 +462,7 @@
               描画パフォーマンス最適化
             </h2>
             <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-              軽量モード対応
+              FPS保護対応
             </span>
           </div>
 
@@ -452,8 +486,13 @@
               </label>
 
               <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="autoFpsGuardCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+                <span>自動FPS保護</span>
+              </label>
+
+              <label class="col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
                 <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-                <span>待機時描画スキップ</span>
+                <span>待機時描画スキップ（省電力モード）</span>
               </label>
             </div>
           </div>
@@ -749,8 +788,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 09:56 JST)
-      const APP_VERSION = "v2026.12.15-0956";
+      // Release Version based on code issuance timestamp (2026-12-15 13:31 JST)
+      const APP_VERSION = "v2026.12.15-1331";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -760,6 +799,9 @@
 
       // Pitch clamp (+/- 85 deg) to strictly preserve horizon lock and prevent gimbal flip
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
+
+      // 0th-order Spherical Harmonics constant
+      const SH_C0 = 0.28209479177387814;
 
       // Background color presets (populated inside initEngineAndScene after BABYLON check)
       let BG_COLORS = null;
@@ -773,6 +815,7 @@
       const ui = {
         canvas: document.getElementById("renderCanvas"),
         hudRenderState: document.getElementById("hudRenderState"),
+        hudFpsBadge: document.getElementById("hudFpsBadge"),
         hudAppVersion: document.getElementById("hudAppVersion"),
         hudFileName: document.getElementById("hudFileName"),
         hudTelemetry: document.getElementById("hudTelemetry"),
@@ -786,10 +829,13 @@
         overlayStageText: document.getElementById("overlayStageText"),
         overlayFileName: document.getElementById("overlayFileName"),
         overlayFileSize: document.getElementById("overlayFileSize"),
+        overlaySubDetail: document.getElementById("overlaySubDetail"),
         overlayPercentText: document.getElementById("overlayPercentText"),
         overlayProgressTrack: document.getElementById("overlayProgressTrack"),
         overlayProgressFill: document.getElementById("overlayProgressFill"),
         fileInput: document.getElementById("fileInput"),
+        maxSplatBudgetSelect: document.getElementById("maxSplatBudgetSelect"),
+        progressiveLoadCheck: document.getElementById("progressiveLoadCheck"),
         panelProgressStage: document.getElementById("panelProgressStage"),
         panelProgressPercent: document.getElementById("panelProgressPercent"),
         panelProgressTrack: document.getElementById("panelProgressTrack"),
@@ -805,6 +851,7 @@
         dynamicBoostRange: document.getElementById("dynamicBoostRange"),
         dynamicBoostVal: document.getElementById("dynamicBoostVal"),
         dynamicResCheck: document.getElementById("dynamicResCheck"),
+        autoFpsGuardCheck: document.getElementById("autoFpsGuardCheck"),
         idleSkipCheck: document.getElementById("idleSkipCheck"),
         dragSensRange: document.getElementById("dragSensRange"),
         dragSensVal: document.getElementById("dragSensVal"),
@@ -879,6 +926,8 @@
       let originalSplatsBuffer = null;
       let activeSplatsBuffer = null;
       let cropBoxMesh = null;
+      let loadGenerationToken = 0;
+      let progressiveUpgradeTimer = null;
 
       // SuperSplat Navigation, Projection, Display Mode & Bookmarks State
       let cameraMode = "fly"; // "fly" | "orbit"
@@ -907,8 +956,12 @@
       let lastPointerX = 0;
       let lastPointerY = 0;
 
-      // Performance & On-Demand Render State
+      // Performance, Auto FPS Guard & On-Demand Render State
       let appliedHardwareScale = 1.0;
+      let autoFpsPenalty = 0.0;
+      let smoothedFps = 60.0;
+      let lastFpsHudUpdate = 0;
+      let lastFpsHudText = "";
       let dynamicResHoldUntil = 0;
       let idleRenderUntil = 0;
       let isRenderPaused = false;
@@ -937,6 +990,10 @@
 
       function waitNextFrame() {
         return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+      }
+
+      function yieldToMainThread() {
+        return new Promise((resolve) => window.setTimeout(resolve, 0));
       }
 
       function setStatus(msg, isError = false) {
@@ -983,8 +1040,6 @@
 
       /**
        * Wakes the on-demand render loop for at least `graceMs` milliseconds.
-       * Keeps a generous window so Babylon's GaussianSplattingMesh Web Worker
-       * always finishes its asynchronous depth sort and uploads the frame.
        * @param {number} [graceMs=1600]
        */
       function wakeRenderLoop(graceMs = 1600) {
@@ -1002,6 +1057,38 @@
         idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 1400);
       }
 
+      /**
+       * Updates smoothed FPS metric and adjusts adaptive resolution penalty if Auto FPS Guard is enabled.
+       * @param {number} dtSeconds
+       * @param {boolean} isActiveRendering
+       */
+      function updateFpsAndAutoGuard(dtSeconds, isActiveRendering) {
+        if (!isActiveRendering || dtSeconds <= 0.0001) return;
+        const instantFps = clamp(1 / dtSeconds, 1, 240);
+        smoothedFps = smoothedFps * 0.88 + instantFps * 0.12;
+
+        if (ui.autoFpsGuardCheck && ui.autoFpsGuardCheck.checked) {
+          if (smoothedFps < 26) {
+            autoFpsPenalty = Math.min(1.25, autoFpsPenalty + 0.04);
+          } else if (smoothedFps > 48 && autoFpsPenalty > 0) {
+            autoFpsPenalty = Math.max(0, autoFpsPenalty - 0.015);
+          }
+        } else {
+          autoFpsPenalty = 0;
+        }
+
+        const now = performance.now();
+        if (ui.hudFpsBadge && now - lastFpsHudUpdate > 240) {
+          lastFpsHudUpdate = now;
+          const roundedFps = Math.round(smoothedFps);
+          const nextText = `${roundedFps} FPS`;
+          if (nextText !== lastFpsHudText) {
+            lastFpsHudText = nextText;
+            ui.hudFpsBadge.textContent = nextText;
+          }
+        }
+      }
+
       function syncHardwareScaling(isInteracting) {
         if (!ui.baseResScaleRange || !ui.dynamicBoostRange || !ui.dynamicResCheck) {
           return;
@@ -1011,9 +1098,17 @@
           isInteracting && ui.dynamicResCheck.checked
             ? Number(ui.dynamicBoostRange.value) || 0
             : 0;
-        const desiredScale = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
+        const guardBoost =
+          isInteracting && ui.autoFpsGuardCheck && ui.autoFpsGuardCheck.checked
+            ? autoFpsPenalty
+            : 0;
+        const desiredScale = clamp(
+          Number((baseScale + boost + guardBoost).toFixed(2)),
+          0.5,
+          4.0
+        );
 
-        if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
+        if (Math.abs(desiredScale - appliedHardwareScale) > 0.01) {
           appliedHardwareScale = desiredScale;
           if (engine && typeof engine.setHardwareScalingLevel === "function") {
             engine.setHardwareScalingLevel(desiredScale);
@@ -1037,7 +1132,7 @@
         }
       }
 
-      function updateProgress(percent, stageText) {
+      function updateProgress(percent, stageText, subDetailText) {
         const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
         currentProgress = pct;
 
@@ -1047,6 +1142,9 @@
           ui.overlayProgressTrack.setAttribute("aria-valuenow", String(pct));
         }
         if (stageText && ui.overlayStageText) ui.overlayStageText.textContent = stageText;
+        if (subDetailText && ui.overlaySubDetail) {
+          ui.overlaySubDetail.textContent = subDetailText;
+        }
 
         if (ui.panelProgressFill) ui.panelProgressFill.style.width = `${pct}%`;
         if (ui.panelProgressPercent) ui.panelProgressPercent.textContent = `${pct}%`;
@@ -1061,6 +1159,9 @@
         if (visible) {
           if (fileName && ui.overlayFileName) ui.overlayFileName.textContent = fileName;
           if (sizeText && ui.overlayFileSize) ui.overlayFileSize.textContent = sizeText;
+          if (ui.overlaySubDetail) {
+            ui.overlaySubDetail.textContent = "SH圧縮・高速変換パイプライン稼働中";
+          }
           ui.loadingOverlay.classList.remove("hidden");
           ui.loadingOverlay.classList.add("flex");
         } else {
@@ -1499,15 +1600,24 @@
         });
       }
 
+      async function pushBufferToGaussianMesh(mesh, buffer) {
+        if (!mesh || !buffer) return;
+        if (typeof mesh.updateDataAsync === "function") {
+          await mesh.updateDataAsync(buffer);
+        } else if (typeof mesh.updateData === "function") {
+          mesh.updateData(buffer);
+        }
+      }
+
       function setDisplayMode(nextMode) {
         if (nextMode !== "splats" && nextMode !== "centers" && nextMode !== "rings") return;
         displayMode = nextMode;
         updateUIReadouts();
 
-        if (!isSoftwareMode && gsMeshRef && activeSplatsBuffer && typeof gsMeshRef.updateData === "function") {
+        if (!isSoftwareMode && gsMeshRef && activeSplatsBuffer) {
           try {
             if (nextMode === "splats") {
-              gsMeshRef.updateData(activeSplatsBuffer.slice(0));
+              pushBufferToGaussianMesh(gsMeshRef, activeSplatsBuffer.slice(0));
             } else {
               const modified = activeSplatsBuffer.slice(0);
               const dv = new DataView(modified);
@@ -1521,7 +1631,7 @@
                 dv.setFloat32(off + 20, targetRadius, true);
                 u8[off + 27] = 255;
               }
-              gsMeshRef.updateData(modified);
+              pushBufferToGaussianMesh(gsMeshRef, modified);
             }
           } catch (err) {
             console.warn("表示モード切替時のバッファ更新をスキップしました:", err);
@@ -1651,7 +1761,7 @@
           return;
         }
 
-        if (!gsMeshRef || !originalSplatsBuffer || typeof gsMeshRef.updateData !== "function") {
+        if (!gsMeshRef || !originalSplatsBuffer) {
           setStatus("現在の環境ではGPUバッファの直接クロップに対応していません。", true);
           return;
         }
@@ -1730,7 +1840,7 @@
           return;
         }
 
-        if (gsMeshRef && originalSplatsBuffer && typeof gsMeshRef.updateData === "function") {
+        if (gsMeshRef && originalSplatsBuffer) {
           activeSplatsBuffer = originalSplatsBuffer.slice(0);
           setDisplayMode(displayMode);
           const total = Math.floor(originalSplatsBuffer.byteLength / 32);
@@ -1770,7 +1880,6 @@
 
         demoRoot = new BABYLON.TransformNode("demoSpatialRoot", scene);
 
-        // Subtle reflective floor disc so space presence is immediately visible
         const floorDisc = BABYLON.MeshBuilder.CreateDisc(
           "demoFloorDisc",
           { radius: 14, tessellation: 64 },
@@ -1885,6 +1994,10 @@
       }
 
       function disposeCurrentModel() {
+        if (progressiveUpgradeTimer) {
+          window.clearTimeout(progressiveUpgradeTimer);
+          progressiveUpgradeTimer = null;
+        }
         if (currentRoot) {
           currentRoot.dispose(false, true);
           currentRoot = null;
@@ -2183,393 +2296,577 @@
         }
       }
 
-      async function parse3DGSForSoftwareRenderer(file, ext) {
+      /**
+       * Builds a fast lightweight preview .splat buffer (max ~150k splats) by evenly subsampling
+       * an existing compact 32-byte/splat ArrayBuffer so large scenes appear immediately.
+       * @param {ArrayBuffer} fullSplatBuffer
+       * @param {number} [targetPreviewCount=150000]
+       * @returns {ArrayBuffer}
+       */
+      function buildPreviewSplatBuffer(fullSplatBuffer, targetPreviewCount = 150000) {
+        const total = Math.floor(fullSplatBuffer.byteLength / 32);
+        if (total <= targetPreviewCount) {
+          return fullSplatBuffer.slice(0);
+        }
+        const stride = Math.ceil(total / targetPreviewCount);
+        const outCount = Math.ceil(total / stride);
+        const srcBytes = new Uint8Array(fullSplatBuffer);
+        const dstBytes = new Uint8Array(outCount * 32);
+        let dstIdx = 0;
+        for (let i = 0; i < total; i += stride) {
+          const srcOff = i * 32;
+          dstBytes.set(srcBytes.subarray(srcOff, srcOff + 32), dstIdx * 32);
+          dstIdx++;
+        }
+        return dstBytes.subarray(0, dstIdx * 32).buffer;
+      }
+
+      /**
+       * Converts a compact 32-byte/splat ArrayBuffer into the structure used by the
+       * Software 2D Canvas fallback renderer.
+       * @param {ArrayBuffer} splatBuffer
+       * @param {number} totalOriginal
+       */
+      function convertCompactSplatToSoftwarePoints(splatBuffer, totalOriginal) {
         const MAX_SW_POINTS = 120000;
-        const SH_C0 = 0.28209479177387814;
+        const total = Math.floor(splatBuffer.byteLength / 32);
+        const stride = Math.max(1, Math.ceil(total / MAX_SW_POINTS));
+        const cap = Math.ceil(total / stride);
+        const dv = new DataView(splatBuffer);
+        const u8 = new Uint8Array(splatBuffer);
 
-        let buffer = await file.arrayBuffer();
-        if (ext === ".spz") {
-          if (typeof DecompressionStream === "undefined") {
-            throw new Error("このブラウザは .spz の解凍（DecompressionStream）に対応していません。");
-          }
-          const ds = new DecompressionStream("gzip");
-          const decompressedStream = new Blob([buffer]).stream().pipeThrough(ds);
-          buffer = await new Response(decompressedStream).arrayBuffer();
-        }
-
-        const view = new DataView(buffer);
-        const bytes = new Uint8Array(buffer);
-
-        let totalPoints = 0;
-        let stride = 1;
-        let positions = null;
-        let colors = null;
-        let scales = null;
-        let rots = null;
-        let hasExplicitScale = false;
-        let outCount = 0;
-
-        if (ext === ".splat") {
-          totalPoints = Math.floor(buffer.byteLength / 32);
-          if (totalPoints <= 0) throw new Error(".splat データが空です。");
-          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
-          const cap = Math.ceil(totalPoints / stride);
-          positions = new Float32Array(cap * 3);
-          colors = new Uint8Array(cap * 4);
-          scales = new Float32Array(cap * 3);
-          rots = new Float32Array(cap * 4);
-          hasExplicitScale = true;
-
-          for (let i = 0; i < totalPoints; i += stride) {
-            const off = i * 32;
-            positions[outCount * 3] = view.getFloat32(off, true);
-            positions[outCount * 3 + 1] = view.getFloat32(off + 4, true);
-            positions[outCount * 3 + 2] = view.getFloat32(off + 8, true);
-
-            scales[outCount * 3] = Math.max(view.getFloat32(off + 12, true), 0.0005);
-            scales[outCount * 3 + 1] = Math.max(view.getFloat32(off + 16, true), 0.0005);
-            scales[outCount * 3 + 2] = Math.max(view.getFloat32(off + 20, true), 0.0005);
-
-            colors[outCount * 4] = bytes[off + 24];
-            colors[outCount * 4 + 1] = bytes[off + 25];
-            colors[outCount * 4 + 2] = bytes[off + 26];
-            colors[outCount * 4 + 3] = bytes[off + 27];
-
-            const rw = (bytes[off + 28] - 128) / 128;
-            const rx = (bytes[off + 29] - 128) / 128;
-            const ry = (bytes[off + 30] - 128) / 128;
-            const rz = (bytes[off + 31] - 128) / 128;
-            const qLen = Math.hypot(rw, rx, ry, rz) || 1;
-            rots[outCount * 4] = rw / qLen;
-            rots[outCount * 4 + 1] = rx / qLen;
-            rots[outCount * 4 + 2] = ry / qLen;
-            rots[outCount * 4 + 3] = rz / qLen;
-            outCount++;
-          }
-        } else if (ext === ".spz") {
-          if (buffer.byteLength < 16) throw new Error(".spz ヘッダが不正です。");
-          const magic = view.getUint32(0, true);
-          if (magic !== 0x5053474e) throw new Error(".spz マジックナンバーが一致しません。");
-          totalPoints = view.getUint32(4, true);
-          const fractionalBits = bytes[9] || 12;
-          const posScale = 1 / (1 << fractionalBits);
-          const posSectionBytes = totalPoints * 9;
-          const alphaOffset = 16 + posSectionBytes;
-          const colorOffset = alphaOffset + totalPoints;
-          const scaleOffset = colorOffset + totalPoints * 3;
-          const rotOffset = scaleOffset + totalPoints * 3;
-
-          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
-          const cap = Math.ceil(totalPoints / stride);
-          positions = new Float32Array(cap * 3);
-          colors = new Uint8Array(cap * 4);
-          scales = new Float32Array(cap * 3);
-          rots = new Float32Array(cap * 4);
-          hasExplicitScale = scaleOffset + totalPoints * 3 <= bytes.length;
-
-          const readInt24 = (offset) => {
-            let val = bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
-            if (val & 0x800000) val |= 0xff000000;
-            return val * posScale;
-          };
-
-          for (let i = 0; i < totalPoints; i += stride) {
-            const pOff = 16 + i * 9;
-            positions[outCount * 3] = readInt24(pOff);
-            positions[outCount * 3 + 1] = readInt24(pOff + 3);
-            positions[outCount * 3 + 2] = readInt24(pOff + 6);
-
-            const cOff = colorOffset + i * 3;
-            colors[outCount * 4] = cOff < bytes.length ? bytes[cOff] : 200;
-            colors[outCount * 4 + 1] = cOff + 1 < bytes.length ? bytes[cOff + 1] : 215;
-            colors[outCount * 4 + 2] = cOff + 2 < bytes.length ? bytes[cOff + 2] : 235;
-            colors[outCount * 4 + 3] = alphaOffset + i < bytes.length ? bytes[alphaOffset + i] : 220;
-
-            if (hasExplicitScale) {
-              const sOff = scaleOffset + i * 3;
-              scales[outCount * 3] = Math.exp(bytes[sOff] / 16.0 - 10.0);
-              scales[outCount * 3 + 1] = Math.exp(bytes[sOff + 1] / 16.0 - 10.0);
-              scales[outCount * 3 + 2] = Math.exp(bytes[sOff + 2] / 16.0 - 10.0);
-            } else {
-              scales[outCount * 3] = 0.02;
-              scales[outCount * 3 + 1] = 0.02;
-              scales[outCount * 3 + 2] = 0.02;
-            }
-
-            if (rotOffset + i * 3 + 2 < bytes.length) {
-              const rOff = rotOffset + i * 3;
-              const rx = bytes[rOff] / 127.5 - 1.0;
-              const ry = bytes[rOff + 1] / 127.5 - 1.0;
-              const rz = bytes[rOff + 2] / 127.5 - 1.0;
-              const rw = Math.sqrt(Math.max(0, 1.0 - (rx * rx + ry * ry + rz * rz)));
-              rots[outCount * 4] = rw;
-              rots[outCount * 4 + 1] = rx;
-              rots[outCount * 4 + 2] = ry;
-              rots[outCount * 4 + 3] = rz;
-            } else {
-              rots[outCount * 4] = 1;
-            }
-            outCount++;
-          }
-        } else {
-          const headerProbe = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 32768)));
-          const endMarker = "end_header";
-          const markerIdx = headerProbe.indexOf(endMarker);
-          if (markerIdx < 0) throw new Error(".ply ヘッダが見つかりません。");
-
-          let headerEndByte = markerIdx + endMarker.length;
-          if (bytes[headerEndByte] === 13 && bytes[headerEndByte + 1] === 10) {
-            headerEndByte += 2;
-          } else if (bytes[headerEndByte] === 10) {
-            headerEndByte += 1;
-          }
-
-          const headerLines = headerProbe.slice(0, markerIdx).split(/\r?\n/);
-          let isBinaryLE = false;
-          let inVertexElement = false;
-          const props = [];
-          let rowBytes = 0;
-
-          const typeSizes = {
-            char: 1, uchar: 1, int8: 1, uint8: 1,
-            short: 2, ushort: 2, int16: 2, uint16: 2,
-            int: 4, uint: 4, int32: 4, uint32: 4, float: 4, float32: 4,
-            double: 8, float64: 8
-          };
-
-          for (const rawLine of headerLines) {
-            const line = rawLine.trim();
-            if (line.startsWith("format ")) {
-              isBinaryLE = line.includes("binary_little_endian");
-            } else if (line.startsWith("element ")) {
-              const parts = line.split(/\s+/);
-              if (parts[1] === "vertex") {
-                inVertexElement = true;
-                totalPoints = parseInt(parts[2], 10) || 0;
-              } else {
-                inVertexElement = false;
-              }
-            } else if (inVertexElement && line.startsWith("property ")) {
-              const parts = line.split(/\s+/);
-              const pType = parts[1];
-              const pName = parts[2];
-              const sz = typeSizes[pType] || 4;
-              props.push({ name: pName, type: pType, offset: rowBytes, size: sz });
-              rowBytes += sz;
-            }
-          }
-
-          if (totalPoints <= 0 || rowBytes <= 0) {
-            throw new Error(".ply 頂点データが見つかりません。");
-          }
-
-          const propMap = new Map(props.map((p) => [p.name, p]));
-          const px = propMap.get("x");
-          const py = propMap.get("y");
-          const pz = propMap.get("z");
-          if (!px || !py || !pz) throw new Error(".ply に XYZ 座標が含まれていません。");
-
-          const fdc0 = propMap.get("f_dc_0");
-          const fdc1 = propMap.get("f_dc_1");
-          const fdc2 = propMap.get("f_dc_2");
-          const cred = propMap.get("red");
-          const cgreen = propMap.get("green");
-          const cblue = propMap.get("blue");
-          const popacity = propMap.get("opacity");
-          const pscale0 = propMap.get("scale_0");
-          const pscale1 = propMap.get("scale_1");
-          const pscale2 = propMap.get("scale_2");
-          const prot0 = propMap.get("rot_0");
-          const prot1 = propMap.get("rot_1");
-          const prot2 = propMap.get("rot_2");
-          const prot3 = propMap.get("rot_3");
-          hasExplicitScale = Boolean(pscale0 && pscale1 && pscale2);
-
-          const readProp = (baseOff, prop) => {
-            if (!prop) return 0;
-            const o = baseOff + prop.offset;
-            switch (prop.type) {
-              case "float":
-              case "float32":
-                return view.getFloat32(o, true);
-              case "double":
-              case "float64":
-                return view.getFloat64(o, true);
-              case "uchar":
-              case "uint8":
-                return bytes[o];
-              case "char":
-              case "int8":
-                return view.getInt8(o);
-              case "short":
-              case "int16":
-                return view.getInt16(o, true);
-              case "ushort":
-              case "uint16":
-                return view.getUint16(o, true);
-              case "int":
-              case "int32":
-                return view.getInt32(o, true);
-              case "uint":
-              case "uint32":
-                return view.getUint32(o, true);
-              default:
-                return view.getFloat32(o, true);
-            }
-          };
-
-          stride = Math.max(1, Math.ceil(totalPoints / MAX_SW_POINTS));
-          const cap = Math.ceil(totalPoints / stride);
-          positions = new Float32Array(cap * 3);
-          colors = new Uint8Array(cap * 4);
-          scales = new Float32Array(cap * 3);
-          rots = new Float32Array(cap * 4);
-
-          if (isBinaryLE) {
-            for (let i = 0; i < totalPoints; i += stride) {
-              const baseOff = headerEndByte + i * rowBytes;
-              if (baseOff + rowBytes > buffer.byteLength) break;
-
-              positions[outCount * 3] = readProp(baseOff, px);
-              positions[outCount * 3 + 1] = readProp(baseOff, py);
-              positions[outCount * 3 + 2] = readProp(baseOff, pz);
-
-              let r = 210, g = 225, b = 240, a = 235;
-              if (fdc0 && fdc1 && fdc2) {
-                r = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc0)) * 255), 0, 255);
-                g = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc1)) * 255), 0, 255);
-                b = clamp(Math.round((0.5 + SH_C0 * readProp(baseOff, fdc2)) * 255), 0, 255);
-              } else if (cred && cgreen && cblue) {
-                r = clamp(Math.round(readProp(baseOff, cred)), 0, 255);
-                g = clamp(Math.round(readProp(baseOff, cgreen)), 0, 255);
-                b = clamp(Math.round(readProp(baseOff, cblue)), 0, 255);
-              }
-              if (popacity) {
-                const op = readProp(baseOff, popacity);
-                const sig = 1 / (1 + Math.exp(-op));
-                a = clamp(Math.round(sig * 255), 25, 255);
-              }
-
-              colors[outCount * 4] = r;
-              colors[outCount * 4 + 1] = g;
-              colors[outCount * 4 + 2] = b;
-              colors[outCount * 4 + 3] = a;
-
-              if (hasExplicitScale) {
-                scales[outCount * 3] = Math.exp(clamp(readProp(baseOff, pscale0), -12, 4));
-                scales[outCount * 3 + 1] = Math.exp(clamp(readProp(baseOff, pscale1), -12, 4));
-                scales[outCount * 3 + 2] = Math.exp(clamp(readProp(baseOff, pscale2), -12, 4));
-              }
-
-              if (prot0 && prot1 && prot2 && prot3) {
-                const rw = readProp(baseOff, prot0);
-                const rx = readProp(baseOff, prot1);
-                const ry = readProp(baseOff, prot2);
-                const rz = readProp(baseOff, prot3);
-                const qLen = Math.hypot(rw, rx, ry, rz) || 1;
-                rots[outCount * 4] = rw / qLen;
-                rots[outCount * 4 + 1] = rx / qLen;
-                rots[outCount * 4 + 2] = ry / qLen;
-                rots[outCount * 4 + 3] = rz / qLen;
-              } else {
-                rots[outCount * 4] = 1;
-              }
-              outCount++;
-            }
-          } else {
-            const bodyText = new TextDecoder().decode(bytes.subarray(headerEndByte));
-            const lines = bodyText.split(/\r?\n/);
-            const idxX = props.findIndex((p) => p.name === "x");
-            const idxY = props.findIndex((p) => p.name === "y");
-            const idxZ = props.findIndex((p) => p.name === "z");
-            const idxF0 = props.findIndex((p) => p.name === "f_dc_0");
-            const idxF1 = props.findIndex((p) => p.name === "f_dc_1");
-            const idxF2 = props.findIndex((p) => p.name === "f_dc_2");
-            const idxR = props.findIndex((p) => p.name === "red");
-            const idxG = props.findIndex((p) => p.name === "green");
-            const idxB = props.findIndex((p) => p.name === "blue");
-            const idxS0 = props.findIndex((p) => p.name === "scale_0");
-            const idxS1 = props.findIndex((p) => p.name === "scale_1");
-            const idxS2 = props.findIndex((p) => p.name === "scale_2");
-
-            for (let i = 0; i < Math.min(totalPoints, lines.length); i += stride) {
-              const cols = lines[i].trim().split(/\s+/);
-              if (cols.length < 3) continue;
-              positions[outCount * 3] = parseFloat(cols[idxX]) || 0;
-              positions[outCount * 3 + 1] = parseFloat(cols[idxY]) || 0;
-              positions[outCount * 3 + 2] = parseFloat(cols[idxZ]) || 0;
-
-              let r = 210, g = 225, b = 240;
-              if (idxF0 >= 0 && idxF1 >= 0 && idxF2 >= 0) {
-                r = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF0]) || 0)) * 255), 0, 255);
-                g = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF1]) || 0)) * 255), 0, 255);
-                b = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF2]) || 0)) * 255), 0, 255);
-              } else if (idxR >= 0 && idxG >= 0 && idxB >= 0) {
-                r = clamp(Math.round(parseFloat(cols[idxR]) || 0), 0, 255);
-                g = clamp(Math.round(parseFloat(cols[idxG]) || 0), 0, 255);
-                b = clamp(Math.round(parseFloat(cols[idxB]) || 0), 0, 255);
-              }
-              colors[outCount * 4] = r;
-              colors[outCount * 4 + 1] = g;
-              colors[outCount * 4 + 2] = b;
-              colors[outCount * 4 + 3] = 235;
-
-              if (idxS0 >= 0 && idxS1 >= 0 && idxS2 >= 0) {
-                scales[outCount * 3] = Math.exp(clamp(parseFloat(cols[idxS0]) || -4, -12, 4));
-                scales[outCount * 3 + 1] = Math.exp(clamp(parseFloat(cols[idxS1]) || -4, -12, 4));
-                scales[outCount * 3 + 2] = Math.exp(clamp(parseFloat(cols[idxS2]) || -4, -12, 4));
-              }
-              rots[outCount * 4] = 1;
-              outCount++;
-            }
-          }
-        }
-
+        const positions = new Float32Array(cap * 3);
+        const colors = new Uint8Array(cap * 4);
+        const scales = new Float32Array(cap * 3);
+        const rots = new Float32Array(cap * 4);
         const min = [Infinity, Infinity, Infinity];
         const max = [-Infinity, -Infinity, -Infinity];
-        for (let i = 0; i < outCount; i++) {
-          const x = positions[i * 3];
-          const y = positions[i * 3 + 1];
-          const z = positions[i * 3 + 2];
+        let outCount = 0;
+
+        for (let i = 0; i < total; i += stride) {
+          const off = i * 32;
+          const x = dv.getFloat32(off, true);
+          const y = dv.getFloat32(off + 4, true);
+          const z = dv.getFloat32(off + 8, true);
+          positions[outCount * 3] = x;
+          positions[outCount * 3 + 1] = y;
+          positions[outCount * 3 + 2] = z;
+
           if (x < min[0]) min[0] = x;
           if (y < min[1]) min[1] = y;
           if (z < min[2]) min[2] = z;
           if (x > max[0]) max[0] = x;
           if (y > max[1]) max[1] = y;
           if (z > max[2]) max[2] = z;
-        }
 
-        const bounds = outCount > 0 ? { min, max } : { min: [-4, -4, -4], max: [4, 4, 4] };
+          scales[outCount * 3] = dv.getFloat32(off + 12, true);
+          scales[outCount * 3 + 1] = dv.getFloat32(off + 16, true);
+          scales[outCount * 3 + 2] = dv.getFloat32(off + 20, true);
 
-        if (!hasExplicitScale && outCount > 0) {
-          const vol =
-            Math.max(bounds.max[0] - bounds.min[0], 0.01) *
-            Math.max(bounds.max[1] - bounds.min[1], 0.01) *
-            Math.max(bounds.max[2] - bounds.min[2], 0.01);
-          const estSpacing = Math.cbrt(vol / outCount) * 1.35;
-          for (let i = 0; i < outCount * 3; i++) {
-            scales[i] = estSpacing;
-          }
+          colors[outCount * 4] = u8[off + 24];
+          colors[outCount * 4 + 1] = u8[off + 25];
+          colors[outCount * 4 + 2] = u8[off + 26];
+          colors[outCount * 4 + 3] = u8[off + 27];
+
+          rots[outCount * 4] = (u8[off + 28] - 128) / 128;
+          rots[outCount * 4 + 1] = (u8[off + 29] - 128) / 128;
+          rots[outCount * 4 + 2] = (u8[off + 30] - 128) / 128;
+          rots[outCount * 4 + 3] = (u8[off + 31] - 128) / 128;
+          outCount++;
         }
 
         return {
           count: outCount,
-          totalOriginal: totalPoints,
+          totalOriginal,
           positions: positions.subarray(0, outCount * 3),
           colors: colors.subarray(0, outCount * 4),
           scales: scales.subarray(0, outCount * 3),
           rots: rots.subarray(0, outCount * 4),
-          bounds
+          bounds: outCount > 0 ? { min, max } : { min: [-4, -4, -4], max: [4, 4, 4] }
         };
+      }
+
+      /**
+       * High-speed streaming converter from large .ply files directly into a compact
+       * 32-byte/splat ArrayBuffer:
+       * - Reads only the first 64KB slice to parse the PLY header without copying full file twice.
+       * - Strips heavy higher-order SH coefficients (f_rest_0..44), shrinking memory ~8x.
+       * - Applies user splat budget subsampling & ultra-low opacity pruning on the fly.
+       * - Processes in 65,536-vertex chunks with UI thread yields so large files never freeze the tab.
+       *
+       * @param {File} file
+       * @param {number} maxSplatBudget - 0 means unlimited
+       * @param {(pct: number, stage: string, detail?: string) => void} onProgress
+       * @returns {Promise<{ splatBuffer: ArrayBuffer, keptCount: number, totalOriginal: number, culledLowAlpha: number }>}
+       */
+      async function fastConvertPlyToCompactSplat(file, maxSplatBudget, onProgress) {
+        const headerProbeSize = Math.min(file.size, 65536);
+        const headerSliceBuffer = await file.slice(0, headerProbeSize).arrayBuffer();
+        const headerProbeBytes = new Uint8Array(headerSliceBuffer);
+        const headerProbeText = new TextDecoder().decode(headerProbeBytes);
+
+        const endMarker = "end_header";
+        const markerIdx = headerProbeText.indexOf(endMarker);
+        if (markerIdx < 0) {
+          throw new Error(".ply ヘッダ（end_header）が見つかりません。");
+        }
+
+        let headerEndByte = markerIdx + endMarker.length;
+        if (headerProbeBytes[headerEndByte] === 13 && headerProbeBytes[headerEndByte + 1] === 10) {
+          headerEndByte += 2;
+        } else if (headerProbeBytes[headerEndByte] === 10) {
+          headerEndByte += 1;
+        }
+
+        const headerLines = headerProbeText.slice(0, markerIdx).split(/\r?\n/);
+        let formatType = "unknown";
+        let inVertexElement = false;
+        let totalVertices = 0;
+        const props = [];
+        let rowBytes = 0;
+
+        const typeSizes = {
+          char: 1, uchar: 1, int8: 1, uint8: 1,
+          short: 2, ushort: 2, int16: 2, uint16: 2,
+          int: 4, uint: 4, int32: 4, uint32: 4, float: 4, float32: 4,
+          double: 8, float64: 8
+        };
+
+        for (const rawLine of headerLines) {
+          const line = rawLine.trim();
+          if (line.startsWith("format ")) {
+            if (line.includes("binary_little_endian")) formatType = "binary_le";
+            else if (line.includes("ascii")) formatType = "ascii";
+          } else if (line.startsWith("element ")) {
+            const parts = line.split(/\s+/);
+            if (parts[1] === "vertex") {
+              inVertexElement = true;
+              totalVertices = parseInt(parts[2], 10) || 0;
+            } else {
+              inVertexElement = false;
+            }
+          } else if (inVertexElement && line.startsWith("property ")) {
+            const parts = line.split(/\s+/);
+            const pType = parts[1];
+            const pName = parts[2];
+            const sz = typeSizes[pType] || 4;
+            props.push({ name: pName, type: pType, offset: rowBytes, size: sz });
+            rowBytes += sz;
+          }
+        }
+
+        if (totalVertices <= 0 || rowBytes <= 0) {
+          throw new Error(".ply ファイル内に有効な頂点データが見つかりません。");
+        }
+
+        const propMap = new Map(props.map((p) => [p.name, p]));
+        const px = propMap.get("x");
+        const py = propMap.get("y");
+        const pz = propMap.get("z");
+        if (!px || !py || !pz) {
+          throw new Error(".ply に XYZ 座標プロパティが含まれていません。");
+        }
+
+        const fdc0 = propMap.get("f_dc_0");
+        const fdc1 = propMap.get("f_dc_1");
+        const fdc2 = propMap.get("f_dc_2");
+        const cred = propMap.get("red");
+        const cgreen = propMap.get("green");
+        const cblue = propMap.get("blue");
+        const popacity = propMap.get("opacity");
+        const pscale0 = propMap.get("scale_0");
+        const pscale1 = propMap.get("scale_1");
+        const pscale2 = propMap.get("scale_2");
+        const prot0 = propMap.get("rot_0");
+        const prot1 = propMap.get("rot_1");
+        const prot2 = propMap.get("rot_2");
+        const prot3 = propMap.get("rot_3");
+        const hasExplicitScale = Boolean(pscale0 && pscale1 && pscale2);
+
+        const stride =
+          maxSplatBudget > 0 && totalVertices > maxSplatBudget
+            ? Math.ceil(totalVertices / maxSplatBudget)
+            : 1;
+        const maxOutCount = Math.ceil(totalVertices / stride);
+
+        onProgress(
+          16,
+          "PLYバイナリ読込中...",
+          `元頂点数: ${totalVertices.toLocaleString()} / 目標抽出: ${maxOutCount.toLocaleString()}粒`
+        );
+
+        const fullBuffer = await file.arrayBuffer();
+        const srcView = new DataView(fullBuffer);
+        const srcBytes = new Uint8Array(fullBuffer);
+
+        const outBuffer = new ArrayBuffer(maxOutCount * 32);
+        const dstView = new DataView(outBuffer);
+        const dstBytes = new Uint8Array(outBuffer);
+
+        let keptCount = 0;
+        let culledLowAlpha = 0;
+
+        if (formatType === "binary_le") {
+          // Fast path when properties are standard float32 (99% of 3DGS PLY files)
+          const allFloat32 =
+            px.type === "float" &&
+            py.type === "float" &&
+            pz.type === "float" &&
+            (!fdc0 || fdc0.type === "float") &&
+            (!popacity || popacity.type === "float") &&
+            (!pscale0 || pscale0.type === "float") &&
+            (!prot0 || prot0.type === "float");
+
+          const readPropGeneric = (baseOff, prop) => {
+            if (!prop) return 0;
+            const o = baseOff + prop.offset;
+            switch (prop.type) {
+              case "float":
+              case "float32":
+                return srcView.getFloat32(o, true);
+              case "double":
+              case "float64":
+                return srcView.getFloat64(o, true);
+              case "uchar":
+              case "uint8":
+                return srcBytes[o];
+              case "char":
+              case "int8":
+                return srcView.getInt8(o);
+              case "short":
+              case "int16":
+                return srcView.getInt16(o, true);
+              case "ushort":
+              case "uint16":
+                return srcView.getUint16(o, true);
+              case "int":
+              case "int32":
+                return srcView.getInt32(o, true);
+              case "uint":
+              case "uint32":
+                return srcView.getUint32(o, true);
+              default:
+                return srcView.getFloat32(o, true);
+            }
+          };
+
+          const CHUNK_VERTICES = 65536;
+          const idxStep = stride;
+          const totalSteps = Math.ceil(totalVertices / idxStep);
+          let processedSteps = 0;
+
+          for (let startIdx = 0; startIdx < totalVertices; startIdx += CHUNK_VERTICES * idxStep) {
+            const endIdx = Math.min(totalVertices, startIdx + CHUNK_VERTICES * idxStep);
+
+            for (let i = startIdx; i < endIdx; i += idxStep) {
+              const baseOff = headerEndByte + i * rowBytes;
+              if (baseOff + rowBytes > fullBuffer.byteLength) break;
+
+              // Filter out nearly invisible noise splats (alpha < 4/255) when opacity property exists
+              let alphaByte = 255;
+              if (popacity) {
+                const rawOp = allFloat32
+                  ? srcView.getFloat32(baseOff + popacity.offset, true)
+                  : readPropGeneric(baseOff, popacity);
+                const sig = 1 / (1 + Math.exp(-rawOp));
+                alphaByte = clamp(Math.round(sig * 255), 0, 255);
+                if (alphaByte < 4) {
+                  culledLowAlpha++;
+                  continue;
+                }
+              }
+
+              const x = allFloat32
+                ? srcView.getFloat32(baseOff + px.offset, true)
+                : readPropGeneric(baseOff, px);
+              const y = allFloat32
+                ? srcView.getFloat32(baseOff + py.offset, true)
+                : readPropGeneric(baseOff, py);
+              const z = allFloat32
+                ? srcView.getFloat32(baseOff + pz.offset, true)
+                : readPropGeneric(baseOff, pz);
+
+              if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+                continue;
+              }
+
+              const dstOff = keptCount * 32;
+              dstView.setFloat32(dstOff, x, true);
+              dstView.setFloat32(dstOff + 4, y, true);
+              dstView.setFloat32(dstOff + 8, z, true);
+
+              if (hasExplicitScale) {
+                const s0 = allFloat32
+                  ? srcView.getFloat32(baseOff + pscale0.offset, true)
+                  : readPropGeneric(baseOff, pscale0);
+                const s1 = allFloat32
+                  ? srcView.getFloat32(baseOff + pscale1.offset, true)
+                  : readPropGeneric(baseOff, pscale1);
+                const s2 = allFloat32
+                  ? srcView.getFloat32(baseOff + pscale2.offset, true)
+                  : readPropGeneric(baseOff, pscale2);
+                dstView.setFloat32(dstOff + 12, Math.exp(clamp(s0, -14, 5)), true);
+                dstView.setFloat32(dstOff + 16, Math.exp(clamp(s1, -14, 5)), true);
+                dstView.setFloat32(dstOff + 20, Math.exp(clamp(s2, -14, 5)), true);
+              } else {
+                dstView.setFloat32(dstOff + 12, 0.015, true);
+                dstView.setFloat32(dstOff + 16, 0.015, true);
+                dstView.setFloat32(dstOff + 20, 0.015, true);
+              }
+
+              let r = 210, g = 225, b = 240;
+              if (fdc0 && fdc1 && fdc2) {
+                const c0 = allFloat32
+                  ? srcView.getFloat32(baseOff + fdc0.offset, true)
+                  : readPropGeneric(baseOff, fdc0);
+                const c1 = allFloat32
+                  ? srcView.getFloat32(baseOff + fdc1.offset, true)
+                  : readPropGeneric(baseOff, fdc1);
+                const c2 = allFloat32
+                  ? srcView.getFloat32(baseOff + fdc2.offset, true)
+                  : readPropGeneric(baseOff, fdc2);
+                r = clamp(Math.round((0.5 + SH_C0 * c0) * 255), 0, 255);
+                g = clamp(Math.round((0.5 + SH_C0 * c1) * 255), 0, 255);
+                b = clamp(Math.round((0.5 + SH_C0 * c2) * 255), 0, 255);
+              } else if (cred && cgreen && cblue) {
+                r = clamp(Math.round(readPropGeneric(baseOff, cred)), 0, 255);
+                g = clamp(Math.round(readPropGeneric(baseOff, cgreen)), 0, 255);
+                b = clamp(Math.round(readPropGeneric(baseOff, cblue)), 0, 255);
+              }
+
+              dstBytes[dstOff + 24] = r;
+              dstBytes[dstOff + 25] = g;
+              dstBytes[dstOff + 26] = b;
+              dstBytes[dstOff + 27] = alphaByte;
+
+              if (prot0 && prot1 && prot2 && prot3) {
+                const rw = allFloat32
+                  ? srcView.getFloat32(baseOff + prot0.offset, true)
+                  : readPropGeneric(baseOff, prot0);
+                const rx = allFloat32
+                  ? srcView.getFloat32(baseOff + prot1.offset, true)
+                  : readPropGeneric(baseOff, prot1);
+                const ry = allFloat32
+                  ? srcView.getFloat32(baseOff + prot2.offset, true)
+                  : readPropGeneric(baseOff, prot2);
+                const rz = allFloat32
+                  ? srcView.getFloat32(baseOff + prot3.offset, true)
+                  : readPropGeneric(baseOff, prot3);
+                const qLen = Math.hypot(rw, rx, ry, rz) || 1;
+                dstBytes[dstOff + 28] = clamp(Math.round((rw / qLen) * 128 + 128), 0, 255);
+                dstBytes[dstOff + 29] = clamp(Math.round((rx / qLen) * 128 + 128), 0, 255);
+                dstBytes[dstOff + 30] = clamp(Math.round((ry / qLen) * 128 + 128), 0, 255);
+                dstBytes[dstOff + 31] = clamp(Math.round((rz / qLen) * 128 + 128), 0, 255);
+              } else {
+                dstBytes[dstOff + 28] = 255;
+                dstBytes[dstOff + 29] = 128;
+                dstBytes[dstOff + 30] = 128;
+                dstBytes[dstOff + 31] = 128;
+              }
+
+              keptCount++;
+            }
+
+            processedSteps += Math.ceil((endIdx - startIdx) / idxStep);
+            const pct = 22 + (processedSteps / Math.max(totalSteps, 1)) * 62;
+            onProgress(
+              pct,
+              "高速コンパクト変換中...",
+              `変換済: ${keptCount.toLocaleString()} / ${totalVertices.toLocaleString()} 粒`
+            );
+            await yieldToMainThread();
+          }
+        } else {
+          // ASCII PLY fallback
+          const bodyText = new TextDecoder().decode(srcBytes.subarray(headerEndByte));
+          const lines = bodyText.split(/\r?\n/);
+          const idxX = props.findIndex((p) => p.name === "x");
+          const idxY = props.findIndex((p) => p.name === "y");
+          const idxZ = props.findIndex((p) => p.name === "z");
+          const idxF0 = props.findIndex((p) => p.name === "f_dc_0");
+          const idxF1 = props.findIndex((p) => p.name === "f_dc_1");
+          const idxF2 = props.findIndex((p) => p.name === "f_dc_2");
+          const idxR = props.findIndex((p) => p.name === "red");
+          const idxG = props.findIndex((p) => p.name === "green");
+          const idxB = props.findIndex((p) => p.name === "blue");
+          const idxOp = props.findIndex((p) => p.name === "opacity");
+          const idxS0 = props.findIndex((p) => p.name === "scale_0");
+          const idxS1 = props.findIndex((p) => p.name === "scale_1");
+          const idxS2 = props.findIndex((p) => p.name === "scale_2");
+          const idxQ0 = props.findIndex((p) => p.name === "rot_0");
+          const idxQ1 = props.findIndex((p) => p.name === "rot_1");
+          const idxQ2 = props.findIndex((p) => p.name === "rot_2");
+          const idxQ3 = props.findIndex((p) => p.name === "rot_3");
+
+          const limit = Math.min(totalVertices, lines.length);
+          for (let i = 0; i < limit; i += stride) {
+            const cols = lines[i].trim().split(/\s+/);
+            if (cols.length < 3) continue;
+
+            let alphaByte = 255;
+            if (idxOp >= 0) {
+              const op = parseFloat(cols[idxOp]) || 0;
+              alphaByte = clamp(Math.round((1 / (1 + Math.exp(-op))) * 255), 0, 255);
+              if (alphaByte < 4) {
+                culledLowAlpha++;
+                continue;
+              }
+            }
+
+            const dstOff = keptCount * 32;
+            dstView.setFloat32(dstOff, parseFloat(cols[idxX]) || 0, true);
+            dstView.setFloat32(dstOff + 4, parseFloat(cols[idxY]) || 0, true);
+            dstView.setFloat32(dstOff + 8, parseFloat(cols[idxZ]) || 0, true);
+
+            if (idxS0 >= 0 && idxS1 >= 0 && idxS2 >= 0) {
+              dstView.setFloat32(dstOff + 12, Math.exp(clamp(parseFloat(cols[idxS0]) || -4, -14, 5)), true);
+              dstView.setFloat32(dstOff + 16, Math.exp(clamp(parseFloat(cols[idxS1]) || -4, -14, 5)), true);
+              dstView.setFloat32(dstOff + 20, Math.exp(clamp(parseFloat(cols[idxS2]) || -4, -14, 5)), true);
+            } else {
+              dstView.setFloat32(dstOff + 12, 0.015, true);
+              dstView.setFloat32(dstOff + 16, 0.015, true);
+              dstView.setFloat32(dstOff + 20, 0.015, true);
+            }
+
+            let r = 210, g = 225, b = 240;
+            if (idxF0 >= 0 && idxF1 >= 0 && idxF2 >= 0) {
+              r = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF0]) || 0)) * 255), 0, 255);
+              g = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF1]) || 0)) * 255), 0, 255);
+              b = clamp(Math.round((0.5 + SH_C0 * (parseFloat(cols[idxF2]) || 0)) * 255), 0, 255);
+            } else if (idxR >= 0 && idxG >= 0 && idxB >= 0) {
+              r = clamp(Math.round(parseFloat(cols[idxR]) || 0), 0, 255);
+              g = clamp(Math.round(parseFloat(cols[idxG]) || 0), 0, 255);
+              b = clamp(Math.round(parseFloat(cols[idxB]) || 0), 0, 255);
+            }
+            dstBytes[dstOff + 24] = r;
+            dstBytes[dstOff + 25] = g;
+            dstBytes[dstOff + 26] = b;
+            dstBytes[dstOff + 27] = alphaByte;
+
+            if (idxQ0 >= 0 && idxQ1 >= 0 && idxQ2 >= 0 && idxQ3 >= 0) {
+              const rw = parseFloat(cols[idxQ0]) || 1;
+              const rx = parseFloat(cols[idxQ1]) || 0;
+              const ry = parseFloat(cols[idxQ2]) || 0;
+              const rz = parseFloat(cols[idxQ3]) || 0;
+              const qLen = Math.hypot(rw, rx, ry, rz) || 1;
+              dstBytes[dstOff + 28] = clamp(Math.round((rw / qLen) * 128 + 128), 0, 255);
+              dstBytes[dstOff + 29] = clamp(Math.round((rx / qLen) * 128 + 128), 0, 255);
+              dstBytes[dstOff + 30] = clamp(Math.round((ry / qLen) * 128 + 128), 0, 255);
+              dstBytes[dstOff + 31] = clamp(Math.round((rz / qLen) * 128 + 128), 0, 255);
+            } else {
+              dstBytes[dstOff + 28] = 255;
+              dstBytes[dstOff + 29] = 128;
+              dstBytes[dstOff + 30] = 128;
+              dstBytes[dstOff + 31] = 128;
+            }
+
+            keptCount++;
+            if ((keptCount & 32767) === 0) {
+              const pct = 22 + (i / Math.max(limit, 1)) * 62;
+              onProgress(pct, "ASCII PLY変換中...", `変換済: ${keptCount.toLocaleString()} 粒`);
+              await yieldToMainThread();
+            }
+          }
+        }
+
+        if (keptCount === 0) {
+          throw new Error("有効なスプラットデータが見つかりませんでした。");
+        }
+
+        const trimmedBuffer = outBuffer.slice(0, keptCount * 32);
+        return {
+          splatBuffer: trimmedBuffer,
+          keptCount,
+          totalOriginal: totalVertices,
+          culledLowAlpha
+        };
+      }
+
+      async function parseSpzForSoftwareRenderer(file) {
+        let buffer = await file.arrayBuffer();
+        if (typeof DecompressionStream === "undefined") {
+          throw new Error("このブラウザは .spz の解凍（DecompressionStream）に対応していません。");
+        }
+        const ds = new DecompressionStream("gzip");
+        const decompressedStream = new Blob([buffer]).stream().pipeThrough(ds);
+        buffer = await new Response(decompressedStream).arrayBuffer();
+
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+        if (buffer.byteLength < 16) throw new Error(".spz ヘッダが不正です。");
+        const magic = view.getUint32(0, true);
+        if (magic !== 0x5053474e) throw new Error(".spz マジックナンバーが一致しません。");
+        const totalPoints = view.getUint32(4, true);
+        const fractionalBits = bytes[9] || 12;
+        const posScale = 1 / (1 << fractionalBits);
+        const posSectionBytes = totalPoints * 9;
+        const alphaOffset = 16 + posSectionBytes;
+        const colorOffset = alphaOffset + totalPoints;
+        const scaleOffset = colorOffset + totalPoints * 3;
+        const rotOffset = scaleOffset + totalPoints * 3;
+
+        const outBuffer = new ArrayBuffer(totalPoints * 32);
+        const dv = new DataView(outBuffer);
+        const u8 = new Uint8Array(outBuffer);
+
+        const readInt24 = (offset) => {
+          let val = bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+          if (val & 0x800000) val |= 0xff000000;
+          return val * posScale;
+        };
+
+        for (let i = 0; i < totalPoints; i++) {
+          const off = i * 32;
+          const pOff = 16 + i * 9;
+          dv.setFloat32(off, readInt24(pOff), true);
+          dv.setFloat32(off + 4, readInt24(pOff + 3), true);
+          dv.setFloat32(off + 8, readInt24(pOff + 6), true);
+
+          if (scaleOffset + i * 3 + 2 < bytes.length) {
+            const sOff = scaleOffset + i * 3;
+            dv.setFloat32(off + 12, Math.exp(bytes[sOff] / 16.0 - 10.0), true);
+            dv.setFloat32(off + 16, Math.exp(bytes[sOff + 1] / 16.0 - 10.0), true);
+            dv.setFloat32(off + 20, Math.exp(bytes[sOff + 2] / 16.0 - 10.0), true);
+          } else {
+            dv.setFloat32(off + 12, 0.02, true);
+            dv.setFloat32(off + 16, 0.02, true);
+            dv.setFloat32(off + 20, 0.02, true);
+          }
+
+          const cOff = colorOffset + i * 3;
+          u8[off + 24] = cOff < bytes.length ? bytes[cOff] : 200;
+          u8[off + 25] = cOff + 1 < bytes.length ? bytes[cOff + 1] : 215;
+          u8[off + 26] = cOff + 2 < bytes.length ? bytes[cOff + 2] : 235;
+          u8[off + 27] = alphaOffset + i < bytes.length ? bytes[alphaOffset + i] : 220;
+
+          if (rotOffset + i * 3 + 2 < bytes.length) {
+            const rOff = rotOffset + i * 3;
+            const rx = bytes[rOff] / 127.5 - 1.0;
+            const ry = bytes[rOff + 1] / 127.5 - 1.0;
+            const rz = bytes[rOff + 2] / 127.5 - 1.0;
+            const rw = Math.sqrt(Math.max(0, 1.0 - (rx * rx + ry * ry + rz * rz)));
+            u8[off + 28] = clamp(Math.round(rw * 128 + 128), 0, 255);
+            u8[off + 29] = clamp(Math.round(rx * 128 + 128), 0, 255);
+            u8[off + 30] = clamp(Math.round(ry * 128 + 128), 0, 255);
+            u8[off + 31] = clamp(Math.round(rz * 128 + 128), 0, 255);
+          } else {
+            u8[off + 28] = 255;
+            u8[off + 29] = 128;
+            u8[off + 30] = 128;
+            u8[off + 31] = 128;
+          }
+        }
+        return convertCompactSplatToSoftwarePoints(outBuffer, totalPoints);
       }
 
       async function load3DGSFile(file) {
         if (!file) return;
 
-        const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+        const sizeMB = file.size / (1024 * 1024);
+        const sizeMBText = `${sizeMB.toFixed(2)} MB`;
         if (ui.hudFileName) ui.hudFileName.textContent = file.name;
         setLoadingOverlayVisible(true, file.name, sizeMBText);
-        updateProgress(5, "読み込み開始...");
+        updateProgress(4, "読み込み開始...");
         setStatus(`読み込み開始: ${file.name} (${sizeMBText})`);
 
         const dotIdx = file.name.lastIndexOf(".");
@@ -2592,6 +2889,8 @@
 
         isLoading = true;
         currentFileName = file.name;
+        const myToken = ++loadGenerationToken;
+        const loadStartTime = performance.now();
 
         let blobUrl = null;
         let fallbackTimer = null;
@@ -2599,17 +2898,174 @@
         try {
           await waitNextFrame();
 
-          updateProgress(12, "3Dエンジン準備中...");
+          updateProgress(10, "3Dエンジン準備中...");
           await waitForBabylon(15000);
           if (!isEngineReady) {
             await initEngineAndScene();
           }
 
+          const maxSplatBudget = ui.maxSplatBudgetSelect
+            ? Number(ui.maxSplatBudgetSelect.value) || 0
+            : 1200000;
+          const useProgressive = Boolean(
+            ui.progressiveLoadCheck && ui.progressiveLoadCheck.checked
+          );
+
+          // FAST PIPELINE FOR .PLY FILES (Streaming Header -> Compact .splat -> Progressive Display)
+          if (ext === ".ply") {
+            const converted = await fastConvertPlyToCompactSplat(
+              file,
+              maxSplatBudget,
+              (pct, stage, detail) => updateProgress(pct, stage, detail)
+            );
+
+            if (myToken !== loadGenerationToken) return;
+
+            const compactMB = (converted.splatBuffer.byteLength / (1024 * 1024)).toFixed(2);
+            const savedPct = Math.max(
+              0,
+              Math.round((1 - converted.splatBuffer.byteLength / Math.max(file.size, 1)) * 100)
+            );
+
+            if (isSoftwareMode) {
+              updateProgress(88, "ソフトウェア3D空間へ展開中...");
+              await waitNextFrame();
+
+              const parsed = convertCompactSplatToSoftwarePoints(
+                converted.splatBuffer,
+                converted.totalOriginal
+              );
+              swOriginalPoints = parsed;
+              swPoints = parsed;
+              swRawBounds = parsed.bounds;
+              swSortIndices = new Int32Array(parsed.count);
+              swDepthBuffer = new Float32Array(parsed.count);
+              if (ui.splatCountBadge) {
+                ui.splatCountBadge.textContent = `スプラット: ${parsed.count.toLocaleString()}`;
+              }
+
+              applyTransformsAndFit(true);
+              wakeRenderLoop(2500);
+              const elapsedSec = ((performance.now() - loadStartTime) / 1000).toFixed(2);
+              updateProgress(100, "読み込み完了");
+              setStatus(
+                `表示完了 (${elapsedSec}秒): ${file.name}（元 ${sizeMBText} → 軽量化 ${compactMB} MB [${savedPct}%削減] / 表示 ${parsed.count.toLocaleString()} / 元 ${converted.totalOriginal.toLocaleString()} 粒）`
+              );
+              await new Promise((resolve) => window.setTimeout(resolve, 220));
+              setLoadingOverlayVisible(false);
+              return;
+            }
+
+            if (!scene) {
+              throw new Error("3Dシーンの初期化に失敗しました。");
+            }
+
+            disposeDemoSpatialEnvironment();
+            disposeCurrentModel();
+            wakeRenderLoop(3000);
+
+            updateProgress(88, "GPUへスプラットデータを転送中...");
+            await waitNextFrame();
+
+            const root = new BABYLON.TransformNode("gsRoot", scene);
+            const gsMesh = new BABYLON.GaussianSplattingMesh("gsMesh", null, scene);
+            gsMesh.isPickable = false;
+            gsMesh.parent = root;
+
+            gsMeshRef = gsMesh;
+            currentRoot = root;
+            originalSplatsBuffer = converted.splatBuffer;
+            activeSplatsBuffer = converted.splatBuffer.slice(0);
+
+            const needsProgressiveStep =
+              useProgressive && converted.keptCount > 320000;
+
+            if (needsProgressiveStep) {
+              const previewBuf = buildPreviewSplatBuffer(converted.splatBuffer, 150000);
+              const previewCount = Math.floor(previewBuf.byteLength / 32);
+              await pushBufferToGaussianMesh(gsMesh, previewBuf);
+
+              applyColorGrading();
+              applyTransformsAndFit(true);
+              wakeRenderLoop(3000);
+
+              if (ui.splatCountBadge) {
+                ui.splatCountBadge.textContent = `プレビュー: ${previewCount.toLocaleString()} → 本読込中...`;
+              }
+              updateProgress(100, "軽量プレビュー表示完了");
+              setLoadingOverlayVisible(false);
+
+              const elapsedPreview = ((performance.now() - loadStartTime) / 1000).toFixed(2);
+              setStatus(
+                `高速プレビュー表示 (${elapsedPreview}秒): まず ${previewCount.toLocaleString()} 粒で先行表示中。続いて ${converted.keptCount.toLocaleString()} 粒へ自動切替します...`
+              );
+
+              // Upgrade to full converted buffer smoothly after initial render settles
+              progressiveUpgradeTimer = window.setTimeout(async () => {
+                if (myToken !== loadGenerationToken || !gsMeshRef || !activeSplatsBuffer) return;
+                try {
+                  if (displayMode === "splats") {
+                    await pushBufferToGaussianMesh(gsMeshRef, activeSplatsBuffer.slice(0));
+                  } else {
+                    setDisplayMode(displayMode);
+                  }
+                  applyTransformsAndFit(false);
+                  wakeRenderLoop(3000);
+                  if (ui.splatCountBadge) {
+                    ui.splatCountBadge.textContent = `スプラット: ${converted.keptCount.toLocaleString()}`;
+                  }
+                  const totalSec = ((performance.now() - loadStartTime) / 1000).toFixed(2);
+                  setStatus(
+                    `表示中 [高速PLY変換完了 ${totalSec}秒]: ${file.name}（元 ${sizeMBText} → ${compactMB} MB [${savedPct}%削減] / 表示 ${converted.keptCount.toLocaleString()} / 元 ${converted.totalOriginal.toLocaleString()} 粒）`
+                  );
+                } catch (upErr) {
+                  console.warn("フル解像度切替エラー:", upErr);
+                }
+              }, 260);
+              return;
+            }
+
+            // Direct GPU upload when count is within single-shot range
+            await pushBufferToGaussianMesh(gsMesh, activeSplatsBuffer.slice(0));
+
+            if (ui.splatCountBadge) {
+              ui.splatCountBadge.textContent = `スプラット: ${converted.keptCount.toLocaleString()}`;
+            }
+
+            applyColorGrading();
+            if (displayMode !== "splats") {
+              setDisplayMode(displayMode);
+            }
+            applyTransformsAndFit(true);
+            wakeRenderLoop(3000);
+
+            const totalSec = ((performance.now() - loadStartTime) / 1000).toFixed(2);
+            updateProgress(100, "読み込み完了");
+            setStatus(
+              `表示中 [高速PLY変換 ${totalSec}秒]: ${file.name}（元 ${sizeMBText} → ${compactMB} MB [${savedPct}%削減] / 表示 ${converted.keptCount.toLocaleString()} / 元 ${converted.totalOriginal.toLocaleString()} 粒）`
+            );
+
+            await new Promise((resolve) => window.setTimeout(resolve, 220));
+            setLoadingOverlayVisible(false);
+            return;
+          }
+
+          // STANDARD PIPELINE FOR .SPLAT & .SPZ
           if (isSoftwareMode) {
             updateProgress(35, "ソフトウェア3Dモードでデータ解析中...");
             await waitNextFrame();
 
-            const parsed = await parse3DGSForSoftwareRenderer(file, ext);
+            let parsed;
+            if (ext === ".splat") {
+              const buf = await file.arrayBuffer();
+              parsed = convertCompactSplatToSoftwarePoints(
+                buf,
+                Math.floor(buf.byteLength / 32)
+              );
+            } else {
+              parsed = await parseSpzForSoftwareRenderer(file);
+            }
+
             swOriginalPoints = parsed;
             swPoints = parsed;
             swRawBounds = parsed.bounds;
@@ -2625,10 +3081,10 @@
 
             updateProgress(100, "読み込み完了");
             setStatus(
-              `表示中 [SWガウス描画]: ${file.name}（${sizeMBText} / スプラット数: ${parsed.count.toLocaleString()} / 元頂点数: ${parsed.totalOriginal.toLocaleString()}）`
+              `表示中 [SWガウス描画]: ${file.name}（${sizeMBText} / スプラット数: ${parsed.count.toLocaleString()}）`
             );
 
-            await new Promise((resolve) => window.setTimeout(resolve, 260));
+            await new Promise((resolve) => window.setTimeout(resolve, 240));
             setLoadingOverlayVisible(false);
             return;
           }
@@ -2666,7 +3122,7 @@
               file,
               scene,
               onImportProgress,
-              ".splat"
+              ext
             );
           } catch (directFileErr) {
             console.warn("File直接読込からBlob URL方式へフォールバックします:", directFileErr);
@@ -2677,7 +3133,7 @@
               blobUrl,
               scene,
               onImportProgress,
-              ".splat"
+              ext
             );
           }
 
@@ -2722,14 +3178,14 @@
             setDisplayMode(displayMode);
           }
           applyTransformsAndFit(true);
-          // Keep rendering long enough for Babylon's GaussianSplattingMesh Web Worker sort
           wakeRenderLoop(3000);
 
+          const totalSec = ((performance.now() - loadStartTime) / 1000).toFixed(2);
           updateProgress(100, "読み込み完了");
           const countInfo = splatCount > 0 ? ` / スプラット数: ${splatCount.toLocaleString()}` : "";
-          setStatus(`表示中 [3DGS]: ${file.name}（${sizeMBText}${countInfo}）`);
+          setStatus(`表示中 [3DGS ${totalSec}秒]: ${file.name}（${sizeMBText}${countInfo}）`);
 
-          await new Promise((resolve) => window.setTimeout(resolve, 260));
+          await new Promise((resolve) => window.setTimeout(resolve, 240));
           setLoadingOverlayVisible(false);
         } catch (err) {
           console.error("3DGS読み込みエラー:", err);
@@ -3060,10 +3516,6 @@
         );
       }
 
-      /**
-       * Observes canvas layout size changes (e.g. iframe opening/resizing) so
-       * Babylon.js or Software renderer immediately re-renders at the exact viewport size.
-       */
       function attachCanvasResizeObserver() {
         if (resizeObserver) {
           resizeObserver.disconnect();
@@ -3092,13 +3544,11 @@
         };
         sceneCenter = new B.Vector3(0, 1.5, 0);
 
-        // Use the proven Babylon.js Engine initialization with preserveDrawingBuffer: true
-        // so idle render skipping keeps the last rendered frame visible on screen.
         let webglCreated = false;
         try {
-          engine = new B.Engine(activeCanvas, true, {
+          engine = new B.Engine(activeCanvas, false, {
             preserveDrawingBuffer: true,
-            stencil: true,
+            stencil: false,
             powerPreference: "high-performance",
             failIfMajorPerformanceCaveat: false
           });
@@ -3542,6 +3992,7 @@
         if (ui.baseResScaleRange) ui.baseResScaleRange.addEventListener("input", onResolutionConfigChange);
         if (ui.dynamicBoostRange) ui.dynamicBoostRange.addEventListener("input", onResolutionConfigChange);
         if (ui.dynamicResCheck) ui.dynamicResCheck.addEventListener("change", onResolutionConfigChange);
+        if (ui.autoFpsGuardCheck) ui.autoFpsGuardCheck.addEventListener("change", onResolutionConfigChange);
         if (ui.idleSkipCheck) ui.idleSkipCheck.addEventListener("change", () => wakeRenderLoop(1000));
 
         if (ui.dragSensRange) ui.dragSensRange.addEventListener("input", updateUIReadouts);
@@ -3730,6 +4181,7 @@
           if (isRenderPaused) {
             isRenderPaused = false;
           }
+          updateFpsAndAutoGuard(dt, true);
           updateRenderStateHud(false);
           if (isSoftwareMode) {
             renderSoftwareScene(isInteracting);
