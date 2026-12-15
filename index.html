@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1747</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1815</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1747
+        v2026.12.15-1815
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1747
+          v2026.12.15-1815
         </span>
       </div>
       <button
@@ -546,6 +546,12 @@
               <input id="opacityRange" type="range" min="15" max="100" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
+            <div class="flex items-center gap-2">
+              <label for="splatScaleRange" class="w-20 shrink-0 text-xs text-slate-300">スプラット倍率</label>
+              <input id="splatScaleRange" type="range" min="0.2" max="2.0" step="0.05" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
+            </div>
           </div>
         </section>
 
@@ -782,8 +788,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-15 17:47 JST)
-      const APP_VERSION = "v2026.12.15-1747";
+      // Release Version based on issuance timestamp (2026-12-15 18:15 JST)
+      const APP_VERSION = "v2026.12.15-1815";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -849,6 +855,8 @@
         saturateVal: document.getElementById("saturateVal"),
         opacityRange: document.getElementById("opacityRange"),
         opacityVal: document.getElementById("opacityVal"),
+        splatScaleRange: document.getElementById("splatScaleRange"),
+        splatScaleVal: document.getElementById("splatScaleVal"),
         axesCheck: document.getElementById("axesCheck"),
         boundsCheck: document.getElementById("boundsCheck"),
         bgSelect: document.getElementById("bgSelect"),
@@ -888,15 +896,15 @@
       let instanceIndexBuffer = null;
       let lineVao = null;
       let lineBuffer = null;
-      let posTex = null;
-      let covATex = null;
-      let covBTex = null;
-      let colorTex = null;
+      let posColTex = null;
+      let covTex = null;
       let texWidth = 1;
       let texHeight = 1;
       let texWidthShift = 0;
       let texWidthMask = 0;
       let backendWarningMsg = "";
+      let navBound = false;
+      let canvasResizeObserver = null;
 
       // Splat Dataset & Depth-Sort Worker State
       let fullDataset = null;
@@ -1079,6 +1087,7 @@
         ui.contrastVal.textContent = `${ui.contrastRange.value}%`;
         ui.saturateVal.textContent = `${ui.saturateRange.value}%`;
         ui.opacityVal.textContent = `${ui.opacityRange.value}%`;
+        ui.splatScaleVal.textContent = `${Number(ui.splatScaleRange.value).toFixed(2)}x`;
 
         ui.cropXVal.textContent = `${ui.cropXRange.value}%`;
         ui.cropYVal.textContent = `${ui.cropYRange.value}%`;
@@ -3108,10 +3117,9 @@
           layout(location = 0) in vec2 aQuad;
           layout(location = 1) in uint aSplatIndex;
 
-          uniform sampler2D uPosTex;
-          uniform sampler2D uCovATex;
-          uniform sampler2D uCovBTex;
-          uniform sampler2D uColorTex;
+          // Compact RGBA32UI packed textures (32 bytes/splat total, 2 fetches/splat)
+          uniform highp usampler2D uPosColTex;
+          uniform highp usampler2D uCovTex;
           uniform int uTexWidthShift;
           uniform int uTexWidthMask;
 
@@ -3125,24 +3133,25 @@
           uniform float uOrthoScaleX;
           uniform float uOrthoScaleY;
           uniform float uOpacityMult;
+          uniform float uSplatScale;
           uniform int uDisplayMode;
 
           out vec2 vQuad;
           out vec4 vColor;
-          out float vRadiusPx;
 
           void main() {
             int idx = int(aSplatIndex);
             ivec2 texCoord = ivec2(idx & uTexWidthMask, idx >> uTexWidthShift);
 
-            vec4 rawColor = texelFetch(uColorTex, texCoord, 0);
+            uvec4 pc = texelFetch(uPosColTex, texCoord, 0);
+            vec4 rawColor = unpackUnorm4x8(pc.w);
             float alpha = rawColor.a * uOpacityMult;
             if (alpha < 0.004) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
             }
 
-            vec3 localPos = texelFetch(uPosTex, texCoord, 0).xyz;
+            vec3 localPos = uintBitsToFloat(pc.xyz);
             if (any(isnan(localPos)) || any(isinf(localPos))) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
@@ -3166,21 +3175,24 @@
 
             if (uDisplayMode == 1) {
               // Centers mode: crisp fixed-size center point
-              float ptPx = 2.6;
+              float ptPx = 2.4;
               vec2 offsetNdc = aQuad * (ptPx * 2.0 / uViewport);
               vQuad = aQuad;
               vColor = vec4(rawColor.rgb, max(alpha, 0.65));
-              vRadiusPx = ptPx;
               gl_Position = vec4(ndcCenter.xy + offsetNdc, ndcCenter.z, 1.0);
               return;
             }
 
-            vec3 cA = texelFetch(uCovATex, texCoord, 0).xyz;
-            vec3 cB = texelFetch(uCovBTex, texCoord, 0).xyz;
+            // Unpack normalized 3D symmetric covariance (6 x snorm16 * maxC)
+            uvec4 cv = texelFetch(uCovTex, texCoord, 0);
+            float maxC = uintBitsToFloat(cv.w) * (uSplatScale * uSplatScale);
+            vec2 c0 = unpackSnorm2x16(cv.x) * maxC;
+            vec2 c1 = unpackSnorm2x16(cv.y) * maxC;
+            vec2 c2 = unpackSnorm2x16(cv.z) * maxC;
             mat3 covLocal = mat3(
-              cA.x, cA.y, cA.z,
-              cA.y, cB.x, cB.y,
-              cA.z, cB.y, cB.z
+              c0.x, c0.y, c1.x,
+              c0.y, c1.y, c2.x,
+              c1.x, c2.x, c2.y
             );
 
             // Transform covariance from local -> world -> view space
@@ -3189,7 +3201,7 @@
             mat3 MV3 = V3 * M3;
             mat3 covView = MV3 * covLocal * transpose(MV3);
 
-            // Project 3D view covariance to 2D screen pixel covariance
+            // Project 3D view covariance to 2D screen pixel covariance with EWA tangent clamping
             mat3 J;
             if (uIsOrtho == 1) {
               float sx = uOrthoScaleX * 0.5 * uViewport.x;
@@ -3202,15 +3214,21 @@
             } else {
               float z = -viewPos.z;
               float invZ = 1.0 / max(z, 0.05);
-              float invZ2 = invZ * invZ;
+              float limX = 1.3 * (0.5 * uViewport.x / max(uFocalX, 1.0));
+              float limY = 1.3 * (0.5 * uViewport.y / max(uFocalY, 1.0));
+              float tx = clamp(viewPos.x * invZ, -limX, limX);
+              float ty = clamp(viewPos.y * invZ, -limY, limY);
               J = mat3(
                 uFocalX * invZ, 0.0, 0.0,
                 0.0, uFocalY * invZ, 0.0,
-                uFocalX * viewPos.x * invZ2, uFocalY * viewPos.y * invZ2, 0.0
+                uFocalX * tx * invZ, uFocalY * ty * invZ, 0.0
               );
             }
 
             mat3 cov2D = J * covView * transpose(J);
+            float detOrig = max(cov2D[0][0] * cov2D[1][1] - cov2D[0][1] * cov2D[0][1], 0.0);
+
+            // Low-pass filter kernel (+0.3 px^2) with Mip-Splatting EWA alpha compensation
             float a = cov2D[0][0] + 0.3;
             float b = cov2D[0][1];
             float c = cov2D[1][1] + 0.3;
@@ -3221,22 +3239,33 @@
               return;
             }
 
+            float ewaComp = sqrt(clamp(detOrig / max(det, 1e-6), 0.0625, 1.0));
+            alpha *= ewaComp;
+            if (alpha < 0.004) {
+              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+              return;
+            }
+
+            // Cancellation-free 2x2 symmetric eigendecomposition
             float mid = 0.5 * (a + c);
-            float disc = sqrt(max(0.0, mid * mid - det));
+            float halfDiff = 0.5 * (a - c);
+            float disc = sqrt(halfDiff * halfDiff + b * b);
             float lambda1 = max(0.1, mid + disc);
             float lambda2 = max(0.1, mid - disc);
 
             // Tight cutoff sigma radius based on splat alpha to cut overdraw
             float cutoffSigma = min(3.1, sqrt(max(1.0, 2.0 * log(max(alpha * 255.0, 1.1)))));
-            float r1 = min(cutoffSigma * sqrt(lambda1), 900.0);
-            float r2 = min(cutoffSigma * sqrt(lambda2), 900.0);
+            float r1 = min(cutoffSigma * sqrt(lambda1), 640.0);
+            float r2 = min(cutoffSigma * sqrt(lambda2), 640.0);
 
-            if (r1 < 0.28) {
+            if (r1 < 0.25) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
             }
 
-            vec2 eig1 = abs(b) > 1e-6 ? normalize(vec2(lambda1 - c, b)) : (a >= c ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+            vec2 eig1 = (a >= c)
+              ? (abs(b) > 1e-7 || abs(lambda1 - c) > 1e-7 ? normalize(vec2(lambda1 - c, b)) : vec2(1.0, 0.0))
+              : (abs(b) > 1e-7 || abs(lambda1 - a) > 1e-7 ? normalize(vec2(b, lambda1 - a)) : vec2(0.0, 1.0));
             vec2 eig2 = vec2(-eig1.y, eig1.x);
 
             vec2 pixelOffset = eig1 * (aQuad.x * r1) + eig2 * (aQuad.y * r2);
@@ -3244,7 +3273,6 @@
 
             vQuad = aQuad * cutoffSigma;
             vColor = vec4(rawColor.rgb, alpha);
-            vRadiusPx = r1;
             gl_Position = vec4(ndcCenter.xy + ndcOffset, ndcCenter.z, 1.0);
           }
         `;
@@ -3254,7 +3282,6 @@
 
           in vec2 vQuad;
           in vec4 vColor;
-          in float vRadiusPx;
 
           uniform int uDisplayMode;
           uniform float uBrightness;
@@ -3330,10 +3357,8 @@
 
         // Cache all uniform locations once for zero per-frame lookup overhead
         splatUniforms = {
-          uPosTex: gl.getUniformLocation(splatProgram, "uPosTex"),
-          uCovATex: gl.getUniformLocation(splatProgram, "uCovATex"),
-          uCovBTex: gl.getUniformLocation(splatProgram, "uCovBTex"),
-          uColorTex: gl.getUniformLocation(splatProgram, "uColorTex"),
+          uPosColTex: gl.getUniformLocation(splatProgram, "uPosColTex"),
+          uCovTex: gl.getUniformLocation(splatProgram, "uCovTex"),
           uTexWidthShift: gl.getUniformLocation(splatProgram, "uTexWidthShift"),
           uTexWidthMask: gl.getUniformLocation(splatProgram, "uTexWidthMask"),
           uModel: gl.getUniformLocation(splatProgram, "uModel"),
@@ -3346,6 +3371,7 @@
           uOrthoScaleX: gl.getUniformLocation(splatProgram, "uOrthoScaleX"),
           uOrthoScaleY: gl.getUniformLocation(splatProgram, "uOrthoScaleY"),
           uOpacityMult: gl.getUniformLocation(splatProgram, "uOpacityMult"),
+          uSplatScale: gl.getUniformLocation(splatProgram, "uSplatScale"),
           uDisplayMode: gl.getUniformLocation(splatProgram, "uDisplayMode"),
           uBrightness: gl.getUniformLocation(splatProgram, "uBrightness"),
           uContrast: gl.getUniformLocation(splatProgram, "uContrast"),
@@ -3384,40 +3410,79 @@
         gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
         gl.bindVertexArray(null);
 
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        // Premultiplied alpha blending for back-to-front Gaussian compositing
         gl.disable(gl.DEPTH_TEST);
-        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(
+          gl.ONE,
+          gl.ONE_MINUS_SRC_ALPHA,
+          gl.ONE,
+          gl.ONE_MINUS_SRC_ALPHA
+        );
 
         return true;
       }
 
-      // Safely replaces the <canvas> node when switching from WebGL2 to Software 2D so getContext("2d") never returns null
-      function switchToSoftwareFallback(reason) {
+      // Cleanly swap canvas element to acquire a 2D context if WebGL2 fails or runs out of VRAM
+      function switchToSoftwareFallback(reasonMsg) {
+        if (gl) {
+          try {
+            if (posColTex) gl.deleteTexture(posColTex);
+            if (covTex) gl.deleteTexture(covTex);
+            if (instanceIndexBuffer) gl.deleteBuffer(instanceIndexBuffer);
+            if (lineBuffer) gl.deleteBuffer(lineBuffer);
+            if (splatVao) gl.deleteVertexArray(splatVao);
+            if (lineVao) gl.deleteVertexArray(lineVao);
+            if (splatProgram) gl.deleteProgram(splatProgram);
+            if (lineProgram) gl.deleteProgram(lineProgram);
+          } catch (_) {
+            // Ignore cleanup errors on lost context
+          }
+        }
+
         gl = null;
         splatProgram = null;
         lineProgram = null;
         splatUniforms = null;
         lineViewProjLoc = null;
+        splatVao = null;
+        instanceIndexBuffer = null;
+        lineVao = null;
+        lineBuffer = null;
+        posColTex = null;
+        covTex = null;
         renderBackend = "software";
-        if (reason) backendWarningMsg = reason;
+        backendWarningMsg = reasonMsg || "";
 
+        // A canvas bound to WebGL2 cannot return a 2D context; replace it in place
         const oldCanvas = ui.canvas;
-        const freshCanvas = oldCanvas.cloneNode(false);
-        oldCanvas.parentNode.replaceChild(freshCanvas, oldCanvas);
-        ui.canvas = freshCanvas;
-        ctx2d = ui.canvas.getContext("2d");
-
-        bindCanvasPointerEvents(ui.canvas);
-        if (typeof ResizeObserver !== "undefined") {
-          new ResizeObserver(resizeCanvas).observe(ui.canvas);
+        const freshCanvas = document.createElement("canvas");
+        freshCanvas.id = oldCanvas.id;
+        freshCanvas.className = oldCanvas.className;
+        if (oldCanvas.parentNode) {
+          oldCanvas.parentNode.replaceChild(freshCanvas, oldCanvas);
         }
+        ui.canvas = freshCanvas;
+
+        ctx2d = ui.canvas.getContext("2d", { alpha: false });
+
+        if (navBound) {
+          bindCanvasPointerEvents(ui.canvas);
+        }
+        if (canvasResizeObserver) {
+          canvasResizeObserver.disconnect();
+          canvasResizeObserver.observe(ui.canvas);
+        }
+
         resizeCanvas();
-        if (reason) setStatus(reason);
-        wakeRenderLoop(600);
+        updateRenderStateHud(false);
+        if (reasonMsg) {
+          setStatus(reasonMsg);
+        }
+        wakeRenderLoop(500);
       }
 
-      function createDataTexture(internalFormat, format, type, width, height, data) {
+      function createPackedUintTexture(width, height, uint32Data) {
         const tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -3425,8 +3490,24 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, width, height, 0, format, type, data);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA32UI,
+          width,
+          height,
+          0,
+          gl.RGBA_INTEGER,
+          gl.UNSIGNED_INT,
+          uint32Data
+        );
         return tex;
+      }
+
+      function packSnorm2x16(a, b) {
+        const ia = Math.max(-32767, Math.min(32767, Math.round(a * 32767))) & 0xffff;
+        const ib = Math.max(-32767, Math.min(32767, Math.round(b * 32767))) & 0xffff;
+        return ((ib << 16) | ia) >>> 0;
       }
 
       function uploadDatasetToWebGL2(dataset) {
@@ -3450,7 +3531,7 @@
 
         if (texHeight > rawMaxTex) {
           switchToSoftwareFallback(
-            `スプラット数（${count.toLocaleString()}粒）がGPU最大テクスチャサイズを超えたため、ソフトウェア3D描画へ切替しました。`
+            `スプラット数（${count.toLocaleString()}粒）がGPU最大テクスチャサイズを超えたため、ソフトウェア3Dガウス描画へ切替しました。`
           );
           return;
         }
@@ -3459,42 +3540,59 @@
         texWidthMask = texWidth - 1;
         const totalTexels = texWidth * texHeight;
 
-        const posRGBA = new Float32Array(totalTexels * 4);
-        const covARGBA = new Float32Array(totalTexels * 4);
-        const covBRGBA = new Float32Array(totalTexels * 4);
-        const colRGBA = new Uint8Array(totalTexels * 4);
+        // Pack Texture 0: (x, y, z, rgba8) into RGBA32UI (16 bytes/splat)
+        const posColBuf = new ArrayBuffer(totalTexels * 16);
+        const posColF32 = new Float32Array(posColBuf);
+        const posColU32 = new Uint32Array(posColBuf);
+
+        // Pack Texture 1: (snorm16[c00,c01], snorm16[c02,c11], snorm16[c12,c22], float32[maxC]) into RGBA32UI (16 bytes/splat)
+        const covBuf = new ArrayBuffer(totalTexels * 16);
+        const covF32 = new Float32Array(covBuf);
+        const covU32 = new Uint32Array(covBuf);
+
+        const pos = dataset.positions;
+        const covA = dataset.covA;
+        const covB = dataset.covB;
+        const col = dataset.colors;
 
         for (let i = 0; i < count; i++) {
           const i3 = i * 3;
           const i4 = i * 4;
-          posRGBA[i4] = dataset.positions[i3];
-          posRGBA[i4 + 1] = dataset.positions[i3 + 1];
-          posRGBA[i4 + 2] = dataset.positions[i3 + 2];
-          posRGBA[i4 + 3] = 1.0;
 
-          covARGBA[i4] = dataset.covA[i3];
-          covARGBA[i4 + 1] = dataset.covA[i3 + 1];
-          covARGBA[i4 + 2] = dataset.covA[i3 + 2];
+          posColF32[i4] = pos[i3];
+          posColF32[i4 + 1] = pos[i3 + 1];
+          posColF32[i4 + 2] = pos[i3 + 2];
+          posColU32[i4 + 3] =
+            (col[i4] | (col[i4 + 1] << 8) | (col[i4 + 2] << 16) | (col[i4 + 3] << 24)) >>> 0;
 
-          covBRGBA[i4] = dataset.covB[i3];
-          covBRGBA[i4 + 1] = dataset.covB[i3 + 1];
-          covBRGBA[i4 + 2] = dataset.covB[i3 + 2];
+          const c00 = covA[i3];
+          const c01 = covA[i3 + 1];
+          const c02 = covA[i3 + 2];
+          const c11 = covB[i3];
+          const c12 = covB[i3 + 1];
+          const c22 = covB[i3 + 2];
+          const maxC = Math.max(
+            Math.abs(c00),
+            Math.abs(c01),
+            Math.abs(c02),
+            Math.abs(c11),
+            Math.abs(c12),
+            Math.abs(c22),
+            1e-30
+          );
+          const invMaxC = 1.0 / maxC;
 
-          colRGBA[i4] = dataset.colors[i4];
-          colRGBA[i4 + 1] = dataset.colors[i4 + 1];
-          colRGBA[i4 + 2] = dataset.colors[i4 + 2];
-          colRGBA[i4 + 3] = dataset.colors[i4 + 3];
+          covU32[i4] = packSnorm2x16(c00 * invMaxC, c01 * invMaxC);
+          covU32[i4 + 1] = packSnorm2x16(c02 * invMaxC, c11 * invMaxC);
+          covU32[i4 + 2] = packSnorm2x16(c12 * invMaxC, c22 * invMaxC);
+          covF32[i4 + 3] = maxC;
         }
 
-        if (posTex) gl.deleteTexture(posTex);
-        if (covATex) gl.deleteTexture(covATex);
-        if (covBTex) gl.deleteTexture(covBTex);
-        if (colorTex) gl.deleteTexture(colorTex);
+        if (posColTex) gl.deleteTexture(posColTex);
+        if (covTex) gl.deleteTexture(covTex);
 
-        posTex = createDataTexture(gl.RGBA32F, gl.RGBA, gl.FLOAT, texWidth, texHeight, posRGBA);
-        covATex = createDataTexture(gl.RGBA32F, gl.RGBA, gl.FLOAT, texWidth, texHeight, covARGBA);
-        covBTex = createDataTexture(gl.RGBA32F, gl.RGBA, gl.FLOAT, texWidth, texHeight, covBRGBA);
-        colorTex = createDataTexture(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, texWidth, texHeight, colRGBA);
+        posColTex = createPackedUintTexture(texWidth, texHeight, posColU32);
+        covTex = createPackedUintTexture(texWidth, texHeight, covU32);
 
         gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, sortedIndices, gl.DYNAMIC_DRAW);
@@ -3503,7 +3601,7 @@
         const glErr = gl.getError();
         if (glErr !== gl.NO_ERROR) {
           switchToSoftwareFallback(
-            `GPUテクスチャ確保エラー（WebGL code: 0x${glErr.toString(16)}）のため、ソフトウェア3D描画へ自動切替しました。「読込上限」を下げるとWebGL2で表示できます。`
+            `GPUテクスチャ確保エラー（WebGL code: 0x${glErr.toString(16)}）のため、ソフトウェア3Dガウス描画へ自動切替しました。「読込上限」を下げるとWebGL2で表示できます。`
           );
         }
       }
@@ -3696,7 +3794,7 @@
       }
 
       // Main Frame Render (WebGL2 + Software Fallback)
-      function renderSceneFrame() {
+      function renderSceneFrame(isInteracting = false) {
         const bg = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
         const { view, proj, viewProj, focalX, focalY, orthoScaleX, orthoScaleY } =
           buildViewAndProjMatrices();
@@ -3712,20 +3810,12 @@
             gl.bindVertexArray(splatVao);
 
             gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, posTex);
-            gl.uniform1i(splatUniforms.uPosTex, 0);
+            gl.bindTexture(gl.TEXTURE_2D, posColTex);
+            gl.uniform1i(splatUniforms.uPosColTex, 0);
 
             gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, covATex);
-            gl.uniform1i(splatUniforms.uCovATex, 1);
-
-            gl.activeTexture(gl.TEXTURE2);
-            gl.bindTexture(gl.TEXTURE_2D, covBTex);
-            gl.uniform1i(splatUniforms.uCovBTex, 2);
-
-            gl.activeTexture(gl.TEXTURE3);
-            gl.bindTexture(gl.TEXTURE_2D, colorTex);
-            gl.uniform1i(splatUniforms.uColorTex, 3);
+            gl.bindTexture(gl.TEXTURE_2D, covTex);
+            gl.uniform1i(splatUniforms.uCovTex, 1);
 
             gl.uniform1i(splatUniforms.uTexWidthShift, texWidthShift);
             gl.uniform1i(splatUniforms.uTexWidthMask, texWidthMask);
@@ -3739,6 +3829,7 @@
             gl.uniform1f(splatUniforms.uOrthoScaleX, orthoScaleX);
             gl.uniform1f(splatUniforms.uOrthoScaleY, orthoScaleY);
             gl.uniform1f(splatUniforms.uOpacityMult, Number(ui.opacityRange.value) / 100);
+            gl.uniform1f(splatUniforms.uSplatScale, Number(ui.splatScaleRange.value) || 1.0);
             gl.uniform1i(splatUniforms.uDisplayMode, displayMode);
             gl.uniform1f(splatUniforms.uBrightness, Number(ui.brightnessRange.value) / 100);
             gl.uniform1f(splatUniforms.uContrast, Number(ui.contrastRange.value) / 100);
@@ -3760,46 +3851,231 @@
             gl.bindVertexArray(null);
           }
         } else if (ctx2d) {
-          renderSoftwareFallbackFrame(bg, viewProj);
+          renderSoftwareFallbackFrame(
+            bg,
+            view,
+            viewProj,
+            focalX,
+            focalY,
+            orthoScaleX,
+            orthoScaleY,
+            isInteracting
+          );
         }
       }
 
-      // Software 2D Canvas Fallback Renderer (only used when WebGL2 is unavailable)
-      function renderSoftwareFallbackFrame(bg, viewProj) {
+      // True Anisotropic 2D Gaussian Ellipse Software Renderer (used only when WebGL2 is unavailable)
+      function renderSoftwareFallbackFrame(
+        bg,
+        view,
+        viewProj,
+        focalX,
+        focalY,
+        orthoScaleX,
+        orthoScaleY,
+        isInteracting
+      ) {
         const w = ui.canvas.width;
         const h = ui.canvas.height;
+        ctx2d.setTransform(1, 0, 0, 1, 0, 0);
         ctx2d.fillStyle = `rgb(${Math.round(bg[0] * 255)}, ${Math.round(bg[1] * 255)}, ${Math.round(bg[2] * 255)})`;
         ctx2d.fillRect(0, 0, w, h);
 
         if (activeDataset && activeDataset.count > 0 && sortedIndices) {
           const count = activeDataset.count;
-          const step = Math.max(1, Math.floor(count / 25000));
+          const maxDraw = isInteracting ? 14000 : 55000;
+          const step = Math.max(1, Math.floor(count / maxDraw));
           const pos = activeDataset.positions;
+          const covA = activeDataset.covA;
+          const covB = activeDataset.covB;
           const col = activeDataset.colors;
+
+          const opacityMult = Number(ui.opacityRange.value) / 100;
+          const splatScale = Number(ui.splatScaleRange.value) || 1.0;
+          const splatScaleSq = splatScale * splatScale;
+          const brightness = Number(ui.brightnessRange.value) / 100;
+          const contrast = Number(ui.contrastRange.value) / 100;
+          const saturate = Number(ui.saturateRange.value) / 100;
+
+          // Pre-compute 3x3 MV = V3 * M3 (row-major entries m00..m22)
+          const m00 = view[0] * modelMatrix[0] + view[4] * modelMatrix[1] + view[8] * modelMatrix[2];
+          const m01 = view[0] * modelMatrix[4] + view[4] * modelMatrix[5] + view[8] * modelMatrix[6];
+          const m02 = view[0] * modelMatrix[8] + view[4] * modelMatrix[9] + view[8] * modelMatrix[10];
+
+          const m10 = view[1] * modelMatrix[0] + view[5] * modelMatrix[1] + view[9] * modelMatrix[2];
+          const m11 = view[1] * modelMatrix[4] + view[5] * modelMatrix[5] + view[9] * modelMatrix[6];
+          const m12 = view[1] * modelMatrix[8] + view[5] * modelMatrix[9] + view[9] * modelMatrix[10];
+
+          const m20 = view[2] * modelMatrix[0] + view[6] * modelMatrix[1] + view[10] * modelMatrix[2];
+          const m21 = view[2] * modelMatrix[4] + view[6] * modelMatrix[5] + view[10] * modelMatrix[6];
+          const m22 = view[2] * modelMatrix[8] + view[6] * modelMatrix[9] + view[10] * modelMatrix[10];
+
+          const limX = 1.3 * (0.5 * w / Math.max(focalX, 1));
+          const limY = 1.3 * (0.5 * h / Math.max(focalY, 1));
+          const orthoPxX = orthoScaleX * 0.5 * w;
+          const orthoPxY = orthoScaleY * 0.5 * h;
           const wp = [0, 0, 0];
 
           for (let k = 0; k < count; k += step) {
             const idx = sortedIndices[k];
             const i3 = idx * 3;
             const i4 = idx * 4;
+
+            let alpha = (col[i4 + 3] / 255) * opacityMult;
+            if (alpha < 0.015) continue;
+
             localToWorld(pos[i3], pos[i3 + 1], pos[i3 + 2], wp);
+
+            const vx = view[0] * wp[0] + view[4] * wp[1] + view[8] * wp[2] + view[12];
+            const vy = view[1] * wp[0] + view[5] * wp[1] + view[9] * wp[2] + view[13];
+            const vz = view[2] * wp[0] + view[6] * wp[1] + view[10] * wp[2] + view[14];
+            if (!isOrtho && vz > -0.05) continue;
 
             const cx = viewProj[0] * wp[0] + viewProj[4] * wp[1] + viewProj[8] * wp[2] + viewProj[12];
             const cy = viewProj[1] * wp[0] + viewProj[5] * wp[1] + viewProj[9] * wp[2] + viewProj[13];
             const cw = viewProj[3] * wp[0] + viewProj[7] * wp[1] + viewProj[11] * wp[2] + viewProj[15];
-            if (cw <= 0.05) continue;
+            if (!isOrtho && cw <= 0.05) continue;
 
-            const sx = (cx / cw * 0.5 + 0.5) * w;
-            const sy = (1 - (cy / cw * 0.5 + 0.5)) * h;
-            if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+            const invW = isOrtho ? 1.0 : 1.0 / cw;
+            const ndcX = cx * invW;
+            const ndcY = cy * invW;
+            if (Math.abs(ndcX) > 1.25 || Math.abs(ndcY) > 1.25) continue;
 
-            const rad = clamp(18 / cw, 1.5, 16);
-            const alpha = (col[i4 + 3] / 255) * (Number(ui.opacityRange.value) / 100) * 0.75;
-            ctx2d.fillStyle = `rgba(${col[i4]}, ${col[i4 + 1]}, ${col[i4 + 2]}, ${alpha.toFixed(3)})`;
-            ctx2d.beginPath();
-            ctx2d.arc(sx, sy, rad, 0, Math.PI * 2);
-            ctx2d.fill();
+            const sx = (ndcX * 0.5 + 0.5) * w;
+            const sy = (0.5 - ndcY * 0.5) * h;
+
+            // Color grading
+            let cr = (col[i4] / 255) * brightness;
+            let cg = (col[i4 + 1] / 255) * brightness;
+            let cb = (col[i4 + 2] / 255) * brightness;
+            cr = (cr - 0.5) * contrast + 0.5;
+            cg = (cg - 0.5) * contrast + 0.5;
+            cb = (cb - 0.5) * contrast + 0.5;
+            const luma = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
+            const r8 = clamp(Math.round((luma + (cr - luma) * saturate) * 255), 0, 255);
+            const g8 = clamp(Math.round((luma + (cg - luma) * saturate) * 255), 0, 255);
+            const b8 = clamp(Math.round((luma + (cb - luma) * saturate) * 255), 0, 255);
+
+            if (displayMode === 1) {
+              ctx2d.setTransform(1, 0, 0, 1, 0, 0);
+              ctx2d.fillStyle = `rgba(${r8},${g8},${b8},${Math.max(alpha, 0.65).toFixed(3)})`;
+              ctx2d.fillRect(sx - 1.2, sy - 1.2, 2.4, 2.4);
+              continue;
+            }
+
+            // Transform 3D covariance into view space -> 2D screen ellipse
+            const c00 = covA[i3] * splatScaleSq;
+            const c01 = covA[i3 + 1] * splatScaleSq;
+            const c02 = covA[i3 + 2] * splatScaleSq;
+            const c11 = covB[i3] * splatScaleSq;
+            const c12 = covB[i3 + 1] * splatScaleSq;
+            const c22 = covB[i3 + 2] * splatScaleSq;
+
+            // T = MV * covLocal
+            const t00 = m00 * c00 + m01 * c01 + m02 * c02;
+            const t01 = m00 * c01 + m01 * c11 + m02 * c12;
+            const t02 = m00 * c02 + m01 * c12 + m02 * c22;
+
+            const t10 = m10 * c00 + m11 * c01 + m12 * c02;
+            const t11 = m10 * c01 + m11 * c11 + m12 * c12;
+            const t12 = m10 * c02 + m11 * c12 + m12 * c22;
+
+            const t20 = m20 * c00 + m21 * c01 + m22 * c02;
+            const t21 = m20 * c01 + m21 * c11 + m22 * c12;
+            const t22 = m20 * c02 + m21 * c12 + m22 * c22;
+
+            // covView = T * MV^T
+            const v00 = t00 * m00 + t01 * m01 + t02 * m02;
+            const v01 = t00 * m10 + t01 * m11 + t02 * m12;
+            const v02 = t00 * m20 + t01 * m21 + t02 * m22;
+            const v11 = t10 * m10 + t11 * m11 + t12 * m12;
+            const v12 = t10 * m20 + t11 * m21 + t12 * m22;
+            const v22 = t20 * m20 + t21 * m21 + t22 * m22;
+
+            let j00, j02, j11, j12;
+            if (isOrtho) {
+              j00 = orthoPxX;
+              j02 = 0;
+              j11 = orthoPxY;
+              j12 = 0;
+            } else {
+              const z = -vz;
+              const invZ = 1.0 / Math.max(z, 0.05);
+              const tx = clamp(vx * invZ, -limX, limX);
+              const ty = clamp(vy * invZ, -limY, limY);
+              j00 = focalX * invZ;
+              j02 = focalX * tx * invZ;
+              j11 = focalY * invZ;
+              j12 = focalY * ty * invZ;
+            }
+
+            // 2x2 projected covariance
+            const p00 = j00 * (j00 * v00 + j02 * v02) + j02 * (j00 * v02 + j02 * v22);
+            const p01 = j00 * (j11 * v01 + j12 * v02) + j02 * (j11 * v12 + j12 * v22);
+            const p11 = j11 * (j11 * v11 + j12 * v12) + j12 * (j11 * v12 + j12 * v22);
+
+            const a = p00 + 0.3;
+            const b = p01;
+            const c = p11 + 0.3;
+            const det = a * c - b * b;
+            if (det <= 0 || !Number.isFinite(det)) continue;
+
+            const mid = 0.5 * (a + c);
+            const halfDiff = 0.5 * (a - c);
+            const disc = Math.sqrt(halfDiff * halfDiff + b * b);
+            const l1 = Math.max(0.15, mid + disc);
+            const l2 = Math.max(0.15, mid - disc);
+
+            const cutoff = Math.min(2.8, Math.sqrt(Math.max(1.0, 2.0 * Math.log(Math.max(alpha * 255, 1.1)))));
+            const r1 = Math.min(cutoff * Math.sqrt(l1), 220);
+            const r2 = Math.min(cutoff * Math.sqrt(l2), 220);
+            if (r1 < 0.4) continue;
+
+            // Eigenvector in Y-up screen space, then flip Y for Canvas 2D Y-down
+            let ex = 1;
+            let ey = 0;
+            if (a >= c) {
+              const vxE = l1 - c;
+              const vyE = b;
+              const vLen = Math.hypot(vxE, vyE);
+              if (vLen > 1e-7) {
+                ex = vxE / vLen;
+                ey = vyE / vLen;
+              }
+            } else {
+              const vxE = b;
+              const vyE = l1 - a;
+              const vLen = Math.hypot(vxE, vyE);
+              if (vLen > 1e-7) {
+                ex = vxE / vLen;
+                ey = vyE / vLen;
+              } else {
+                ex = 0;
+                ey = 1;
+              }
+            }
+
+            // Map unit circle -> rotated 2D Gaussian ellipse on Canvas 2D
+            ctx2d.setTransform(ex * r1, -ey * r1, -ey * r2, -ex * r2, sx, sy);
+
+            if (displayMode === 2) {
+              ctx2d.strokeStyle = `rgba(${r8},${g8},${b8},${(alpha * 0.85).toFixed(3)})`;
+              ctx2d.lineWidth = Math.max(0.06, 1.2 / Math.max(r1, r2));
+              ctx2d.beginPath();
+              ctx2d.arc(0, 0, 0.55, 0, Math.PI * 2);
+              ctx2d.stroke();
+            } else {
+              const grad = ctx2d.createRadialGradient(0, 0, 0, 0, 0, 1);
+              grad.addColorStop(0.0, `rgba(${r8},${g8},${b8},${alpha.toFixed(3)})`);
+              grad.addColorStop(0.38, `rgba(${r8},${g8},${b8},${(alpha * 0.56).toFixed(3)})`);
+              grad.addColorStop(0.72, `rgba(${r8},${g8},${b8},${(alpha * 0.14).toFixed(3)})`);
+              grad.addColorStop(1.0, `rgba(${r8},${g8},${b8},0)`);
+              ctx2d.fillStyle = grad;
+              ctx2d.fillRect(-1, -1, 2, 2);
+            }
           }
+
+          ctx2d.setTransform(1, 0, 0, 1, 0, 0);
         }
 
         const lineVerts = buildHelperLineVertices();
@@ -3878,6 +4154,7 @@
           await yieldToUI();
 
           const optimized = mortonSortDataset(parsed);
+          parsed = null; // Release pre-sorted buffers early to reduce peak memory
           fullDataset = optimized;
 
           updateProgress(92, "GPUテクスチャ転送・初回ソート中...", "高速描画バッファを構築中");
@@ -3987,6 +4264,7 @@
 
       function bindNavigationControls() {
         bindCanvasPointerEvents(ui.canvas);
+        navBound = true;
 
         window.addEventListener("pointermove", (e) => {
           if (!isDragging || e.pointerId !== activePointerId) return;
@@ -4268,6 +4546,7 @@
         ui.contrastRange.addEventListener("input", onVisualSliderChange);
         ui.saturateRange.addEventListener("input", onVisualSliderChange);
         ui.opacityRange.addEventListener("input", onVisualSliderChange);
+        ui.splatScaleRange.addEventListener("input", onVisualSliderChange);
         ui.fovRange.addEventListener("input", onVisualSliderChange);
         ui.cropXRange.addEventListener("input", onVisualSliderChange);
         ui.cropYRange.addEventListener("input", onVisualSliderChange);
@@ -4282,6 +4561,7 @@
           ui.contrastRange.value = "100";
           ui.saturateRange.value = "100";
           ui.opacityRange.value = "100";
+          ui.splatScaleRange.value = "1.0";
           onVisualSliderChange();
         });
 
@@ -4351,7 +4631,8 @@
         // Resize Handling
         window.addEventListener("resize", resizeCanvas);
         if (typeof ResizeObserver !== "undefined") {
-          new ResizeObserver(resizeCanvas).observe(ui.canvas);
+          canvasResizeObserver = new ResizeObserver(resizeCanvas);
+          canvasResizeObserver.observe(ui.canvas);
         }
 
         // Initial Setup & First Frame
@@ -4389,7 +4670,7 @@
             isRenderPaused = false;
           }
           updateRenderStateHud(false);
-          renderSceneFrame();
+          renderSceneFrame(isInteracting);
 
           // FPS Monitoring & Auto FPS Guard
           fpsFrameCount++;
