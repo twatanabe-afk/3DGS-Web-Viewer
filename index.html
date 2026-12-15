@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1403</title>
+  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1422</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1403
+        v2026.12.15-1422
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1403
+          v2026.12.15-1422
         </span>
       </div>
       <button
@@ -782,8 +782,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 14:03 JST)
-      const APP_VERSION = "v2026.12.15-1403";
+      // Release Version based on code issuance timestamp (2026-12-15 14:22 JST)
+      const APP_VERSION = "v2026.12.15-1422";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -1248,9 +1248,10 @@
         if (nextMode !== "fly" && nextMode !== "orbit") return;
         if (cameraMode === nextMode) return;
 
-        const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+        // Right-handed Y-up camera forward unit vector (-Z forward at yaw = 0)
+        const dirX = -Math.sin(currentYaw) * Math.cos(currentPitch);
         const dirY = -Math.sin(currentPitch);
-        const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+        const dirZ = -Math.cos(currentYaw) * Math.cos(currentPitch);
 
         if (nextMode === "orbit") {
           const dist = Math.max(sceneRadius * 1.35, 2.5);
@@ -1326,19 +1327,19 @@
           yaw = Math.PI;
           pitch = 0;
         } else if (preset === "left") {
-          yaw = Math.PI * 0.5;
+          yaw = -Math.PI * 0.5;
           pitch = 0;
         } else if (preset === "right") {
-          yaw = -Math.PI * 0.5;
+          yaw = Math.PI * 0.5;
           pitch = 0;
         } else if (preset === "top") {
           yaw = currentYaw;
           pitch = degToRad(82);
         }
 
-        const dirX = Math.sin(yaw) * Math.cos(pitch);
+        const dirX = -Math.sin(yaw) * Math.cos(pitch);
         const dirY = -Math.sin(pitch);
-        const dirZ = Math.cos(yaw) * Math.cos(pitch);
+        const dirZ = -Math.cos(yaw) * Math.cos(pitch);
 
         startCameraTransition({
           mode: "orbit",
@@ -1390,11 +1391,11 @@
             const dx = wx - cameraPos.x;
             const dy = wy - cameraPos.y;
             const dz = wz - cameraPos.z;
-            const z1 = dx * sinY + dz * cosY;
-            const z2 = -dy * sinP + z1 * cosP;
-            if (z2 <= 0.1) continue;
+            // Right-handed camera basis: Right = (cosY, 0, -sinY), Up = (-sinY*sinP, cosP, -cosY*sinP), Forward = (-sinY*cosP, -sinP, -cosY*cosP)
             const x1 = dx * cosY - dz * sinY;
-            const y2 = dy * cosP + z1 * sinP;
+            const y2 = -dx * sinY * sinP + dy * cosP - dz * cosY * sinP;
+            const z2 = -dx * sinY * cosP - dy * sinP - dz * cosY * cosP;
+            if (z2 <= 0.1) continue;
             const sx = w * 0.5 + (x1 / z2) * focal;
             const sy = h * 0.5 - (y2 / z2) * focal;
             if (Math.hypot(sx - px, sy - py) < 26 && z2 < bestZ) {
@@ -1416,11 +1417,10 @@
           const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
           const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
 
-          const py1 = ly * cosP - lz * sinP;
-          const pz1 = ly * sinP + lz * cosP;
-          const rx = lx * cosY + pz1 * sinY;
-          const ry = py1;
-          const rz = -lx * sinY + pz1 * cosY;
+          // Transform camera-space ray (lx * Right + ly * Up + lz * Forward) to world space
+          const rx = lx * cosY - ly * sinY * sinP - lz * sinY * cosP;
+          const ry = ly * cosP - lz * sinP;
+          const rz = -lx * sinY - ly * cosY * sinP - lz * cosY * cosP;
           const rLen = Math.hypot(rx, ry, rz) || 1;
           const dir = { x: rx / rLen, y: ry / rLen, z: rz / rLen };
 
@@ -1437,9 +1437,9 @@
 
         if (cameraMode === "orbit") {
           const newDist = Math.max(orbitDistance * 0.72, 1.2);
-          const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+          const dirX = -Math.sin(currentYaw) * Math.cos(currentPitch);
           const dirY = -Math.sin(currentPitch);
-          const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+          const dirZ = -Math.cos(currentYaw) * Math.cos(currentPitch);
           startCameraTransition({
             mode: "orbit",
             orbitTarget: focusPoint,
@@ -2083,7 +2083,7 @@
         targetOrbitDistance = orbitDistance;
         cameraPos =
           cameraMode === "orbit"
-            ? { x: center.x, y: center.y, z: center.z - orbitDistance }
+            ? { x: center.x, y: center.y, z: center.z + orbitDistance }
             : { ...center };
 
         updateTelemetryHud();
@@ -2804,10 +2804,10 @@
           applyTransformsAndFit(true);
 
           if (!isSoftwareMode) {
-            // Trigger initial sort immediately
-            const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+            // Trigger initial sort immediately along right-handed camera forward vector (-Z at yaw=0)
+            const dirX = -Math.sin(currentYaw) * Math.cos(currentPitch);
             const dirY = -Math.sin(currentPitch);
-            const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+            const dirZ = -Math.cos(currentYaw) * Math.cos(currentPitch);
             const m = modelMatrix;
             const lx = m[0] * dirX + m[3] * dirY + m[6] * dirZ;
             const ly = m[1] * dirX + m[4] * dirY + m[7] * dirZ;
@@ -3244,9 +3244,9 @@
             );
           }
           const pillars = [
-            [0, 8, 0.22, 0.74, 0.97],
+            [0, -8, 0.22, 0.74, 0.97],
             [8, 0, 0.30, 0.85, 0.65],
-            [0, -8, 0.95, 0.55, 0.35],
+            [0, 8, 0.95, 0.55, 0.35],
             [-8, 0, 0.75, 0.55, 0.98]
           ];
           for (const [px, pz, r, g, b] of pillars) {
@@ -3317,11 +3317,11 @@
         const cosY = Math.cos(currentYaw), sinY = Math.sin(currentYaw);
         const cosP = Math.cos(currentPitch), sinP = Math.sin(currentPitch);
 
-        // Column-major 3x3 view rotation matrix mapping world delta -> camera space (+X right, +Y up, +Z forward)
+        // Right-handed Y-up column-major 3x3 view rotation matrix (world delta -> camera space: +X right, +Y up, +Z forward/-Z world)
         const viewRotColMajor = new Float32Array([
-          cosY, sinP * sinY, cosP * sinY,
-          0,    cosP,        -sinP,
-          -sinY, sinP * cosY, cosP * cosY
+          cosY,  -sinY * sinP, -sinY * cosP,
+          0,     cosP,         -sinP,
+          -sinY, -cosY * sinP, -cosY * cosP
         ]);
 
         const fovRad = degToRad(ui.fovRange ? Number(ui.fovRange.value) : 75);
@@ -3334,9 +3334,9 @@
 
         if (gpuSplatCount > 0 && splatProgram && posColorTex && covTexA && covTexB && orderTex) {
           // Request asynchronous worker depth sort when camera view vector changes
-          const fwdX = cosP * sinY;
+          const fwdX = -cosP * sinY;
           const fwdY = -sinP;
-          const fwdZ = cosP * cosY;
+          const fwdZ = -cosP * cosY;
           // Transform camera forward vector into local model space for worker dot-product sort
           const m = modelMatrix;
           const localFwdX = m[0] * fwdX + m[3] * fwdY + m[6] * fwdZ;
@@ -3462,9 +3462,8 @@
           const dy = wy - cameraPos.y;
           const dz = wz - cameraPos.z;
           const x1 = dx * cosY - dz * sinY;
-          const z1 = dx * sinY + dz * cosY;
-          const y2 = dy * cosP + z1 * sinP;
-          const z2 = -dy * sinP + z1 * cosP;
+          const y2 = -dx * sinY * sinP + dy * cosP - dz * cosY * sinP;
+          const z2 = -dx * sinY * cosP - dy * sinP - dz * cosY * cosP;
           if (z2 <= 0.05) return null;
           const projScale = isOrthographic ? focal : focal / z2;
           return {
@@ -3504,9 +3503,9 @@
             );
           }
           const pillars = [
-            { x: 0, z: 8, c: "rgba(56, 189, 248, 0.9)" },
+            { x: 0, z: -8, c: "rgba(56, 189, 248, 0.9)" },
             { x: 8, z: 0, c: "rgba(76, 217, 166, 0.9)" },
-            { x: 0, z: -8, c: "rgba(242, 140, 89, 0.9)" },
+            { x: 0, z: 8, c: "rgba(242, 140, 89, 0.9)" },
             { x: -8, z: 0, c: "rgba(191, 140, 250, 0.9)" }
           ];
           for (const p of pillars) {
@@ -3538,15 +3537,14 @@
             const dx = wx - cameraPos.x;
             const dy = wy - cameraPos.y;
             const dz = wz - cameraPos.z;
-            const z1 = dx * sinY + dz * cosY;
-            const z2 = -dy * sinP + z1 * cosP;
+            const z2 = -dx * sinY * cosP - dy * sinP - dz * cosY * cosP;
             if (z2 <= 0.06) continue;
 
             const x1 = dx * cosY - dz * sinY;
             const sx = cxScreen + (x1 / z2) * focal;
             if (sx < -64 || sx > w + 64) continue;
 
-            const y2 = dy * cosP + z1 * sinP;
+            const y2 = -dx * sinY * sinP + dy * cosP - dz * cosY * sinP;
             const sy = cyScreen - (y2 / z2) * focal;
             if (sy < -64 || sy > h + 64) continue;
 
@@ -3576,8 +3574,7 @@
             const dy = wy - cameraPos.y;
             const dz = wz - cameraPos.z;
             const x1 = dx * cosY - dz * sinY;
-            const z1 = dx * sinY + dz * cosY;
-            const y2 = dy * cosP + z1 * sinP;
+            const y2 = -dx * sinY * sinP + dy * cosP - dz * cosY * sinP;
 
             const projScale = isOrthographic ? focal : focal / z2;
             const screenX = cxScreen + x1 * projScale;
@@ -3787,8 +3784,8 @@
           hasMotion = true;
         }
 
-        const forwardX = Math.sin(currentYaw);
-        const forwardZ = Math.cos(currentYaw);
+        const forwardX = -Math.sin(currentYaw);
+        const forwardZ = -Math.cos(currentYaw);
         const rightX = Math.cos(currentYaw);
         const rightZ = -Math.sin(currentYaw);
 
@@ -3844,9 +3841,9 @@
           orbitTarget.y += moveDeltaY;
           orbitTarget.z += moveDeltaZ;
 
-          const dirX = Math.sin(currentYaw) * Math.cos(currentPitch);
+          const dirX = -Math.sin(currentYaw) * Math.cos(currentPitch);
           const dirY = -Math.sin(currentPitch);
-          const dirZ = Math.cos(currentYaw) * Math.cos(currentPitch);
+          const dirZ = -Math.cos(currentYaw) * Math.cos(currentPitch);
 
           cameraPos.x = orbitTarget.x - dirX * orbitDistance;
           cameraPos.y = orbitTarget.y - dirY * orbitDistance;
@@ -3952,14 +3949,14 @@
           const baseRadPerPx = 0.0028 * fovFactor * userSens;
 
           if (cameraMode === "orbit") {
-            targetYaw += dx * baseRadPerPx;
+            targetYaw -= dx * baseRadPerPx;
             targetPitch = clamp(
               targetPitch + dy * baseRadPerPx,
               -MAX_PITCH_RAD,
               MAX_PITCH_RAD
             );
           } else {
-            targetYaw -= dx * baseRadPerPx;
+            targetYaw += dx * baseRadPerPx;
             targetPitch = clamp(
               targetPitch - dy * baseRadPerPx,
               -MAX_PITCH_RAD,
