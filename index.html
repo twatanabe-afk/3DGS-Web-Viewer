@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1453</title>
+  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1512</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1453
+        v2026.12.15-1512
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1453
+          v2026.12.15-1512
         </span>
       </div>
       <button
@@ -782,8 +782,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 14:53 JST)
-      const APP_VERSION = "v2026.12.15-1453";
+      // Release Version based on code issuance timestamp (2026-12-15 15:12 JST)
+      const APP_VERSION = "v2026.12.15-1512";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -1024,271 +1024,40 @@
       }
 
       /**
-       * Computes Right-Handed Y-up (-Z forward) camera forward & right basis vectors.
-       * Yaw = 0 faces -Z; Yaw > 0 turns left (+CCW around +Y).
+       * Computes percentile-clipped robust bounds (1st to 99th percentile) so stray
+       * outlier floaters or sky points in .ply files never shrink the core object to invisibility.
        */
-      function getCameraBasis(yaw, pitch) {
-        const cosP = Math.cos(pitch);
-        const sinP = Math.sin(pitch);
-        const sinY = Math.sin(yaw);
-        const cosY = Math.cos(yaw);
-
-        const forward = [-sinY * cosP, sinP, -cosY * cosP];
-        const right = [cosY, 0, -sinY];
-        // up = cross(right, forward)
-        const up = [
-          right[1] * forward[2] - right[2] * forward[1],
-          right[2] * forward[0] - right[0] * forward[2],
-          right[0] * forward[1] - right[1] * forward[0]
-        ];
-        return { forward, right, up };
-      }
-
-      /**
-       * Builds 3x3 model rotation matrix M_rot = R_y(yaw) * R_x(flipX + pitch) * R_z(roll).
-       */
-      function updateModelTransformState() {
-        const flipRad = ui.flipXCheck && ui.flipXCheck.checked ? Math.PI : 0;
-        const rx = flipRad + degToRad(Number(ui.rotXRange ? ui.rotXRange.value : 0));
-        const ry = degToRad(Number(ui.rotYRange ? ui.rotYRange.value : 0));
-        const rz = degToRad(Number(ui.rotZRange ? ui.rotZRange.value : 0));
-
-        const cx = Math.cos(rx), sx = Math.sin(rx);
-        const cy = Math.cos(ry), sy = Math.sin(ry);
-        const cz = Math.cos(rz), sz = Math.sin(rz);
-
-        // R = Ry * Rx * Rz (column-major 3x3)
-        const m00 = cy * cz + sy * sx * sz;
-        const m10 = cx * sz;
-        const m20 = -sy * cz + cy * sx * sz;
-
-        const m01 = -cy * sz + sy * sx * cz;
-        const m11 = cx * cz;
-        const m21 = sy * sz + cy * sx * cz;
-
-        const m02 = sy * cx;
-        const m12 = -sx;
-        const m22 = cy * cx;
-
-        modelRotMatrix[0] = m00; modelRotMatrix[1] = m10; modelRotMatrix[2] = m20;
-        modelRotMatrix[3] = m01; modelRotMatrix[4] = m11; modelRotMatrix[5] = m21;
-        modelRotMatrix[6] = m02; modelRotMatrix[7] = m12; modelRotMatrix[8] = m22;
-
-        const manualScale = Number(ui.scaleRange ? ui.scaleRange.value : 1.0);
-        if (activeDataset && ui.autoFitCheck && ui.autoFitCheck.checked) {
-          const dx = rawBoundsMax[0] - rawBoundsMin[0];
-          const dy = rawBoundsMax[1] - rawBoundsMin[1];
-          const dz = rawBoundsMax[2] - rawBoundsMin[2];
-          const maxDim = Math.max(dx, dy, dz);
-          const autoS = maxDim > 0 && Number.isFinite(maxDim) ? TARGET_SIZE / maxDim : 1.0;
-          modelScale = autoS * manualScale;
-        } else {
-          modelScale = manualScale;
+      function computeRobustBounds(positions, count, fallbackMin, fallbackMax) {
+        if (count < 32) {
+          return { min: [...fallbackMin], max: [...fallbackMax] };
         }
-      }
+        const sampleCap = Math.min(count, 32768);
+        const step = Math.max(1, Math.floor(count / sampleCap));
+        const xs = [];
+        const ys = [];
+        const zs = [];
+        for (let i = 0; i < count; i += step) {
+          const i3 = i * 3;
+          xs.push(positions[i3]);
+          ys.push(positions[i3 + 1]);
+          zs.push(positions[i3 + 2]);
+        }
+        xs.sort((a, b) => a - b);
+        ys.sort((a, b) => a - b);
+        zs.sort((a, b) => a - b);
 
-      /**
-       * Transforms a point in splat-local space into world space using modelRotMatrix and modelScale.
-       */
-      function localToWorld(x, y, z) {
-        const m = modelRotMatrix;
-        const s = modelScale;
-        return [
-          (m[0] * x + m[3] * y + m[6] * z) * s,
-          (m[1] * x + m[4] * y + m[7] * z) * s,
-          (m[2] * x + m[5] * y + m[8] * z) * s
-        ];
-      }
+        const lo = Math.floor(xs.length * 0.01);
+        const hi = Math.min(xs.length - 1, Math.ceil(xs.length * 0.99));
+        const rMin = [xs[lo], ys[lo], zs[lo]];
+        const rMax = [xs[hi], ys[hi], zs[hi]];
 
-      /**
-       * Transforms a direction vector from world space into splat-local space (M_rot^T).
-       */
-      function worldDirToLocal(wx, wy, wz) {
-        const m = modelRotMatrix;
-        return [
-          m[0] * wx + m[1] * wy + m[2] * wz,
-          m[3] * wx + m[4] * wy + m[5] * wz,
-          m[6] * wx + m[7] * wy + m[8] * wz
-        ];
-      }
-
-      /**
-       * Computes world-space axis-aligned bounding box of the transformed splat dataset.
-       */
-      function computeWorldBounds() {
-        const corners = [
-          [rawBoundsMin[0], rawBoundsMin[1], rawBoundsMin[2]],
-          [rawBoundsMax[0], rawBoundsMin[1], rawBoundsMin[2]],
-          [rawBoundsMin[0], rawBoundsMax[1], rawBoundsMin[2]],
-          [rawBoundsMax[0], rawBoundsMax[1], rawBoundsMin[2]],
-          [rawBoundsMin[0], rawBoundsMin[1], rawBoundsMax[2]],
-          [rawBoundsMax[0], rawBoundsMin[1], rawBoundsMax[2]],
-          [rawBoundsMin[0], rawBoundsMax[1], rawBoundsMax[2]],
-          [rawBoundsMax[0], rawBoundsMax[1], rawBoundsMax[2]]
-        ];
-        const wMin = [Infinity, Infinity, Infinity];
-        const wMax = [-Infinity, -Infinity, -Infinity];
-        for (const c of corners) {
-          const wc = localToWorld(c[0], c[1], c[2]);
-          for (let i = 0; i < 3; i++) {
-            if (wc[i] < wMin[i]) wMin[i] = wc[i];
-            if (wc[i] > wMax[i]) wMax[i] = wc[i];
+        for (let d = 0; d < 3; d++) {
+          if (!Number.isFinite(rMin[d]) || !Number.isFinite(rMax[d]) || rMax[d] - rMin[d] < 1e-5) {
+            rMin[d] = fallbackMin[d];
+            rMax[d] = fallbackMax[d];
           }
         }
-        return { min: wMin, max: wMax };
-      }
-
-      /**
-       * Creates the inline Web Worker for asynchronous O(N) 16-bit counting depth sort.
-       */
-      function initSortWorker() {
-        if (sortWorker) {
-          sortWorker.terminate();
-          sortWorker = null;
-        }
-        const workerCode = `
-          "use strict";
-          let positions = null;
-          let count = 0;
-          let depthBuffer = null;
-          const BUCKETS = 65536;
-          const counts = new Uint32Array(BUCKETS);
-          const offsets = new Uint32Array(BUCKETS);
-
-          self.onmessage = function(e) {
-            const msg = e.data;
-            if (msg.type === "init") {
-              positions = new Float32Array(msg.positions);
-              count = msg.count;
-              depthBuffer = new Float32Array(count);
-              self.postMessage({ type: "ready", count });
-              return;
-            }
-            if (msg.type === "sort") {
-              if (!positions || count === 0) {
-                self.postMessage({ type: "sorted", order: new ArrayBuffer(0), count: 0 });
-                return;
-              }
-              const dx = msg.dir[0];
-              const dy = msg.dir[1];
-              const dz = msg.dir[2];
-
-              let minD = Infinity;
-              let maxD = -Infinity;
-              for (let i = 0; i < count; i++) {
-                const i3 = i * 3;
-                const d = positions[i3] * dx + positions[i3 + 1] * dy + positions[i3 + 2] * dz;
-                depthBuffer[i] = d;
-                if (d < minD) minD = d;
-                if (d > maxD) maxD = d;
-              }
-
-              const out = new Uint32Array(count);
-              const range = maxD - minD;
-              if (!(range > 1e-9)) {
-                for (let i = 0; i < count; i++) out[i] = i;
-                self.postMessage({ type: "sorted", order: out.buffer, count }, [out.buffer]);
-                return;
-              }
-
-              counts.fill(0);
-              const invRange = (BUCKETS - 1) / range;
-              for (let i = 0; i < count; i++) {
-                // Sort back-to-front: largest distance along view forward (-Z) drawn first
-                const bin = ((maxD - depthBuffer[i]) * invRange) | 0;
-                counts[bin < 0 ? 0 : (bin >= BUCKETS ? BUCKETS - 1 : bin)]++;
-              }
-
-              let sum = 0;
-              for (let b = 0; b < BUCKETS; b++) {
-                offsets[b] = sum;
-                sum += counts[b];
-              }
-
-              for (let i = 0; i < count; i++) {
-                const bin = ((maxD - depthBuffer[i]) * invRange) | 0;
-                const b = bin < 0 ? 0 : (bin >= BUCKETS ? BUCKETS - 1 : bin);
-                out[offsets[b]++] = i;
-              }
-
-              self.postMessage({ type: "sorted", order: out.buffer, count }, [out.buffer]);
-            }
-          };
-        `;
-        const blob = new Blob([workerCode], { type: "application/javascript" });
-        const url = URL.createObjectURL(blob);
-        sortWorker = new Worker(url);
-        URL.revokeObjectURL(url);
-
-        sortWorker.onmessage = (e) => {
-          const msg = e.data;
-          if (msg.type === "sorted") {
-            sortWorkerBusy = false;
-            if (msg.count > 0 && activeDataset && msg.count === activeDataset.count) {
-              sortedOrder = new Uint32Array(msg.order);
-              uploadSortedIndicesToGPU();
-              wakeRenderLoop(180);
-            }
-            if (pendingSortVector) {
-              const nextDir = pendingSortVector;
-              pendingSortVector = null;
-              dispatchSortRequest(nextDir);
-            }
-          }
-        };
-      }
-
-      /**
-       * Sends splat positions to the Sort Worker upon dataset load or crop.
-       */
-      function uploadPositionsToSortWorker(dataset) {
-        if (!sortWorker) initSortWorker();
-        sortWorkerBusy = false;
-        pendingSortVector = null;
-        const copy = new Float32Array(dataset.positions);
-        sortWorker.postMessage(
-          { type: "init", positions: copy.buffer, count: dataset.count },
-          [copy.buffer]
-        );
-      }
-
-      /**
-       * Requests an asynchronous back-to-front depth sort in local splat space.
-       */
-      function requestDepthSort(force = false) {
-        if (!activeDataset || activeDataset.count === 0 || !sortWorker) return;
-        const { forward } = getCameraBasis(currentYaw, currentPitch);
-        const localForward = worldDirToLocal(forward[0], forward[1], forward[2]);
-
-        if (sortWorkerBusy && !force) {
-          pendingSortVector = localForward;
-          return;
-        }
-        dispatchSortRequest(localForward);
-      }
-
-      function dispatchSortRequest(localDir) {
-        if (!sortWorker || !activeDataset || activeDataset.count === 0) return;
-        sortWorkerBusy = true;
-        sortWorker.postMessage({ type: "sort", dir: localDir });
-      }
-
-      /**
-       * Computes 30-bit 3D Morton (Z-order curve) code for spatial cache locality.
-       */
-      function expandBits10(v) {
-        v = (v | (v << 16)) & 0x030000ff;
-        v = (v | (v << 8)) & 0x0300f00f;
-        v = (v | (v << 4)) & 0x030c30c3;
-        v = (v | (v << 2)) & 0x09249249;
-        return v;
-      }
-
-      function computeMorton3D(nx, ny, nz) {
-        const ix = clamp((nx * 1023) | 0, 0, 1023);
-        const iy = clamp((ny * 1023) | 0, 0, 1023);
-        const iz = clamp((nz * 1023) | 0, 0, 1023);
-        return (expandBits10(ix) << 2) | (expandBits10(iy) << 1) | expandBits10(iz);
+        return { min: rMin, max: rMax };
       }
 
       /**
@@ -1312,18 +1081,19 @@
           if (z > maxZ) maxZ = z;
         }
 
-        const spanX = Math.max(maxX - minX, 1e-6);
-        const spanY = Math.max(maxY - minY, 1e-6);
-        const spanZ = Math.max(maxZ - minZ, 1e-6);
+        const robust = computeRobustBounds(raw.positions, n, [minX, minY, minZ], [maxX, maxY, maxZ]);
+        const spanX = Math.max(robust.max[0] - robust.min[0], 1e-6);
+        const spanY = Math.max(robust.max[1] - robust.min[1], 1e-6);
+        const spanZ = Math.max(robust.max[2] - robust.min[2], 1e-6);
 
         const codes = new Uint32Array(n);
         const indices = new Uint32Array(n);
         for (let i = 0; i < n; i++) {
           const i3 = i * 3;
           codes[i] = computeMorton3D(
-            (raw.positions[i3] - minX) / spanX,
-            (raw.positions[i3 + 1] - minY) / spanY,
-            (raw.positions[i3 + 2] - minZ) / spanZ
+            (raw.positions[i3] - robust.min[0]) / spanX,
+            (raw.positions[i3 + 1] - robust.min[1]) / spanY,
+            (raw.positions[i3 + 2] - robust.min[2]) / spanZ
           );
           indices[i] = i;
         }
@@ -1385,8 +1155,8 @@
           covA,
           covB,
           colors,
-          min: [minX, minY, minZ],
-          max: [maxX, maxY, maxZ]
+          min: robust.min,
+          max: robust.max
         };
       }
 
@@ -1426,27 +1196,46 @@
       }
 
       /**
+       * Finds byte index of "end_header\n" or "end_header\r\n" directly on Uint8Array
+       * so non-ASCII characters in PLY comments never shift the binary body offset.
+       */
+      function findPlyHeaderEnd(bytes) {
+        const sig = [101, 110, 100, 95, 104, 101, 97, 100, 101, 114]; // "end_header"
+        const limit = bytes.length - sig.length - 1;
+        for (let i = 0; i <= limit; i++) {
+          let match = true;
+          for (let j = 0; j < sig.length; j++) {
+            if (bytes[i + j] !== sig[j]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) {
+            const after = i + sig.length;
+            if (bytes[after] === 10) {
+              return { headerEnd: i, bodyOffset: after + 1 };
+            }
+            if (bytes[after] === 13 && bytes[after + 1] === 10) {
+              return { headerEnd: i, bodyOffset: after + 2 };
+            }
+          }
+        }
+        return null;
+      }
+
+      /**
        * Parses .ply (binary_little_endian or ascii) into raw splat arrays with load budget support.
        */
       async function parsePLYBuffer(buffer, budget) {
-        const headerBytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 65536));
-        const headerText = new TextDecoder("ascii").decode(headerBytes);
-        const endMarker = "end_header\n";
-        const endMarkerCRLF = "end_header\r\n";
-        let bodyOffset = -1;
-        let headerStr = "";
-
-        const idxLF = headerText.indexOf(endMarker);
-        const idxCRLF = headerText.indexOf(endMarkerCRLF);
-        if (idxCRLF !== -1 && (idxLF === -1 || idxCRLF < idxLF)) {
-          bodyOffset = idxCRLF + endMarkerCRLF.length;
-          headerStr = headerText.slice(0, idxCRLF);
-        } else if (idxLF !== -1) {
-          bodyOffset = idxLF + endMarker.length;
-          headerStr = headerText.slice(0, idxLF);
-        } else {
+        const headerBytes = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 131072));
+        const headerLoc = findPlyHeaderEnd(headerBytes);
+        if (!headerLoc) {
           throw new Error("PLYヘッダの終端(end_header)が見つかりません。");
         }
+        const bodyOffset = headerLoc.bodyOffset;
+        const headerStr = new TextDecoder("utf-8", { fatal: false }).decode(
+          headerBytes.subarray(0, headerLoc.headerEnd)
+        );
 
         const lines = headerStr.split(/\r?\n/);
         let format = "binary_little_endian";
@@ -1546,6 +1335,8 @@
           const hasRot = Boolean(r0P && r1P && r2P && r3P);
           const hasSH = Boolean(dc0 && dc1 && dc2);
           const hasRGB = Boolean(redP && greenP && blueP);
+          const rgbIsFloat = hasRGB && (redP.type === "float" || redP.type === "float32" || redP.type === "double" || redP.type === "float64");
+          const opIsUchar = opP && (opP.type === "uchar" || opP.type === "uint8");
 
           const dv = new DataView(buffer, bodyOffset);
           let outIdx = 0;
@@ -1554,12 +1345,19 @@
             const base = i * rowBytes;
             if (base + rowBytes > dv.byteLength) break;
 
+            const vx = readVal(dv, base, px);
+            const vy = readVal(dv, base, py);
+            const vz = readVal(dv, base, pz);
+            if (!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(vz)) {
+              continue;
+            }
+
             const o3 = outIdx * 3;
             const o4 = outIdx * 4;
 
-            positions[o3] = readVal(dv, base, px);
-            positions[o3 + 1] = readVal(dv, base, py);
-            positions[o3 + 2] = readVal(dv, base, pz);
+            positions[o3] = vx;
+            positions[o3 + 1] = vy;
+            positions[o3 + 2] = vz;
 
             let r = 180, g = 180, b = 180;
             if (hasSH) {
@@ -1567,9 +1365,10 @@
               g = clamp((0.5 + SH_C0 * readVal(dv, base, dc1)) * 255, 0, 255);
               b = clamp((0.5 + SH_C0 * readVal(dv, base, dc2)) * 255, 0, 255);
             } else if (hasRGB) {
-              r = clamp(readVal(dv, base, redP), 0, 255);
-              g = clamp(readVal(dv, base, greenP), 0, 255);
-              b = clamp(readVal(dv, base, blueP), 0, 255);
+              const mul = rgbIsFloat ? 255 : 1;
+              r = clamp(readVal(dv, base, redP) * mul, 0, 255);
+              g = clamp(readVal(dv, base, greenP) * mul, 0, 255);
+              b = clamp(readVal(dv, base, blueP) * mul, 0, 255);
             } else if (pnx && pny && pnz) {
               r = clamp((readVal(dv, base, pnx) * 0.5 + 0.5) * 255, 0, 255);
               g = clamp((readVal(dv, base, pny) * 0.5 + 0.5) * 255, 0, 255);
@@ -1579,8 +1378,12 @@
             let alpha = 230;
             if (opP) {
               const rawOp = readVal(dv, base, opP);
-              const sig = 1.0 / (1.0 + Math.exp(-clamp(rawOp, -20, 20)));
-              alpha = clamp(sig * 255, 0, 255);
+              if (opIsUchar) {
+                alpha = clamp(rawOp, 0, 255);
+              } else if (Number.isFinite(rawOp)) {
+                const sig = 1.0 / (1.0 + Math.exp(-clamp(rawOp, -20, 20)));
+                alpha = clamp(sig * 255, 0, 255);
+              }
             }
 
             colors[o4] = r | 0;
@@ -1588,14 +1391,21 @@
             colors[o4 + 2] = b | 0;
             colors[o4 + 3] = alpha | 0;
 
-            const sx = hasScale ? Math.exp(clamp(readVal(dv, base, s0P), -15, 6)) : 0.015;
-            const sy = hasScale ? Math.exp(clamp(readVal(dv, base, s1P), -15, 6)) : 0.015;
-            const sz = hasScale ? Math.exp(clamp(readVal(dv, base, s2P), -15, 6)) : 0.015;
+            const rawS0 = hasScale ? readVal(dv, base, s0P) : -4.2;
+            const rawS1 = hasScale ? readVal(dv, base, s1P) : -4.2;
+            const rawS2 = hasScale ? readVal(dv, base, s2P) : -4.2;
+            const sx = Number.isFinite(rawS0) ? Math.exp(clamp(rawS0, -15, 6)) : 0.015;
+            const sy = Number.isFinite(rawS1) ? Math.exp(clamp(rawS1, -15, 6)) : 0.015;
+            const sz = Number.isFinite(rawS2) ? Math.exp(clamp(rawS2, -15, 6)) : 0.015;
 
-            const qw = hasRot ? readVal(dv, base, r0P) : 1;
-            const qx = hasRot ? readVal(dv, base, r1P) : 0;
-            const qy = hasRot ? readVal(dv, base, r2P) : 0;
-            const qz = hasRot ? readVal(dv, base, r3P) : 0;
+            const rawQw = hasRot ? readVal(dv, base, r0P) : 1;
+            const rawQx = hasRot ? readVal(dv, base, r1P) : 0;
+            const rawQy = hasRot ? readVal(dv, base, r2P) : 0;
+            const rawQz = hasRot ? readVal(dv, base, r3P) : 0;
+            const qw = Number.isFinite(rawQw) ? rawQw : 1;
+            const qx = Number.isFinite(rawQx) ? rawQx : 0;
+            const qy = Number.isFinite(rawQy) ? rawQy : 0;
+            const qz = Number.isFinite(rawQz) ? rawQz : 0;
 
             computeCov3D(qw, qx, qy, qz, sx, sy, sz, covA, covB, o3);
             outIdx++;
@@ -2013,10 +1823,10 @@
 
             // Tight opacity-aware cutoff radius to minimize overdraw
             float cutoff = sqrt(2.0 * log(max(alpha * 255.0, 1.01)));
-            float r1 = min(ceil(cutoff * sqrt(lambda1)), 1024.0);
-            float r2 = min(ceil(cutoff * sqrt(lambda2)), 1024.0);
+            float r1 = min(ceil(3.0 * sqrt(lambda1)), 1024.0);
+            float r2 = min(ceil(3.0 * sqrt(lambda2)), 1024.0);
 
-            if (r1 < 0.4) {
+            if (r1 * (cutoff / 3.0) < 0.35) {
               gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
               return;
             }
@@ -2024,7 +1834,7 @@
             vec2 eigenVec1 = abs(b) > 1e-6 ? normalize(vec2(b, lambda1 - a)) : (a >= c ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
             vec2 eigenVec2 = vec2(-eigenVec1.y, eigenVec1.x);
 
-            vec2 pxOffset = (aQuad.x * r1 * eigenVec1 + aQuad.y * r2 * eigenVec2) * cutoff / 3.0;
+            vec2 pxOffset = (aQuad.x * r1 * eigenVec1 + aQuad.y * r2 * eigenVec2) * (cutoff / 3.0);
             vec2 ndcOffset = pxOffset / (0.5 * uViewport);
 
             vQuadPos = aQuad * (cutoff / 3.0);
@@ -2274,6 +2084,15 @@
         sortedOrder = new Uint32Array(n);
         for (let i = 0; i < n; i++) sortedOrder[i] = i;
         uploadSortedIndicesToGPU();
+
+        const glErr = gl.getError();
+        if (glErr !== gl.NO_ERROR) {
+          console.warn("WebGL2 texture upload error:", glErr);
+          renderBackend = "software";
+          if (!swCtx) {
+            swCtx = ui.canvas.getContext("2d");
+          }
+        }
       }
 
       function uploadSortedIndicesToGPU() {
