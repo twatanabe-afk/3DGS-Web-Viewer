@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1512</title>
+  <title>3DGS Web Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1539</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1512
+        v2026.12.15-1539
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1512
+          v2026.12.15-1539
         </span>
       </div>
       <button
@@ -782,8 +782,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on code issuance timestamp (2026-12-15 15:12 JST)
-      const APP_VERSION = "v2026.12.15-1512";
+      // Release Version based on code issuance timestamp (2026-12-15 15:39 JST)
+      const APP_VERSION = "v2026.12.15-1539";
 
       // Target maximum dimension for auto-fitted 3DGS models
       const TARGET_SIZE = 8.0;
@@ -910,6 +910,7 @@
       let sortWorker = null;
       let sortWorkerBusy = false;
       let pendingSortVector = null;
+      let lastDispatchedSortKey = "";
       let sortedOrder = null; // Uint32Array of splat indices back-to-front
 
       // Loaded & Active Splat Dataset (Morton-ordered + Precomputed 3D Covariance)
@@ -1024,40 +1025,318 @@
       }
 
       /**
-       * Computes percentile-clipped robust bounds (1st to 99th percentile) so stray
-       * outlier floaters or sky points in .ply files never shrink the core object to invisibility.
+       * Expands a 10-bit integer (0..1023) into 30 bits by inserting two zero bits between each bit.
        */
-      function computeRobustBounds(positions, count, fallbackMin, fallbackMax) {
-        if (count < 32) {
-          return { min: [...fallbackMin], max: [...fallbackMax] };
-        }
-        const sampleCap = Math.min(count, 32768);
-        const step = Math.max(1, Math.floor(count / sampleCap));
-        const xs = [];
-        const ys = [];
-        const zs = [];
-        for (let i = 0; i < count; i += step) {
-          const i3 = i * 3;
-          xs.push(positions[i3]);
-          ys.push(positions[i3 + 1]);
-          zs.push(positions[i3 + 2]);
-        }
-        xs.sort((a, b) => a - b);
-        ys.sort((a, b) => a - b);
-        zs.sort((a, b) => a - b);
+      function expandBits10(v) {
+        v = Math.min(1023, Math.max(0, (v * 1023) | 0));
+        v = (v | (v << 16)) & 0x030000ff;
+        v = (v | (v << 8)) & 0x0300f00f;
+        v = (v | (v << 4)) & 0x030c30c3;
+        v = (v | (v << 2)) & 0x09249249;
+        return v >>> 0;
+      }
 
-        const lo = Math.floor(xs.length * 0.01);
-        const hi = Math.min(xs.length - 1, Math.ceil(xs.length * 0.99));
-        const rMin = [xs[lo], ys[lo], zs[lo]];
-        const rMax = [xs[hi], ys[hi], zs[hi]];
+      /**
+       * Computes a 30-bit 3D Morton Z-order spatial code from normalized [0, 1] coordinates.
+       */
+      function computeMorton3D(nx, ny, nz) {
+        return ((expandBits10(nx) << 2) | (expandBits10(ny) << 1) | expandBits10(nz)) >>> 0;
+      }
 
-        for (let d = 0; d < 3; d++) {
-          if (!Number.isFinite(rMin[d]) || !Number.isFinite(rMax[d]) || rMax[d] - rMin[d] < 1e-5) {
-            rMin[d] = fallbackMin[d];
-            rMax[d] = fallbackMax[d];
+      /**
+       * Computes orthonormal Right-Handed Y-up camera basis vectors (-Z forward, Roll = 0).
+       */
+      function getCameraBasis(yaw, pitch) {
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+
+        const forward = [-sy * cp, sp, -cy * cp];
+        const right = [cy, 0, -sy];
+        const up = [sy * sp, cp, cy * sp];
+        return { forward, right, up };
+      }
+
+      /**
+       * Recomputes column-major 3x3 model rotation matrix and uniform scale from UI controls.
+       */
+      function updateModelTransformState() {
+        const flipDeg = ui.flipXCheck && ui.flipXCheck.checked ? 180 : 0;
+        const rx = degToRad(flipDeg + Number(ui.rotXRange ? ui.rotXRange.value : 0));
+        const ry = degToRad(Number(ui.rotYRange ? ui.rotYRange.value : 0));
+        const rz = degToRad(Number(ui.rotZRange ? ui.rotZRange.value : 0));
+
+        const cx = Math.cos(rx), sx = Math.sin(rx);
+        const cy = Math.cos(ry), sy = Math.sin(ry);
+        const cz = Math.cos(rz), sz = Math.sin(rz);
+
+        const r00 = cz * cy;
+        const r01 = cz * sy * sx - sz * cx;
+        const r02 = cz * sy * cx + sz * sx;
+
+        const r10 = sz * cy;
+        const r11 = sz * sy * sx + cz * cx;
+        const r12 = sz * sy * cx - cz * sx;
+
+        const r20 = -sy;
+        const r21 = cy * sx;
+        const r22 = cy * cx;
+
+        modelRotMatrix[0] = r00; modelRotMatrix[1] = r10; modelRotMatrix[2] = r20;
+        modelRotMatrix[3] = r01; modelRotMatrix[4] = r11; modelRotMatrix[5] = r21;
+        modelRotMatrix[6] = r02; modelRotMatrix[7] = r12; modelRotMatrix[8] = r22;
+
+        const manualScale = Number(ui.scaleRange ? ui.scaleRange.value : 1.0) || 1.0;
+        let autoScale = 1.0;
+
+        if (ui.autoFitCheck && ui.autoFitCheck.checked && activeDataset && activeDataset.count > 0) {
+          let minX = Infinity, minY = Infinity, minZ = Infinity;
+          let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+          for (let ix = 0; ix < 2; ix++) {
+            const lx = ix === 0 ? rawBoundsMin[0] : rawBoundsMax[0];
+            for (let iy = 0; iy < 2; iy++) {
+              const ly = iy === 0 ? rawBoundsMin[1] : rawBoundsMax[1];
+              for (let iz = 0; iz < 2; iz++) {
+                const lz = iz === 0 ? rawBoundsMin[2] : rawBoundsMax[2];
+                const wx = r00 * lx + r01 * ly + r02 * lz;
+                const wy = r10 * lx + r11 * ly + r12 * lz;
+                const wz = r20 * lx + r21 * ly + r22 * lz;
+                if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+                if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+                if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+              }
+            }
+          }
+          const maxDim = Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+          if (Number.isFinite(maxDim) && maxDim > 1e-6) {
+            autoScale = TARGET_SIZE / maxDim;
           }
         }
-        return { min: rMin, max: rMax };
+
+        modelScale = autoScale * manualScale;
+      }
+
+      /**
+       * Transforms a point from splat local space into world space.
+       */
+      function localToWorld(lx, ly, lz) {
+        const m = modelRotMatrix;
+        return [
+          (m[0] * lx + m[3] * ly + m[6] * lz) * modelScale,
+          (m[1] * lx + m[4] * ly + m[7] * lz) * modelScale,
+          (m[2] * lx + m[5] * ly + m[8] * lz) * modelScale
+        ];
+      }
+
+      /**
+       * Computes world-space axis-aligned bounding box of the current model.
+       */
+      function computeWorldBounds() {
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (let ix = 0; ix < 2; ix++) {
+          const lx = ix === 0 ? rawBoundsMin[0] : rawBoundsMax[0];
+          for (let iy = 0; iy < 2; iy++) {
+            const ly = iy === 0 ? rawBoundsMin[1] : rawBoundsMax[1];
+            for (let iz = 0; iz < 2; iz++) {
+              const lz = iz === 0 ? rawBoundsMin[2] : rawBoundsMax[2];
+              const wp = localToWorld(lx, ly, lz);
+              if (wp[0] < minX) minX = wp[0]; if (wp[0] > maxX) maxX = wp[0];
+              if (wp[1] < minY) minY = wp[1]; if (wp[1] > maxY) maxY = wp[1];
+              if (wp[2] < minZ) minZ = wp[2]; if (wp[2] > maxZ) maxZ = wp[2];
+            }
+          }
+        }
+        return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] };
+      }
+
+      /**
+       * O(N) 16-bit counting sort back-to-front along local view direction (dx, dy, dz).
+       */
+      function runCountingDepthSort(positions, count, dx, dy, dz) {
+        const depths = new Float32Array(count);
+        let minD = Infinity;
+        let maxD = -Infinity;
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          const d = positions[i3] * dx + positions[i3 + 1] * dy + positions[i3 + 2] * dz;
+          depths[i] = d;
+          if (d < minD) minD = d;
+          if (d > maxD) maxD = d;
+        }
+
+        const order = new Uint32Array(count);
+        const span = maxD - minD;
+        if (!(span > 1e-8)) {
+          for (let i = 0; i < count; i++) order[i] = i;
+          return order;
+        }
+
+        const BUCKETS = 65536;
+        const counts = new Uint32Array(BUCKETS);
+        const invSpan = 65535.0 / span;
+
+        for (let i = 0; i < count; i++) {
+          // Farther splats (larger depth) map to lower bucket indices for back-to-front draw
+          const b = 65535 - (((depths[i] - minD) * invSpan) | 0);
+          counts[b]++;
+        }
+
+        let total = 0;
+        for (let b = 0; b < BUCKETS; b++) {
+          const c = counts[b];
+          counts[b] = total;
+          total += c;
+        }
+
+        for (let i = 0; i < count; i++) {
+          const b = 65535 - (((depths[i] - minD) * invSpan) | 0);
+          order[counts[b]++] = i;
+        }
+        return order;
+      }
+
+      /**
+       * Initializes dedicated asynchronous Web Worker for back-to-front O(N) depth sorting.
+       */
+      function initSortWorker() {
+        const workerCode = `
+          let positions = null;
+          let count = 0;
+
+          function sortBackToFront(dx, dy, dz) {
+            if (!positions || count === 0) return new Uint32Array(0);
+            const depths = new Float32Array(count);
+            let minD = Infinity;
+            let maxD = -Infinity;
+            for (let i = 0; i < count; i++) {
+              const i3 = i * 3;
+              const d = positions[i3] * dx + positions[i3 + 1] * dy + positions[i3 + 2] * dz;
+              depths[i] = d;
+              if (d < minD) minD = d;
+              if (d > maxD) maxD = d;
+            }
+            const order = new Uint32Array(count);
+            const span = maxD - minD;
+            if (!(span > 1e-8)) {
+              for (let i = 0; i < count; i++) order[i] = i;
+              return order;
+            }
+            const BUCKETS = 65536;
+            const counts = new Uint32Array(BUCKETS);
+            const invSpan = 65535.0 / span;
+            for (let i = 0; i < count; i++) {
+              const b = 65535 - (((depths[i] - minD) * invSpan) | 0);
+              counts[b]++;
+            }
+            let total = 0;
+            for (let b = 0; b < BUCKETS; b++) {
+              const c = counts[b];
+              counts[b] = total;
+              total += c;
+            }
+            for (let i = 0; i < count; i++) {
+              const b = 65535 - (((depths[i] - minD) * invSpan) | 0);
+              order[counts[b]++] = i;
+            }
+            return order;
+          }
+
+          self.onmessage = function(e) {
+            const msg = e.data;
+            if (msg.type === "setPositions") {
+              positions = new Float32Array(msg.positions);
+              count = msg.count | 0;
+            } else if (msg.type === "sort") {
+              const order = sortBackToFront(msg.dx, msg.dy, msg.dz);
+              self.postMessage({ type: "sorted", order: order.buffer }, [order.buffer]);
+            }
+          };
+        `;
+
+        try {
+          const blob = new Blob([workerCode], { type: "application/javascript" });
+          const workerUrl = URL.createObjectURL(blob);
+          sortWorker = new Worker(workerUrl);
+          URL.revokeObjectURL(workerUrl);
+
+          sortWorker.onmessage = (e) => {
+            if (!e.data || e.data.type !== "sorted") return;
+            sortedOrder = new Uint32Array(e.data.order);
+            if (renderBackend === "webgl2") {
+              uploadSortedIndicesToGPU();
+            }
+            wakeRenderLoop(200);
+            sortWorkerBusy = false;
+
+            if (pendingSortVector) {
+              const nextVec = pendingSortVector;
+              pendingSortVector = null;
+              sortWorkerBusy = true;
+              sortWorker.postMessage({
+                type: "sort",
+                dx: nextVec[0],
+                dy: nextVec[1],
+                dz: nextVec[2]
+              });
+            }
+          };
+        } catch (err) {
+          console.warn("Web Worker unavailable, using main-thread depth sort fallback:", err);
+          sortWorker = null;
+        }
+      }
+
+      /**
+       * Uploads active splat positions to the background depth-sort worker.
+       */
+      function uploadPositionsToSortWorker(dataset) {
+        lastDispatchedSortKey = "";
+        pendingSortVector = null;
+        sortWorkerBusy = false;
+        if (!dataset || dataset.count === 0) return;
+
+        if (sortWorker) {
+          const copy = new Float32Array(dataset.positions);
+          sortWorker.postMessage(
+            { type: "setPositions", positions: copy.buffer, count: dataset.count },
+            [copy.buffer]
+          );
+        }
+      }
+
+      /**
+       * Requests an asynchronous back-to-front depth sort for the current camera view direction.
+       */
+      function requestDepthSort(force = false) {
+        if (!activeDataset || activeDataset.count === 0) return;
+
+        const { forward } = getCameraBasis(currentYaw, currentPitch);
+        const m = modelRotMatrix;
+        // Transform camera forward direction into splat local space: localDir = R^T * forward
+        const ldx = m[0] * forward[0] + m[1] * forward[1] + m[2] * forward[2];
+        const ldy = m[3] * forward[0] + m[4] * forward[1] + m[5] * forward[2];
+        const ldz = m[6] * forward[0] + m[7] * forward[1] + m[8] * forward[2];
+
+        const key = `${Math.round(ldx * 200)}_${Math.round(ldy * 200)}_${Math.round(ldz * 200)}`;
+        if (!force && key === lastDispatchedSortKey) return;
+        lastDispatchedSortKey = key;
+
+        if (sortWorker) {
+          if (sortWorkerBusy) {
+            pendingSortVector = [ldx, ldy, ldz];
+          } else {
+            sortWorkerBusy = true;
+            sortWorker.postMessage({ type: "sort", dx: ldx, dy: ldy, dz: ldz });
+          }
+        } else {
+          sortedOrder = runCountingDepthSort(activeDataset.positions, activeDataset.count, ldx, ldy, ldz);
+          if (renderBackend === "webgl2") {
+            uploadSortedIndicesToGPU();
+          }
+          wakeRenderLoop(200);
+        }
       }
 
       /**
