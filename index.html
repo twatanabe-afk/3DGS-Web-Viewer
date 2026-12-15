@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1734</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1747</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1734
+        v2026.12.15-1747
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1734
+          v2026.12.15-1747
         </span>
       </div>
       <button
@@ -782,8 +782,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-15 17:34 JST)
-      const APP_VERSION = "v2026.12.15-1734";
+      // Release Version based on issuance timestamp (2026-12-15 17:47 JST)
+      const APP_VERSION = "v2026.12.15-1747";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -882,6 +882,8 @@
       let ctx2d = null;
       let splatProgram = null;
       let lineProgram = null;
+      let splatUniforms = null;
+      let lineViewProjLoc = null;
       let splatVao = null;
       let instanceIndexBuffer = null;
       let lineVao = null;
@@ -892,6 +894,9 @@
       let colorTex = null;
       let texWidth = 1;
       let texHeight = 1;
+      let texWidthShift = 0;
+      let texWidthMask = 0;
+      let backendWarningMsg = "";
 
       // Splat Dataset & Depth-Sort Worker State
       let fullDataset = null;
@@ -1779,6 +1784,10 @@
       }
 
       // Standard & ASCII PLY Parser (with async UI yields for large files)
+      function safeFinite(val, fallback) {
+        return Number.isFinite(val) ? val : fallback;
+      }
+
       async function parsePlyFile(arrayBuffer, maxBudget, onProgress) {
         const bytes = new Uint8Array(arrayBuffer);
         const headerBounds = findPlyHeaderBounds(bytes);
@@ -1791,13 +1800,8 @@
         const lines = headerText.split(/\r?\n/);
 
         let format = "binary_little_endian";
-        let vertexCount = 0;
-        let chunkCount = 0;
-        let currentElement = "";
-        const props = [];
-        const chunkProps = [];
-        let stride = 0;
-        let chunkStride = 0;
+        const elements = [];
+        let currentElem = null;
 
         for (const rawLine of lines) {
           const line = rawLine.trim();
@@ -1806,32 +1810,38 @@
           if (parts[0] === "format") {
             format = parts[1];
           } else if (parts[0] === "element") {
-            currentElement = parts[1];
-            if (currentElement === "vertex") {
-              vertexCount = parseInt(parts[2], 10) || 0;
-            } else if (currentElement === "chunk") {
-              chunkCount = parseInt(parts[2], 10) || 0;
-            }
-          } else if (parts[0] === "property") {
+            currentElem = {
+              name: parts[1],
+              count: parseInt(parts[2], 10) || 0,
+              props: [],
+              stride: 0
+            };
+            elements.push(currentElem);
+          } else if (parts[0] === "property" && currentElem) {
             if (parts[1] === "list") {
-              throw new Error("リスト型プロパティを含むメッシュPLYには対応していません。");
+              if (currentElem.name === "vertex") {
+                throw new Error("リスト型頂点プロパティを含むメッシュPLYには対応していません。");
+              }
+              continue;
             }
             const typeStr = parts[1];
             const name = parts[2];
             const size = getPlyTypeSize(typeStr);
-            if (currentElement === "vertex") {
-              props.push({ name, type: typeStr, offset: stride, size });
-              stride += size;
-            } else if (currentElement === "chunk") {
-              chunkProps.push({ name, type: typeStr, offset: chunkStride, size });
-              chunkStride += size;
-            }
+            currentElem.props.push({ name, type: typeStr, offset: currentElem.stride, size });
+            currentElem.stride += size;
           }
         }
 
-        if (vertexCount <= 0) {
+        const vertexElem = elements.find((el) => el.name === "vertex");
+        const chunkElem = elements.find((el) => el.name === "chunk");
+
+        if (!vertexElem || vertexElem.count <= 0) {
           throw new Error("頂点数が0のPLYファイルです。");
         }
+
+        const vertexCount = vertexElem.count;
+        const props = vertexElem.props;
+        const stride = vertexElem.stride;
 
         const propMap = new Map();
         props.forEach((p, idx) => propMap.set(p.name, { ...p, index: idx }));
@@ -1841,13 +1851,13 @@
         const pPackedRot = propMap.get("packed_rotation");
         const pPackedScale = propMap.get("packed_scale");
         const pPackedColor = propMap.get("packed_color");
-        if (pPackedPos && chunkCount > 0 && format !== "ascii") {
+        if (pPackedPos && chunkElem && chunkElem.count > 0 && format !== "ascii") {
           return parseCompressedPlyFile(
             arrayBuffer,
             headerBounds.dataOffset,
-            chunkCount,
-            chunkStride,
-            chunkProps,
+            chunkElem.count,
+            chunkElem.stride,
+            chunkElem.props,
             vertexCount,
             stride,
             pPackedPos,
@@ -1857,6 +1867,13 @@
             maxBudget,
             onProgress
           );
+        }
+
+        // Compute exact byte offset of the vertex block (skipping any preceding metadata elements)
+        let vertexByteOffset = headerBounds.dataOffset;
+        for (const el of elements) {
+          if (el === vertexElem) break;
+          vertexByteOffset += el.count * el.stride;
         }
 
         const pX = propMap.get("x");
@@ -1869,9 +1886,9 @@
         const pFdc0 = propMap.get("f_dc_0");
         const pFdc1 = propMap.get("f_dc_1");
         const pFdc2 = propMap.get("f_dc_2");
-        const pRed = propMap.get("red") || propMap.get("r");
-        const pGreen = propMap.get("green") || propMap.get("g");
-        const pBlue = propMap.get("blue") || propMap.get("b");
+        const pRed = propMap.get("red") || propMap.get("r") || propMap.get("diffuse_red");
+        const pGreen = propMap.get("green") || propMap.get("g") || propMap.get("diffuse_green");
+        const pBlue = propMap.get("blue") || propMap.get("b") || propMap.get("diffuse_blue");
         const pOpacity = propMap.get("opacity") || propMap.get("alpha");
         const pScale0 = propMap.get("scale_0");
         const pScale1 = propMap.get("scale_1");
@@ -1933,14 +1950,17 @@
             let g = 200;
             let b = 200;
             if (pFdc0 && pFdc1 && pFdc2) {
-              r = clamp(Math.round((0.5 + SH_C0 * parseFloat(cols[pFdc0.index])) * 255), 0, 255);
-              g = clamp(Math.round((0.5 + SH_C0 * parseFloat(cols[pFdc1.index])) * 255), 0, 255);
-              b = clamp(Math.round((0.5 + SH_C0 * parseFloat(cols[pFdc2.index])) * 255), 0, 255);
+              const f0 = safeFinite(parseFloat(cols[pFdc0.index]), 0);
+              const f1 = safeFinite(parseFloat(cols[pFdc1.index]), 0);
+              const f2 = safeFinite(parseFloat(cols[pFdc2.index]), 0);
+              r = clamp(Math.round((0.5 + SH_C0 * f0) * 255), 0, 255);
+              g = clamp(Math.round((0.5 + SH_C0 * f1) * 255), 0, 255);
+              b = clamp(Math.round((0.5 + SH_C0 * f2) * 255), 0, 255);
             } else if (pRed && pGreen && pBlue) {
-              const rv = parseFloat(cols[pRed.index]);
-              const gv = parseFloat(cols[pGreen.index]);
-              const bv = parseFloat(cols[pBlue.index]);
-              const isNorm = pRed.type === "float" || pRed.type === "double";
+              const rv = safeFinite(parseFloat(cols[pRed.index]), 200);
+              const gv = safeFinite(parseFloat(cols[pGreen.index]), 200);
+              const bv = safeFinite(parseFloat(cols[pBlue.index]), 200);
+              const isNorm = pRed.type === "float" || pRed.type === "double" || pRed.type === "float32";
               r = clamp(Math.round(isNorm ? rv * 255 : rv), 0, 255);
               g = clamp(Math.round(isNorm ? gv * 255 : gv), 0, 255);
               b = clamp(Math.round(isNorm ? bv * 255 : bv), 0, 255);
@@ -1948,7 +1968,7 @@
 
             let a = 255;
             if (pOpacity) {
-              const ov = parseFloat(cols[pOpacity.index]);
+              const ov = safeFinite(parseFloat(cols[pOpacity.index]), 2);
               if (pOpacity.type === "uchar" || pOpacity.type === "uint8") {
                 a = clamp(Math.round(ov), 0, 255);
               } else {
@@ -1963,14 +1983,20 @@
             colors[i4 + 3] = a;
             if (a > 4) visibleAlphaCount++;
 
-            const sx = hasScale ? Math.exp(clamp(parseFloat(cols[pScale0.index]), -12, 5)) : defaultScale;
-            const sy = hasScale ? Math.exp(clamp(parseFloat(cols[pScale1.index]), -12, 5)) : defaultScale;
-            const sz = hasScale ? Math.exp(clamp(parseFloat(cols[pScale2.index]), -12, 5)) : defaultScale;
+            const sx = hasScale
+              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale0.index]), -4), -12, 5))
+              : defaultScale;
+            const sy = hasScale
+              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale1.index]), -4), -12, 5))
+              : defaultScale;
+            const sz = hasScale
+              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale2.index]), -4), -12, 5))
+              : defaultScale;
 
-            const qw = pRot0 ? parseFloat(cols[pRot0.index]) : 1;
-            const qx = pRot1 ? parseFloat(cols[pRot1.index]) : 0;
-            const qy = pRot2 ? parseFloat(cols[pRot2.index]) : 0;
-            const qz = pRot3 ? parseFloat(cols[pRot3.index]) : 0;
+            const qw = pRot0 ? safeFinite(parseFloat(cols[pRot0.index]), 1) : 1;
+            const qx = pRot1 ? safeFinite(parseFloat(cols[pRot1.index]), 0) : 0;
+            const qy = pRot2 ? safeFinite(parseFloat(cols[pRot2.index]), 0) : 0;
+            const qz = pRot3 ? safeFinite(parseFloat(cols[pRot3.index]), 0) : 0;
 
             computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
             validCount++;
@@ -1981,8 +2007,11 @@
             }
           }
         } else {
+          if (vertexByteOffset >= arrayBuffer.byteLength) {
+            throw new Error("PLY頂点データの開始位置がファイルサイズを超えています。");
+          }
           const littleEndian = format !== "binary_big_endian";
-          const view = new DataView(arrayBuffer, headerBounds.dataOffset);
+          const view = new DataView(arrayBuffer, vertexByteOffset);
           const maxAvailableRows = Math.floor(view.byteLength / Math.max(1, stride));
           const safeVertexCount = Math.min(vertexCount, maxAvailableRows);
           const safeTargetCount = Math.min(targetCount, safeVertexCount);
@@ -1991,9 +2020,9 @@
 
           const fastFloat =
             littleEndian &&
-            pX.type === "float" &&
-            pY.type === "float" &&
-            pZ.type === "float";
+            (pX.type === "float" || pX.type === "float32") &&
+            (pY.type === "float" || pY.type === "float32") &&
+            (pZ.type === "float" || pZ.type === "float32");
 
           for (let outIdx = 0; outIdx < safeTargetCount; outIdx++) {
             const srcIdx = Math.min(safeVertexCount - 1, Math.floor(outIdx * safeStep));
@@ -2028,16 +2057,16 @@
             let g = 200;
             let b = 200;
             if (pFdc0 && pFdc1 && pFdc2) {
-              const f0 = readPlyScalar(view, base + pFdc0.offset, pFdc0.type, littleEndian);
-              const f1 = readPlyScalar(view, base + pFdc1.offset, pFdc1.type, littleEndian);
-              const f2 = readPlyScalar(view, base + pFdc2.offset, pFdc2.type, littleEndian);
+              const f0 = safeFinite(readPlyScalar(view, base + pFdc0.offset, pFdc0.type, littleEndian), 0);
+              const f1 = safeFinite(readPlyScalar(view, base + pFdc1.offset, pFdc1.type, littleEndian), 0);
+              const f2 = safeFinite(readPlyScalar(view, base + pFdc2.offset, pFdc2.type, littleEndian), 0);
               r = clamp(Math.round((0.5 + SH_C0 * f0) * 255), 0, 255);
               g = clamp(Math.round((0.5 + SH_C0 * f1) * 255), 0, 255);
               b = clamp(Math.round((0.5 + SH_C0 * f2) * 255), 0, 255);
             } else if (pRed && pGreen && pBlue) {
-              const rv = readPlyScalar(view, base + pRed.offset, pRed.type, littleEndian);
-              const gv = readPlyScalar(view, base + pGreen.offset, pGreen.type, littleEndian);
-              const bv = readPlyScalar(view, base + pBlue.offset, pBlue.type, littleEndian);
+              const rv = safeFinite(readPlyScalar(view, base + pRed.offset, pRed.type, littleEndian), 200);
+              const gv = safeFinite(readPlyScalar(view, base + pGreen.offset, pGreen.type, littleEndian), 200);
+              const bv = safeFinite(readPlyScalar(view, base + pBlue.offset, pBlue.type, littleEndian), 200);
               const isNorm = pRed.type === "float" || pRed.type === "double" || pRed.type === "float32";
               r = clamp(Math.round(isNorm ? rv * 255 : rv), 0, 255);
               g = clamp(Math.round(isNorm ? gv * 255 : gv), 0, 255);
@@ -2046,7 +2075,7 @@
 
             let a = 255;
             if (pOpacity) {
-              const ov = readPlyScalar(view, base + pOpacity.offset, pOpacity.type, littleEndian);
+              const ov = safeFinite(readPlyScalar(view, base + pOpacity.offset, pOpacity.type, littleEndian), 2);
               if (pOpacity.type === "uchar" || pOpacity.type === "uint8") {
                 a = clamp(Math.round(ov), 0, 255);
               } else {
@@ -2062,19 +2091,19 @@
             if (a > 4) visibleAlphaCount++;
 
             const sx = hasScale
-              ? Math.exp(clamp(readPlyScalar(view, base + pScale0.offset, pScale0.type, littleEndian), -12, 5))
+              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale0.offset, pScale0.type, littleEndian), -4), -12, 5))
               : defaultScale;
             const sy = hasScale
-              ? Math.exp(clamp(readPlyScalar(view, base + pScale1.offset, pScale1.type, littleEndian), -12, 5))
+              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale1.offset, pScale1.type, littleEndian), -4), -12, 5))
               : defaultScale;
             const sz = hasScale
-              ? Math.exp(clamp(readPlyScalar(view, base + pScale2.offset, pScale2.type, littleEndian), -12, 5))
+              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale2.offset, pScale2.type, littleEndian), -4), -12, 5))
               : defaultScale;
 
-            const qw = pRot0 ? readPlyScalar(view, base + pRot0.offset, pRot0.type, littleEndian) : 1;
-            const qx = pRot1 ? readPlyScalar(view, base + pRot1.offset, pRot1.type, littleEndian) : 0;
-            const qy = pRot2 ? readPlyScalar(view, base + pRot2.offset, pRot2.type, littleEndian) : 0;
-            const qz = pRot3 ? readPlyScalar(view, base + pRot3.offset, pRot3.type, littleEndian) : 0;
+            const qw = pRot0 ? safeFinite(readPlyScalar(view, base + pRot0.offset, pRot0.type, littleEndian), 1) : 1;
+            const qx = pRot1 ? safeFinite(readPlyScalar(view, base + pRot1.offset, pRot1.type, littleEndian), 0) : 0;
+            const qy = pRot2 ? safeFinite(readPlyScalar(view, base + pRot2.offset, pRot2.type, littleEndian), 0) : 0;
+            const qz = pRot3 ? safeFinite(readPlyScalar(view, base + pRot3.offset, pRot3.type, littleEndian), 0) : 0;
 
             computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
             validCount++;
@@ -2088,6 +2117,26 @@
 
         if (validCount <= 0) {
           throw new Error("有効な3D座標データが見つかりませんでした。");
+        }
+
+        // If PLY lacks scale_0..2 (plain point cloud), assign proportional isotropic radii based on scene span
+        if (!hasScale) {
+          const span = Math.max(
+            rawMax[0] - rawMin[0],
+            rawMax[1] - rawMin[1],
+            rawMax[2] - rawMin[2]
+          );
+          const autoRad = clamp(span * 0.004, 0.002, 2.0);
+          const varVal = autoRad * autoRad;
+          for (let i = 0; i < validCount; i++) {
+            const i3 = i * 3;
+            covA[i3] = varVal;
+            covA[i3 + 1] = 0;
+            covA[i3 + 2] = 0;
+            covB[i3] = varVal;
+            covB[i3 + 1] = 0;
+            covB[i3 + 2] = varVal;
+          }
         }
 
         // Guard against unusual opacity encodings where almost all splats decode near zero
@@ -3063,7 +3112,8 @@
           uniform sampler2D uCovATex;
           uniform sampler2D uCovBTex;
           uniform sampler2D uColorTex;
-          uniform int uTexWidth;
+          uniform int uTexWidthShift;
+          uniform int uTexWidthMask;
 
           uniform mat4 uModel;
           uniform mat4 uView;
@@ -3083,7 +3133,7 @@
 
           void main() {
             int idx = int(aSplatIndex);
-            ivec2 texCoord = ivec2(idx % uTexWidth, idx / uTexWidth);
+            ivec2 texCoord = ivec2(idx & uTexWidthMask, idx >> uTexWidthShift);
 
             vec4 rawColor = texelFetch(uColorTex, texCoord, 0);
             float alpha = rawColor.a * uOpacityMult;
@@ -3093,6 +3143,11 @@
             }
 
             vec3 localPos = texelFetch(uPosTex, texCoord, 0).xyz;
+            if (any(isnan(localPos)) || any(isinf(localPos))) {
+              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+              return;
+            }
+
             vec4 worldPos = uModel * vec4(localPos, 1.0);
             vec4 viewPos = uView * worldPos;
 
@@ -3151,7 +3206,7 @@
               J = mat3(
                 uFocalX * invZ, 0.0, 0.0,
                 0.0, uFocalY * invZ, 0.0,
-                -uFocalX * viewPos.x * invZ2, -uFocalY * viewPos.y * invZ2, 0.0
+                uFocalX * viewPos.x * invZ2, uFocalY * viewPos.y * invZ2, 0.0
               );
             }
 
@@ -3161,7 +3216,7 @@
             float c = cov2D[1][1] + 0.3;
 
             float det = a * c - b * b;
-            if (det <= 0.0) {
+            if (det <= 0.0 || isnan(det) || isinf(det)) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
             }
@@ -3273,6 +3328,31 @@
           return false;
         }
 
+        // Cache all uniform locations once for zero per-frame lookup overhead
+        splatUniforms = {
+          uPosTex: gl.getUniformLocation(splatProgram, "uPosTex"),
+          uCovATex: gl.getUniformLocation(splatProgram, "uCovATex"),
+          uCovBTex: gl.getUniformLocation(splatProgram, "uCovBTex"),
+          uColorTex: gl.getUniformLocation(splatProgram, "uColorTex"),
+          uTexWidthShift: gl.getUniformLocation(splatProgram, "uTexWidthShift"),
+          uTexWidthMask: gl.getUniformLocation(splatProgram, "uTexWidthMask"),
+          uModel: gl.getUniformLocation(splatProgram, "uModel"),
+          uView: gl.getUniformLocation(splatProgram, "uView"),
+          uProj: gl.getUniformLocation(splatProgram, "uProj"),
+          uViewport: gl.getUniformLocation(splatProgram, "uViewport"),
+          uFocalX: gl.getUniformLocation(splatProgram, "uFocalX"),
+          uFocalY: gl.getUniformLocation(splatProgram, "uFocalY"),
+          uIsOrtho: gl.getUniformLocation(splatProgram, "uIsOrtho"),
+          uOrthoScaleX: gl.getUniformLocation(splatProgram, "uOrthoScaleX"),
+          uOrthoScaleY: gl.getUniformLocation(splatProgram, "uOrthoScaleY"),
+          uOpacityMult: gl.getUniformLocation(splatProgram, "uOpacityMult"),
+          uDisplayMode: gl.getUniformLocation(splatProgram, "uDisplayMode"),
+          uBrightness: gl.getUniformLocation(splatProgram, "uBrightness"),
+          uContrast: gl.getUniformLocation(splatProgram, "uContrast"),
+          uSaturate: gl.getUniformLocation(splatProgram, "uSaturate")
+        };
+        lineViewProjLoc = gl.getUniformLocation(lineProgram, "uViewProj");
+
         // Quad VAO + Instanced Splat Index Buffer
         splatVao = gl.createVertexArray();
         gl.bindVertexArray(splatVao);
@@ -3312,6 +3392,31 @@
         return true;
       }
 
+      // Safely replaces the <canvas> node when switching from WebGL2 to Software 2D so getContext("2d") never returns null
+      function switchToSoftwareFallback(reason) {
+        gl = null;
+        splatProgram = null;
+        lineProgram = null;
+        splatUniforms = null;
+        lineViewProjLoc = null;
+        renderBackend = "software";
+        if (reason) backendWarningMsg = reason;
+
+        const oldCanvas = ui.canvas;
+        const freshCanvas = oldCanvas.cloneNode(false);
+        oldCanvas.parentNode.replaceChild(freshCanvas, oldCanvas);
+        ui.canvas = freshCanvas;
+        ctx2d = ui.canvas.getContext("2d");
+
+        bindCanvasPointerEvents(ui.canvas);
+        if (typeof ResizeObserver !== "undefined") {
+          new ResizeObserver(resizeCanvas).observe(ui.canvas);
+        }
+        resizeCanvas();
+        if (reason) setStatus(reason);
+        wakeRenderLoop(600);
+      }
+
       function createDataTexture(internalFormat, format, type, width, height, data) {
         const tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -3327,9 +3432,31 @@
       function uploadDatasetToWebGL2(dataset) {
         if (!gl) return;
         const count = dataset.count;
-        const maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
-        texWidth = Math.min(maxTexSize, Math.max(1, Math.ceil(Math.sqrt(count))));
+
+        // Drain any stale GL error flags before allocating textures
+        while (gl.getError() !== gl.NO_ERROR) {
+          // Clear queue
+        }
+
+        const rawMaxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+        // Pick a power-of-2 width (<= rawMaxTex) so shader bitmask/shift indexing is exact & fast
+        let maxPow2 = 1;
+        while (maxPow2 * 2 <= rawMaxTex) maxPow2 *= 2;
+        texWidth = Math.min(maxPow2, 2048);
+        if (Math.ceil(count / texWidth) > rawMaxTex) {
+          texWidth = maxPow2;
+        }
         texHeight = Math.max(1, Math.ceil(count / texWidth));
+
+        if (texHeight > rawMaxTex) {
+          switchToSoftwareFallback(
+            `スプラット数（${count.toLocaleString()}粒）がGPU最大テクスチャサイズを超えたため、ソフトウェア3D描画へ切替しました。`
+          );
+          return;
+        }
+
+        texWidthShift = Math.round(Math.log2(texWidth));
+        texWidthMask = texWidth - 1;
         const totalTexels = texWidth * texHeight;
 
         const posRGBA = new Float32Array(totalTexels * 4);
@@ -3372,12 +3499,12 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, sortedIndices, gl.DYNAMIC_DRAW);
 
-        // Verify WebGL2 texture allocation succeeded; fallback to software renderer if GPU memory failed
-        if (gl.getError() !== gl.NO_ERROR) {
-          gl = null;
-          renderBackend = "software";
-          if (!ctx2d) ctx2d = ui.canvas.getContext("2d");
-          setStatus("GPUテクスチャ容量上限を超えたため、ソフトウェア3D描画モードへ自動切替しました。");
+        // Verify WebGL2 allocation succeeded; replace canvas cleanly on failure
+        const glErr = gl.getError();
+        if (glErr !== gl.NO_ERROR) {
+          switchToSoftwareFallback(
+            `GPUテクスチャ確保エラー（WebGL code: 0x${glErr.toString(16)}）のため、ソフトウェア3D描画へ自動切替しました。「読込上限」を下げるとWebGL2で表示できます。`
+          );
         }
       }
 
@@ -3580,57 +3707,42 @@
           gl.clear(gl.COLOR_BUFFER_BIT);
 
           // Draw 3DGS Splats
-          if (activeDataset && activeDataset.count > 0) {
+          if (activeDataset && activeDataset.count > 0 && splatUniforms) {
             gl.useProgram(splatProgram);
             gl.bindVertexArray(splatVao);
 
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, posTex);
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uPosTex"), 0);
+            gl.uniform1i(splatUniforms.uPosTex, 0);
 
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D, covATex);
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uCovATex"), 1);
+            gl.uniform1i(splatUniforms.uCovATex, 1);
 
             gl.activeTexture(gl.TEXTURE2);
             gl.bindTexture(gl.TEXTURE_2D, covBTex);
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uCovBTex"), 2);
+            gl.uniform1i(splatUniforms.uCovBTex, 2);
 
             gl.activeTexture(gl.TEXTURE3);
             gl.bindTexture(gl.TEXTURE_2D, colorTex);
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uColorTex"), 3);
+            gl.uniform1i(splatUniforms.uColorTex, 3);
 
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uTexWidth"), texWidth);
-            gl.uniformMatrix4fv(gl.getUniformLocation(splatProgram, "uModel"), false, modelMatrix);
-            gl.uniformMatrix4fv(gl.getUniformLocation(splatProgram, "uView"), false, view);
-            gl.uniformMatrix4fv(gl.getUniformLocation(splatProgram, "uProj"), false, proj);
-            gl.uniform2f(
-              gl.getUniformLocation(splatProgram, "uViewport"),
-              ui.canvas.width,
-              ui.canvas.height
-            );
-            gl.uniform1f(gl.getUniformLocation(splatProgram, "uFocalX"), focalX);
-            gl.uniform1f(gl.getUniformLocation(splatProgram, "uFocalY"), focalY);
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uIsOrtho"), isOrtho ? 1 : 0);
-            gl.uniform1f(gl.getUniformLocation(splatProgram, "uOrthoScaleX"), orthoScaleX);
-            gl.uniform1f(gl.getUniformLocation(splatProgram, "uOrthoScaleY"), orthoScaleY);
-            gl.uniform1f(
-              gl.getUniformLocation(splatProgram, "uOpacityMult"),
-              Number(ui.opacityRange.value) / 100
-            );
-            gl.uniform1i(gl.getUniformLocation(splatProgram, "uDisplayMode"), displayMode);
-            gl.uniform1f(
-              gl.getUniformLocation(splatProgram, "uBrightness"),
-              Number(ui.brightnessRange.value) / 100
-            );
-            gl.uniform1f(
-              gl.getUniformLocation(splatProgram, "uContrast"),
-              Number(ui.contrastRange.value) / 100
-            );
-            gl.uniform1f(
-              gl.getUniformLocation(splatProgram, "uSaturate"),
-              Number(ui.saturateRange.value) / 100
-            );
+            gl.uniform1i(splatUniforms.uTexWidthShift, texWidthShift);
+            gl.uniform1i(splatUniforms.uTexWidthMask, texWidthMask);
+            gl.uniformMatrix4fv(splatUniforms.uModel, false, modelMatrix);
+            gl.uniformMatrix4fv(splatUniforms.uView, false, view);
+            gl.uniformMatrix4fv(splatUniforms.uProj, false, proj);
+            gl.uniform2f(splatUniforms.uViewport, ui.canvas.width, ui.canvas.height);
+            gl.uniform1f(splatUniforms.uFocalX, focalX);
+            gl.uniform1f(splatUniforms.uFocalY, focalY);
+            gl.uniform1i(splatUniforms.uIsOrtho, isOrtho ? 1 : 0);
+            gl.uniform1f(splatUniforms.uOrthoScaleX, orthoScaleX);
+            gl.uniform1f(splatUniforms.uOrthoScaleY, orthoScaleY);
+            gl.uniform1f(splatUniforms.uOpacityMult, Number(ui.opacityRange.value) / 100);
+            gl.uniform1i(splatUniforms.uDisplayMode, displayMode);
+            gl.uniform1f(splatUniforms.uBrightness, Number(ui.brightnessRange.value) / 100);
+            gl.uniform1f(splatUniforms.uContrast, Number(ui.contrastRange.value) / 100);
+            gl.uniform1f(splatUniforms.uSaturate, Number(ui.saturateRange.value) / 100);
 
             gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, activeDataset.count);
             gl.bindVertexArray(null);
@@ -3641,11 +3753,7 @@
           if (lineVerts.length > 0 && lineProgram) {
             gl.useProgram(lineProgram);
             gl.bindVertexArray(lineVao);
-            gl.uniformMatrix4fv(
-              gl.getUniformLocation(lineProgram, "uViewProj"),
-              false,
-              viewProj
-            );
+            gl.uniformMatrix4fv(lineViewProjLoc, false, viewProj);
             gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
             gl.bufferData(gl.ARRAY_BUFFER, lineVerts, gl.DYNAMIC_DRAW);
             gl.drawArrays(gl.LINES, 0, lineVerts.length / 7);
@@ -3776,12 +3884,15 @@
           await yieldToUI();
 
           activateDataset(optimized, true);
+          resizeCanvas();
+          renderSceneFrame();
+          wakeRenderLoop(1500);
 
           const elapsedSec = ((performance.now() - t0) / 1000).toFixed(2);
+          const backendLabel = renderBackend === "webgl2" ? "WebGL2" : "Software";
           updateProgress(100, "読み込み完了", `${optimized.count.toLocaleString()} スプラット最適化完了`);
-          setStatus(
-            `表示中: ${file.name}（${sizeMBText} / ${optimized.count.toLocaleString()} 粒 / 処理 ${elapsedSec}秒）`
-          );
+          const summaryMsg = `表示中: ${file.name}（${backendLabel} / ${sizeMBText} / ${optimized.count.toLocaleString()} 粒 / 処理 ${elapsedSec}秒）`;
+          setStatus(backendWarningMsg ? `${summaryMsg} — ${backendWarningMsg}` : summaryMsg);
 
           await new Promise((r) => window.setTimeout(r, 260));
           setLoadingOverlayVisible(false);
@@ -3821,9 +3932,7 @@
       }
 
       // Pointer, Wheel & Keyboard Navigation
-      function bindNavigationControls() {
-        const canvas = ui.canvas;
-
+      function bindCanvasPointerEvents(canvas) {
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
         canvas.addEventListener("dblclick", (e) => {
@@ -3846,6 +3955,38 @@
             // Ignore synthetic event errors
           }
         });
+
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            camAnim = null;
+
+            let delta = e.deltaY;
+            if (e.deltaMode === 1) delta *= 32;
+            else if (e.deltaMode === 2) delta *= 400;
+            delta = clamp(delta, -180, 180);
+
+            const speedMult = Number(ui.moveSpeedRange.value);
+            if (cameraMode === "orbit") {
+              const zoomFactor = 1 + (delta / 1000) * 1.4 * speedMult;
+              targetOrbitDistance = clamp(
+                targetOrbitDistance * zoomFactor,
+                0.2,
+                Math.max(sceneRadius * 12, 60)
+              );
+            } else {
+              const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
+              forwardVelocity += (-delta / 100) * stepScale;
+            }
+            triggerDynamicInteraction(200);
+          },
+          { passive: false }
+        );
+      }
+
+      function bindNavigationControls() {
+        bindCanvasPointerEvents(ui.canvas);
 
         window.addEventListener("pointermove", (e) => {
           if (!isDragging || e.pointerId !== activePointerId) return;
@@ -3889,47 +4030,19 @@
           isDragging = false;
           if (activePointerId !== null) {
             try {
-              canvas.releasePointerCapture(activePointerId);
+              ui.canvas.releasePointerCapture(activePointerId);
             } catch (_) {
               // Ignore
             }
           }
           activePointerId = null;
-          canvas.classList.remove("grabbing");
+          ui.canvas.classList.remove("grabbing");
           wakeRenderLoop(400);
         };
 
         window.addEventListener("pointerup", endPointerDrag);
         window.addEventListener("pointercancel", endPointerDrag);
         window.addEventListener("blur", () => endPointerDrag(null));
-
-        canvas.addEventListener(
-          "wheel",
-          (e) => {
-            e.preventDefault();
-            camAnim = null;
-
-            let delta = e.deltaY;
-            if (e.deltaMode === 1) delta *= 32;
-            else if (e.deltaMode === 2) delta *= 400;
-            delta = clamp(delta, -180, 180);
-
-            const speedMult = Number(ui.moveSpeedRange.value);
-            if (cameraMode === "orbit") {
-              const zoomFactor = 1 + (delta / 1000) * 1.4 * speedMult;
-              targetOrbitDistance = clamp(
-                targetOrbitDistance * zoomFactor,
-                0.2,
-                Math.max(sceneRadius * 12, 60)
-              );
-            } else {
-              const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
-              forwardVelocity += (-delta / 100) * stepScale;
-            }
-            triggerDynamicInteraction(200);
-          },
-          { passive: false }
-        );
       }
 
       // Per-Frame Camera Kinematics & Depth Sort Trigger
@@ -4101,9 +4214,9 @@
         if (initWebGL2Renderer()) {
           renderBackend = "webgl2";
         } else {
-          renderBackend = "software";
-          ctx2d = ui.canvas.getContext("2d");
-          setStatus("WebGL2が制限された環境のため、ソフトウェア3D描画モードで起動しました。");
+          switchToSoftwareFallback(
+            "WebGL2が制限された環境のため、ソフトウェア3D描画モードで起動しました。"
+          );
         }
 
         initSortWorker();
