@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1458</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1645</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.16-1458
+        v2026.12.16-1645
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.16-1458
+          v2026.12.16-1645
         </span>
       </div>
       <button
@@ -693,8 +693,8 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">Fly / Orbit (V)：</span>左ドラッグ回転 ・ 右ドラッグ平行移動（Orbit） ・ ダブルクリック注視移動<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD 移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R/F 全体表示
+        <span class="font-semibold text-slate-200">Insta360風 水平固定：</span>左ドラッグ周囲見回し ・ 右ドラッグ平行移動（Orbit） ・ ホイール水平前後移動<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD 水平移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R/F 全体表示
       </footer>
     </div>
   </aside>
@@ -788,8 +788,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-16 14:58 JST)
-      const APP_VERSION = "v2026.12.16-1458";
+      // Release Version based on issuance timestamp (2026-12-16 16:45 JST)
+      const APP_VERSION = "v2026.12.16-1645";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -1211,8 +1211,11 @@
         wakeRenderLoop(300);
       }
 
-      // Right-Handed Y-up Camera Basis (Yaw around +Y, Pitch around local +X, Roll === 0)
+      // Right-Handed Y-up Camera Basis (Yaw around +Y, Pitch around local +X, Roll strictly locked to 0)
       function getCameraBasis() {
+        // Clamp pitch strictly so horizon never inverts or tilts into roll
+        currentPitch = clamp(currentPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+
         const cosY = Math.cos(currentYaw);
         const sinY = Math.sin(currentYaw);
         const cosP = Math.cos(currentPitch);
@@ -1220,7 +1223,7 @@
 
         const forward = [-sinY * cosP, sinP, -cosY * cosP];
         const right = [cosY, 0, -sinY];
-        // up = right x forward (guaranteed unit length since right ⊥ forward)
+        // Cross product of horizontal right (Y=0) and forward guarantees zero horizon roll
         const up = [
           right[1] * forward[2] - right[2] * forward[1],
           right[2] * forward[0] - right[0] * forward[2],
@@ -1230,6 +1233,7 @@
       }
 
       function startCameraAnimation(endPos, endTarget, endYaw, endPitch, endDist, duration = 450) {
+        const clampedEndPitch = clamp(endPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
         camAnim = {
           startTime: performance.now(),
           duration,
@@ -1239,8 +1243,8 @@
           endTarget: [...endTarget],
           startYaw: currentYaw,
           endYaw,
-          startPitch: currentPitch,
-          endPitch,
+          startPitch: clamp(currentPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD),
+          endPitch: clampedEndPitch,
           startDist: orbitDistance,
           endDist
         };
@@ -1253,7 +1257,7 @@
 
         // Frame the entire scene cleanly from a slight elevated front angle so all splats are in front of the camera
         const dist = Math.max(sceneRadius * 1.35, 3.2);
-        const pitch = activeDataset ? degToRad(-10) : 0;
+        const pitch = activeDataset ? clamp(degToRad(-10), -MAX_PITCH_RAD, MAX_PITCH_RAD) : 0;
         const yaw = 0;
 
         currentYaw = yaw;
@@ -4252,6 +4256,7 @@
           }
         });
 
+        // Mouse wheel = horizontal movement along XZ plane (Insta360 3DSpace feel)
         canvas.addEventListener(
           "wheel",
           (e) => {
@@ -4265,6 +4270,7 @@
 
             const speedMult = Number(ui.moveSpeedRange.value);
             if (cameraMode === "orbit") {
+              // Zoom orbit distance while keeping orbitTarget height/horizon locked
               const zoomFactor = 1 + (delta / 1000) * 1.4 * speedMult;
               targetOrbitDistance = clamp(
                 targetOrbitDistance * zoomFactor,
@@ -4272,6 +4278,7 @@
                 Math.max(sceneRadius * 12, 60)
               );
             } else {
+              // Scroll up (delta < 0) moves forward (+), scroll down moves backward (-) strictly horizontally
               const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
               forwardVelocity += (-delta / 100) * stepScale;
             }
@@ -4307,16 +4314,13 @@
             orbitTarget[1] -= (basis.right[1] * dx - basis.up[1] * dy) * panScale;
             orbitTarget[2] -= (basis.right[2] * dx - basis.up[2] * dy) * panScale;
           } else {
-            // Horizon-locked look rotation (Yaw & Pitch, Roll === 0)
+            // Insta360-style look-around rotation:
+            // Dragging left (dx < 0) turns view left (+Yaw), dragging right (dx > 0) turns view right (-Yaw)
+            // Dragging up (dy < 0) tilts view up (+Pitch), dragging down (dy > 0) tilts view down (-Pitch)
+            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
             const radPerPx = 0.0028 * fovFactor * userSens;
-            if (cameraMode === "orbit") {
-              targetYaw -= dx * radPerPx;
-              targetPitch = clamp(targetPitch - dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-            } else {
-              // PDF hand-tool feel in Fly mode
-              targetYaw += dx * radPerPx;
-              targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-            }
+            targetYaw -= dx * radPerPx;
+            targetPitch = clamp(targetPitch - dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           }
           triggerDynamicInteraction(160);
         });
@@ -4363,27 +4367,28 @@
           targetPitch = currentPitch;
           orbitDistance = camAnim.startDist + (camAnim.endDist - camAnim.startDist) * ease;
           targetOrbitDistance = orbitDistance;
-
           hasMotion = true;
-          if (t >= 1) {
+          if (tRaw >= 1) {
             camAnim = null;
           }
-        } else {
-          // 2. Inertial Yaw & Pitch Damping
+        }
+
+          // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped, Roll === 0)
+          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           const diffYaw = targetYaw - currentYaw;
           const diffPitch = targetPitch - currentPitch;
           if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
             const lerp = 1 - Math.exp(-18 * dt);
             currentYaw += diffYaw * lerp;
-            currentPitch += diffPitch * lerp;
+            currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
             hasMotion = true;
           } else if (diffYaw !== 0 || diffPitch !== 0) {
             currentYaw = targetYaw;
-            currentPitch = targetPitch;
+            currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
             hasMotion = true;
           }
 
-          // Horizontal forward & right on XZ plane
+          // Strictly horizontal forward & right vectors on XZ plane (Y === 0)
           const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
           const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
 
@@ -4398,14 +4403,17 @@
             camPos[1] = orbitTarget[1] - basis.forward[1] * orbitDistance;
             camPos[2] = orbitTarget[2] - basis.forward[2] * orbitDistance;
           } else if (Math.abs(forwardVelocity) > 0.0001) {
+            // Move strictly along horizontal XZ plane so elevation (camPos[1]) never drifts during wheel scroll
+            const lockedY = camPos[1];
             camPos[0] += forwardXZ[0] * forwardVelocity * dt * 7.5;
             camPos[2] += forwardXZ[2] * forwardVelocity * dt * 7.5;
+            camPos[1] = lockedY;
             forwardVelocity *= Math.exp(-10 * dt);
             if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
             hasMotion = true;
           }
 
-          // 3. WASD / Arrow / Q / E Keyboard Movement
+          // 3. WASD / Arrow (strictly horizontal XZ) & Q / E (vertical height) Keyboard Movement
           if (pressedKeys.size > 0) {
             const speedMult = Number(ui.moveSpeedRange.value);
             const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
@@ -4428,6 +4436,9 @@
               if (hLen > 0.0001) {
                 hx = (hx / hLen) * walkSpeed;
                 hz = (hz / hLen) * walkSpeed;
+              } else {
+                hx = 0;
+                hz = 0;
               }
               const hy = moveU * walkSpeed * 0.8;
 
@@ -4444,7 +4455,6 @@
               triggerDynamicInteraction(160);
             }
           }
-        }
 
         if (hasMotion) {
           wakeRenderLoop(350);
