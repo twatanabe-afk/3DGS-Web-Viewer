@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.15-1815</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1458</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.15-1815
+        v2026.12.16-1458
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.15-1815
+          v2026.12.16-1458
         </span>
       </div>
       <button
@@ -788,8 +788,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-15 18:15 JST)
-      const APP_VERSION = "v2026.12.15-1815";
+      // Release Version based on issuance timestamp (2026-12-16 14:58 JST)
+      const APP_VERSION = "v2026.12.16-1458";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -3139,12 +3139,30 @@
           out vec2 vQuad;
           out vec4 vColor;
 
+          // Explicit GLSL ES 3.00 bitwise unpacking (unpackUnorm4x8 requires GLSL ES 3.10)
+          vec4 unpackRGBA8(uint p) {
+            return vec4(
+              float(p & 255u),
+              float((p >> 8u) & 255u),
+              float((p >> 16u) & 255u),
+              float((p >> 24u) & 255u)
+            ) * (1.0 / 255.0);
+          }
+
+          vec2 unpackSnorm16x2(uint p) {
+            int lo = int(p & 65535u);
+            int hi = int((p >> 16u) & 65535u);
+            if (lo >= 32768) lo -= 65536;
+            if (hi >= 32768) hi -= 65536;
+            return clamp(vec2(float(lo), float(hi)) * (1.0 / 32767.0), -1.0, 1.0);
+          }
+
           void main() {
             int idx = int(aSplatIndex);
             ivec2 texCoord = ivec2(idx & uTexWidthMask, idx >> uTexWidthShift);
 
             uvec4 pc = texelFetch(uPosColTex, texCoord, 0);
-            vec4 rawColor = unpackUnorm4x8(pc.w);
+            vec4 rawColor = unpackRGBA8(pc.w);
             float alpha = rawColor.a * uOpacityMult;
             if (alpha < 0.004) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -3186,9 +3204,9 @@
             // Unpack normalized 3D symmetric covariance (6 x snorm16 * maxC)
             uvec4 cv = texelFetch(uCovTex, texCoord, 0);
             float maxC = uintBitsToFloat(cv.w) * (uSplatScale * uSplatScale);
-            vec2 c0 = unpackSnorm2x16(cv.x) * maxC;
-            vec2 c1 = unpackSnorm2x16(cv.y) * maxC;
-            vec2 c2 = unpackSnorm2x16(cv.z) * maxC;
+            vec2 c0 = unpackSnorm16x2(cv.x) * maxC;
+            vec2 c1 = unpackSnorm16x2(cv.y) * maxC;
+            vec2 c2 = unpackSnorm16x2(cv.z) * maxC;
             mat3 covLocal = mat3(
               c0.x, c0.y, c1.x,
               c0.y, c1.y, c2.x,
@@ -3279,6 +3297,7 @@
 
         const splatFS = `#version 300 es
           precision highp float;
+          precision highp int;
 
           in vec2 vQuad;
           in vec4 vColor;
