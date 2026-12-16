@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-0842</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-0848</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-0842
+        v2026.12.17-0848
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-0842
+          v2026.12.17-0848
         </span>
       </div>
       <button
@@ -728,8 +728,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 08:42 JST)
-      const APP_VERSION = "v2026.12.17-0842";
+      // Release Version based on issuance timestamp (2026-12-17 08:48 JST)
+      const APP_VERSION = "v2026.12.17-0848";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -1415,10 +1415,89 @@
             return;
           }
 
-          float scaleMul = (uDisplayMode == 1) ? 0.15 : (uSplatScale * 1.45);
-          float pxRadius = clamp(max(uFocal.x, uFocal.y) * scaleMul / max(clipCenter.w, 0.25), 1.5, 160.0);
+          if (uDisplayMode == 1) {
+            // Centers mode: compact uniform point marker
+            float pxRadius = clamp(max(uFocal.x, uFocal.y) * 0.0045 / max(clipCenter.w, 0.25), 1.5, 10.0);
+            vec2 offsetNdc = (aQuadPos * pxRadius * 2.0) / max(uViewport, vec2(1.0));
+            gl_Position = vec4(ndcCenter.x + offsetNdc.x, ndcCenter.y + offsetNdc.y, clipCenter.z / clipCenter.w, 1.0);
+            vUv = aQuadPos;
+            vColor = vec4(baseCol.rgb, alpha);
+            vDisplayMode = uDisplayMode;
+            return;
+          }
 
-          vec2 offsetPx = aQuadPos * pxRadius;
+          // Unpack 3D covariance upper triangle [cxx, cxy, cxz, cyy, cyz, czz] from uTexDataB
+          vec2 ab01 = unpackHalf2x16(dataB.x);
+          vec2 ab23 = unpackHalf2x16(dataB.y);
+          vec2 ab45 = unpackHalf2x16(dataB.z);
+          float cxx = ab01.x;
+          float cxy = ab01.y;
+          float cxz = ab23.x;
+          float cyy = ab23.y;
+          float cyz = ab45.x;
+          float czz = ab45.y;
+
+          // Project 3D covariance onto screen-space 2x2 covariance via Jacobian & camera view basis
+          vec3 t = (uView * vec4(center, 1.0)).xyz;
+          float zCam = max(-t.z, 0.05);
+          float invZ = 1.0 / zCam;
+          float invZ2 = invZ * invZ;
+
+          float limX = 1.3 * (uViewport.x * 0.5 / max(uFocal.x, 1.0));
+          float limY = 1.3 * (uViewport.y * 0.5 / max(uFocal.y, 1.0));
+          float tx = clamp(t.x * invZ, -limX, limX) * zCam;
+          float ty = clamp(t.y * invZ, -limY, limY) * zCam;
+
+          // Row-major Jacobian J (2x3)
+          float j00 = uFocal.x * invZ;
+          float j02 = -uFocal.x * tx * invZ2;
+          float j11 = uFocal.y * invZ;
+          float j12 = -uFocal.y * ty * invZ2;
+
+          // Rotate world covariance into view space: V_view = R_view * Cov_world * R_view^T
+          mat3 R = mat3(uView);
+          mat3 covW = mat3(
+            cxx, cxy, cxz,
+            cxy, cyy, cyz,
+            cxz, cyz, czz
+          );
+          mat3 covV = R * covW * transpose(R);
+
+          // Screen-space 2x2 covariance matrix [a, b; b, c]
+          float s2 = uSplatScale * uSplatScale;
+          float m00 = j00 * covV[0][0] + j02 * covV[2][0];
+          float m01 = j00 * covV[0][1] + j02 * covV[2][1];
+          float m02 = j00 * covV[0][2] + j02 * covV[2][2];
+
+          float m10 = j11 * covV[1][0] + j12 * covV[2][0];
+          float m11 = j11 * covV[1][1] + j12 * covV[2][1];
+          float m12 = j11 * covV[1][2] + j12 * covV[2][2];
+
+          float a = (m00 * j00 + m02 * j02) * s2 + 0.08;
+          float b = (m00 * j10 + m01 * j11 + m02 * j12) * s2;
+          float c = (m11 * j11 + m12 * j12) * s2 + 0.08;
+
+          // Eigen-decomposition of symmetric 2x2 covariance for oriented anisotropic ellipse axes
+          float trace = a + c;
+          float diff = a - c;
+          float disc = sqrt(max(diff * diff * 0.25 + b * b, 0.0));
+          float lambda1 = max(0.05, trace * 0.5 + disc);
+          float lambda2 = max(0.05, trace * 0.5 - disc);
+
+          float angle = 0.5 * atan(2.0 * b, diff);
+          float cosA = cos(angle);
+          float sinA = sin(angle);
+
+          // Tight 2.45-sigma cutoff radius for crisp Gaussian edges without blurry halo
+          float sigmaCutoff = 2.45;
+          float r1 = clamp(sqrt(lambda1) * sigmaCutoff, 0.35, 180.0);
+          float r2 = clamp(sqrt(lambda2) * sigmaCutoff, 0.35, 180.0);
+
+          vec2 localAxis = vec2(aQuadPos.x * r1, aQuadPos.y * r2);
+          vec2 offsetPx = vec2(
+            cosA * localAxis.x - sinA * localAxis.y,
+            sinA * localAxis.x + cosA * localAxis.y
+          );
           vec2 offsetNdc = (offsetPx * 2.0) / max(uViewport, vec2(1.0));
 
           gl_Position = vec4(ndcCenter.x + offsetNdc.x, ndcCenter.y + offsetNdc.y, clipCenter.z / clipCenter.w, 1.0);
@@ -1452,13 +1531,12 @@
 
           float a = vColor.a;
           if (vDisplayMode == 2) {
-            // Rings mode: crisp hollow ring outline
             float dist = sqrt(r2);
-            float ring = smoothstep(0.62, 0.78, dist) * (1.0 - smoothstep(0.86, 1.0, dist));
-            a *= ring * 1.35;
+            float ring = smoothstep(0.66, 0.80, dist) * (1.0 - smoothstep(0.88, 1.0, dist));
+            a *= ring * 1.4;
           } else {
-            // Gaussian splat / center falloff
-            float gauss = exp(-r2 * 4.2);
+            // Sharp Gaussian falloff matching 2.45-sigma normalized quad (-1..1)
+            float gauss = exp(-r2 * 3.0);
             a *= gauss;
           }
 
@@ -1506,6 +1584,7 @@
           uTexDataB: gl.getUniformLocation(prog, "uTexDataB"),
           uTexWidth: gl.getUniformLocation(prog, "uTexWidth"),
           uSplatCount: gl.getUniformLocation(prog, "uSplatCount"),
+          uView: gl.getUniformLocation(prog, "uView"),
           uViewProj: gl.getUniformLocation(prog, "uViewProj"),
           uViewport: gl.getUniformLocation(prog, "uViewport"),
           uFocal: gl.getUniformLocation(prog, "uFocal"),
@@ -1535,7 +1614,169 @@
         return true;
       }
 
-      function uploadSplatsToGPU(positions, rgba, indices) {
+      // Pack a 32-bit float into IEEE-754 float16 bits for compact covariance transfer
+      const f32PackView = new Float32Array(1);
+      const u32PackView = new Uint32Array(f32PackView.buffer);
+      function floatToHalfBits(val) {
+        if (!Number.isFinite(val)) return 0;
+        f32PackView[0] = val;
+        const x = u32PackView[0];
+        const sign = (x >>> 16) & 0x8000;
+        const exp = ((x >>> 23) & 0xff) - 127 + 15;
+        const mant = x & 0x007fffff;
+
+        if (exp <= 0) {
+          if (exp < -10) return sign;
+          const m = (mant | 0x00800000) >>> (1 - exp + 13);
+          return sign | (m + ((m >>> 1) & 1));
+        }
+        if (exp >= 31) {
+          return sign | 0x7c00;
+        }
+        return sign | (exp << 10) | ((mant + 0x00000fff + ((mant >>> 13) & 1)) >>> 13);
+      }
+
+      function packHalf2x16JS(h0, h1) {
+        return ((floatToHalfBits(h0) & 0xffff) | ((floatToHalfBits(h1) & 0xffff) << 16)) >>> 0;
+      }
+
+      function computeCovariance3D(sx, sy, sz, qx, qy, qz, qw) {
+        const len = Math.hypot(qx, qy, qz, qw) || 1;
+        const x = qx / len;
+        const y = qy / len;
+        const z = qz / len;
+        const w = qw / len;
+
+        const xx = x * x, yy = y * y, zz = z * z;
+        const xy = x * y, xz = x * z, yz = y * z;
+        const wx = w * x, wy = w * y, wz = w * z;
+
+        // Rotation matrix R
+        const r00 = 1 - 2 * (yy + zz);
+        const r01 = 2 * (xy - wz);
+        const r02 = 2 * (xz + wy);
+
+        const r10 = 2 * (xy + wz);
+        const r11 = 1 - 2 * (xx + zz);
+        const r12 = 2 * (yz - wx);
+
+        const r20 = 2 * (xz - wy);
+        const r21 = 2 * (yz + wx);
+        const r22 = 1 - 2 * (xx + yy);
+
+        // M = R * diag(sx, sy, sz)
+        const m00 = r00 * sx, m01 = r01 * sy, m02 = r02 * sz;
+        const m10 = r10 * sx, m11 = r11 * sy, m12 = r12 * sz;
+        const m20 = r20 * sx, m21 = r21 * sy, m22 = r22 * sz;
+
+        // Sigma = M * M^T (symmetric 3x3)
+        return [
+          m00 * m00 + m01 * m01 + m02 * m02, // cxx
+          m00 * m10 + m01 * m11 + m02 * m12, // cxy
+          m00 * m20 + m01 * m21 + m02 * m22, // cxz
+          m10 * m10 + m11 * m11 + m12 * m12, // cyy
+          m10 * m20 + m11 * m21 + m12 * m22, // cyz
+          m20 * m20 + m21 * m21 + m22 * m22  // czz
+        ];
+      }
+
+      function computeMorton3D(nx, ny, nz) {
+        const expand10 = (v) => {
+          let x = clamp(Math.floor(v * 1023.999), 0, 1023);
+          x = (x | (x << 16)) & 0x030000ff;
+          x = (x | (x << 8)) & 0x0300f00f;
+          x = (x | (x << 4)) & 0x030c30c3;
+          x = (x | (x << 2)) & 0x09249249;
+          return x >>> 0;
+        };
+        return (expand10(nx) | (expand10(ny) << 1) | (expand10(nz) << 2)) >>> 0;
+      }
+
+      function sortDatasetByMorton(data) {
+        const n = data.count;
+        if (n <= 1) return data;
+
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        for (let i = 0; i < n; i++) {
+          const x = data.positions[i * 3];
+          const y = data.positions[i * 3 + 1];
+          const z = data.positions[i * 3 + 2];
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+
+        const spanX = Math.max(1e-6, maxX - minX);
+        const spanY = Math.max(1e-6, maxY - minY);
+        const spanZ = Math.max(1e-6, maxZ - minZ);
+
+        const codes = new Uint32Array(n);
+        const order = new Uint32Array(n);
+        for (let i = 0; i < n; i++) {
+          order[i] = i;
+          codes[i] = computeMorton3D(
+            (data.positions[i * 3] - minX) / spanX,
+            (data.positions[i * 3 + 1] - minY) / spanY,
+            (data.positions[i * 3 + 2] - minZ) / spanZ
+          );
+        }
+
+        // 16-bit two-pass radix sort on Morton keys for spatial locality
+        const tmp = new Uint32Array(n);
+        for (let shift = 0; shift <= 16; shift += 16) {
+          const buckets = new Uint32Array(65536);
+          for (let i = 0; i < n; i++) {
+            buckets[(codes[order[i]] >>> shift) & 0xffff]++;
+          }
+          let sum = 0;
+          for (let b = 0; b < 65536; b++) {
+            const c = buckets[b];
+            buckets[b] = sum;
+            sum += c;
+          }
+          for (let i = 0; i < n; i++) {
+            const idx = order[i];
+            const k = (codes[idx] >>> shift) & 0xffff;
+            tmp[buckets[k]++] = idx;
+          }
+          order.set(tmp);
+        }
+
+        const sortedPos = new Float32Array(n * 3);
+        const sortedCov = new Float32Array(n * 6);
+        const sortedRgba = new Uint8Array(n * 4);
+        for (let i = 0; i < n; i++) {
+          const s = order[i];
+          sortedPos[i * 3] = data.positions[s * 3];
+          sortedPos[i * 3 + 1] = data.positions[s * 3 + 1];
+          sortedPos[i * 3 + 2] = data.positions[s * 3 + 2];
+
+          sortedCov[i * 6] = data.covs[s * 6];
+          sortedCov[i * 6 + 1] = data.covs[s * 6 + 1];
+          sortedCov[i * 6 + 2] = data.covs[s * 6 + 2];
+          sortedCov[i * 6 + 3] = data.covs[s * 6 + 3];
+          sortedCov[i * 6 + 4] = data.covs[s * 6 + 4];
+          sortedCov[i * 6 + 5] = data.covs[s * 6 + 5];
+
+          sortedRgba[i * 4] = data.rgba[s * 4];
+          sortedRgba[i * 4 + 1] = data.rgba[s * 4 + 1];
+          sortedRgba[i * 4 + 2] = data.rgba[s * 4 + 2];
+          sortedRgba[i * 4 + 3] = data.rgba[s * 4 + 3];
+        }
+
+        return {
+          count: n,
+          positions: sortedPos,
+          covs: sortedCov,
+          rgba: sortedRgba
+        };
+      }
+
+      function uploadSplatsToGPU(positions, covs, rgba, indices) {
         const count = indices ? indices.length : 0;
         sortedIndices = indices ? indices.slice() : null;
         if (!gl || !glProg || count === 0) return;
@@ -1551,6 +1792,7 @@
         for (let i = 0; i < count; i++) {
           const srcIdx = indices[i];
           const pOff = srcIdx * 3;
+          const covOff = srcIdx * 6;
           const cOff = srcIdx * 4;
           const dOff = i * 4;
 
@@ -1563,6 +1805,18 @@
           const b = rgba[cOff + 2] & 0xff;
           const a = rgba[cOff + 3] & 0xff;
           bufA[dOff + 3] = (r | (g << 8) | (b << 16) | (a << 24)) >>> 0;
+
+          if (covs) {
+            bufB[dOff] = packHalf2x16JS(covs[covOff], covs[covOff + 1]);
+            bufB[dOff + 1] = packHalf2x16JS(covs[covOff + 2], covs[covOff + 3]);
+            bufB[dOff + 2] = packHalf2x16JS(covs[covOff + 4], covs[covOff + 5]);
+          } else {
+            const fallbackCov = packHalf2x16JS(0.0025, 0.0);
+            bufB[dOff] = fallbackCov;
+            bufB[dOff + 1] = packHalf2x16JS(0.0, 0.0025);
+            bufB[dOff + 2] = packHalf2x16JS(0.0, 0.0025);
+          }
+          bufB[dOff + 3] = 0;
         }
 
         if (!glTexDataA) glTexDataA = gl.createTexture();
@@ -1665,7 +1919,7 @@
               proj[3 * 4 + row] * view[col * 4 + 3];
           }
         }
-        return out;
+        return { view: new Float32Array(view), viewProj: out };
       }
 
       function switchToSoftwareFallback(reason) {
@@ -1879,8 +2133,9 @@
           gl.uniform1i(glUniforms.uTexWidth, glTexWidth);
           gl.uniform1i(glUniforms.uSplatCount, sortedIndices.length);
 
-          const mvp = computeViewProjMatrix();
-          gl.uniformMatrix4fv(glUniforms.uViewProj, false, mvp);
+          const mats = computeViewProjMatrix();
+          gl.uniformMatrix4fv(glUniforms.uView, false, mats.view);
+          gl.uniformMatrix4fv(glUniforms.uViewProj, false, mats.viewProj);
           gl.uniform2f(glUniforms.uViewport, w, h);
 
           const fovRad = (Number(ui.fovRange.value) * Math.PI) / 180;
@@ -2183,10 +2438,18 @@
         const pG = propMap.green || propMap.g || propMap.f_dc_1;
         const pB = propMap.blue || propMap.b || propMap.f_dc_2;
         const pOp = propMap.opacity || propMap.alpha;
+        const pSx = propMap.scale_0;
+        const pSy = propMap.scale_1;
+        const pSz = propMap.scale_2;
+        const pQw = propMap.rot_0;
+        const pQx = propMap.rot_1;
+        const pQy = propMap.rot_2;
+        const pQz = propMap.rot_3;
         const isShColor = !!(propMap.f_dc_0 && !propMap.red && !propMap.r);
         const shC0 = 0.28209479177387814;
 
         const outPos = new Float32Array(targetCount * 3);
+        const outCov = new Float32Array(targetCount * 6);
         const outRgba = new Uint8Array(targetCount * 4);
         const view = new DataView(arrayBuffer);
         const flipY = ui.flipXCheck && ui.flipXCheck.checked ? -1 : 1;
@@ -2229,7 +2492,6 @@
           if (pOp) {
             const rawOp = getScalar(view, base, pOp);
             if (pOp.type.startsWith("float") || pOp.type.startsWith("double")) {
-              // Handle both logit opacity and [0,1] opacity
               const sig = rawOp < -8 || rawOp > 8 ? clamp(rawOp, 0, 1) : 1 / (1 + Math.exp(-rawOp));
               alphaByte = clamp(Math.round(sig * 255), 1, 255);
             } else {
@@ -2237,11 +2499,48 @@
             }
           }
 
+          let sx = 0.015, sy = 0.015, sz = 0.015;
+          if (pSx && pSy && pSz) {
+            const lsx = getScalar(view, base, pSx);
+            const lsy = getScalar(view, base, pSy);
+            const lsz = getScalar(view, base, pSz);
+            sx = clamp(Math.exp(clamp(lsx, -16, 6)), 0.0005, 5.0);
+            sy = clamp(Math.exp(clamp(lsy, -16, 6)), 0.0005, 5.0);
+            sz = clamp(Math.exp(clamp(lsz, -16, 6)), 0.0005, 5.0);
+          }
+
+          let qw = 1, qx = 0, qy = 0, qz = 0;
+          if (pQw && pQx && pQy && pQz) {
+            qw = getScalar(view, base, pQw);
+            qx = getScalar(view, base, pQx);
+            qy = getScalar(view, base, pQy);
+            qz = getScalar(view, base, pQz);
+          }
+
+          const wx = x;
+          const wy = y * flipY;
+          const wz = -z;
+          // Mirror covariance across Y when flipY is -1
+          const cov = computeCovariance3D(sx, sy, sz, qx, qy * flipY, qz, qw);
+          if (flipY < 0) {
+            cov[1] = -cov[1];
+            cov[4] = -cov[4];
+          }
+
           const wOff = written * 3;
+          const covOff = written * 6;
           const cOff = written * 4;
-          outPos[wOff] = x;
-          outPos[wOff + 1] = y * flipY;
-          outPos[wOff + 2] = -z;
+          outPos[wOff] = wx;
+          outPos[wOff + 1] = wy;
+          outPos[wOff + 2] = wz;
+
+          outCov[covOff] = cov[0];
+          outCov[covOff + 1] = cov[1];
+          outCov[covOff + 2] = cov[2];
+          outCov[covOff + 3] = cov[3];
+          outCov[covOff + 4] = cov[4];
+          outCov[covOff + 5] = cov[5];
+
           outRgba[cOff] = r;
           outRgba[cOff + 1] = g;
           outRgba[cOff + 2] = b;
@@ -2252,6 +2551,7 @@
         return {
           count: written,
           positions: outPos.subarray(0, written * 3),
+          covs: outCov.subarray(0, written * 6),
           rgba: outRgba.subarray(0, written * 4)
         };
       }
@@ -2266,6 +2566,7 @@
         const step = totalRows / Math.max(1, targetCount);
 
         const outPos = new Float32Array(targetCount * 3);
+        const outCov = new Float32Array(targetCount * 6);
         const outRgba = new Uint8Array(targetCount * 4);
         const view = new DataView(arrayBuffer);
         const flipY = ui.flipXCheck && ui.flipXCheck.checked ? -1 : 1;
@@ -2279,9 +2580,31 @@
           const z = view.getFloat32(base + 8, true);
           if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
 
+          const sx = clamp(view.getFloat32(base + 12, true), 0.0005, 5.0);
+          const sy = clamp(view.getFloat32(base + 16, true), 0.0005, 5.0);
+          const sz = clamp(view.getFloat32(base + 20, true), 0.0005, 5.0);
+
+          const qx = (view.getUint8(base + 29) - 128) / 128;
+          const qy = (view.getUint8(base + 30) - 128) / 128;
+          const qz = (view.getUint8(base + 31) - 128) / 128;
+          const qw = (view.getUint8(base + 28) - 128) / 128;
+
+          const cov = computeCovariance3D(sx, sy, sz, qx, qy * flipY, qz, qw);
+          if (flipY < 0) {
+            cov[1] = -cov[1];
+            cov[4] = -cov[4];
+          }
+
           outPos[written * 3] = x;
           outPos[written * 3 + 1] = y * flipY;
           outPos[written * 3 + 2] = -z;
+
+          outCov[written * 6] = cov[0];
+          outCov[written * 6 + 1] = cov[1];
+          outCov[written * 6 + 2] = cov[2];
+          outCov[written * 6 + 3] = cov[3];
+          outCov[written * 6 + 4] = cov[4];
+          outCov[written * 6 + 5] = cov[5];
 
           outRgba[written * 4] = view.getUint8(base + 24);
           outRgba[written * 4 + 1] = view.getUint8(base + 25);
@@ -2293,12 +2616,66 @@
         return {
           count: written,
           positions: outPos.subarray(0, written * 3),
+          covs: outCov.subarray(0, written * 6),
           rgba: outRgba.subarray(0, written * 4)
         };
       }
 
       function updateModelTransformState(shouldResetCamera = false) {
         updateUIReadouts();
+        if (!rawPositions || splatCount <= 0) {
+          if (shouldResetCamera) resetCameraView();
+          else wakeRenderLoop(250);
+          return;
+        }
+
+        const rx = (Number(ui.rotXRange.value || 0) * Math.PI) / 180;
+        const ry = (Number(ui.rotYRange.value || 0) * Math.PI) / 180;
+        const rz = (Number(ui.rotZRange.value || 0) * Math.PI) / 180;
+        const scale = Number(ui.scaleRange.value || 1.0);
+
+        if (Math.abs(rx) > 1e-5 || Math.abs(ry) > 1e-5 || Math.abs(rz) > 1e-5 || Math.abs(scale - 1.0) > 1e-5) {
+          const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
+          const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
+          const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
+
+          // Quaternion q = qy * qx * qz
+          const qx = cy * sx * cz + sy * cx * sz;
+          const qy = sy * cx * cz - cy * sx * sz;
+          const qz = cy * cx * sz - sy * sx * cz;
+          const qw = cy * cx * cz + sy * sx * sz;
+
+          const xx = qx * qx, yy = qy * qy, zz = qz * qz;
+          const xy = qx * qy, xz = qx * qz, yz = qy * qz;
+          const wx = qw * qx, wy = qw * qy, wz = qw * qz;
+
+          const r00 = (1 - 2 * (yy + zz)) * scale;
+          const r01 = (2 * (xy - wz)) * scale;
+          const r02 = (2 * (xz + wy)) * scale;
+          const r10 = (2 * (xy + wz)) * scale;
+          const r11 = (1 - 2 * (xx + zz)) * scale;
+          const r12 = (2 * (yz - wx)) * scale;
+          const r20 = (2 * (xz - wy)) * scale;
+          const r21 = (2 * (yz + wx)) * scale;
+          const r22 = (1 - 2 * (xx + yy)) * scale;
+
+          for (let i = 0; i < splatCount; i++) {
+            const x = rawPositions[i * 3];
+            const y = rawPositions[i * 3 + 1];
+            const z = rawPositions[i * 3 + 2];
+            rawPositions[i * 3] = r00 * x + r01 * y + r02 * z;
+            rawPositions[i * 3 + 1] = r10 * x + r11 * y + r12 * z;
+            rawPositions[i * 3 + 2] = r20 * x + r21 * y + r22 * z;
+          }
+
+          ui.rotXRange.value = "0";
+          ui.rotYRange.value = "0";
+          ui.rotZRange.value = "0";
+          ui.scaleRange.value = "1.0";
+          rebuildVisibleSubset(shouldResetCamera);
+          return;
+        }
+
         if (shouldResetCamera) {
           resetCameraView();
         } else {
@@ -2389,9 +2766,11 @@
           updateProgress(92, "Morton空間最適化＆GPU転送中...", `${parsed.count.toLocaleString()} 粒を配置中`);
           await nextPaint();
 
-          splatCount = parsed.count;
-          rawPositions = new Float32Array(parsed.positions);
-          rawRgba = new Uint8Array(parsed.rgba);
+          const mortonData = sortDatasetByMorton(parsed);
+          splatCount = mortonData.count;
+          rawPositions = new Float32Array(mortonData.positions);
+          rawCovs = new Float32Array(mortonData.covs);
+          rawRgba = new Uint8Array(mortonData.rgba);
 
           rebuildVisibleSubset(true);
 
@@ -2399,16 +2778,12 @@
           setStatus(
             `表示完了: ${file.name}（${splatCount.toLocaleString()} 粒 / ${renderBackend === "webgl2" ? "WebGL2" : "Soft3D"}）`
           );
-          await nextPaint();
-          await new Promise((r) => window.setTimeout(r, 240));
-          setLoadingOverlayVisible(false);
         } catch (err) {
-          console.error("3DGS読み込みエラー:", err);
-          setLoadingOverlayVisible(false);
-          updateProgress(0, "読み込みエラー", "");
-          setStatus(`読込エラー: ${err && err.message ? err.message : String(err)}`, true);
+          setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`, true);
+          updateProgress(0, "読み込みエラー", "再試行してください");
         } finally {
           isLoading = false;
+          setLoadingOverlayVisible(false);
           wakeRenderLoop(500);
         }
       }
