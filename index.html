@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1645</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1701</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.16-1645
+        v2026.12.16-1701
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.16-1645
+          v2026.12.16-1701
         </span>
       </div>
       <button
@@ -469,8 +469,8 @@
 
             <div class="flex items-center gap-2">
               <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300">操作時縮小加算</label>
-              <input id="dynamicBoostRange" type="range" min="0.0" max="1.5" step="0.25" value="0.25" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">+0.25x</span>
+              <input id="dynamicBoostRange" type="range" min="0.0" max="1.5" step="0.25" value="0.15" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">+0.15x</span>
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-0.5">
@@ -549,8 +549,8 @@
 
             <div class="flex items-center gap-2">
               <label for="splatScaleRange" class="w-20 shrink-0 text-xs text-slate-300">スプラット倍率</label>
-              <input id="splatScaleRange" type="range" min="0.2" max="2.0" step="0.05" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
+              <input id="splatScaleRange" type="range" min="0.1" max="2.0" step="0.05" value="0.65" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
             </div>
           </div>
         </section>
@@ -693,7 +693,7 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">Insta360風 水平固定：</span>左ドラッグ周囲見回し ・ 右ドラッグ平行移動（Orbit） ・ ホイール水平前後移動<br />
+        <span class="font-semibold text-slate-200">Insta360風 水平固定：</span>左ドラッグ画面をつかんで見回し ・ 右ドラッグ平行移動（Orbit） ・ ホイール水平前後移動<br />
         <span class="font-semibold text-slate-200">キー操作：</span>WASD 水平移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R/F 全体表示
       </footer>
     </div>
@@ -788,8 +788,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-16 16:45 JST)
-      const APP_VERSION = "v2026.12.16-1645";
+      // Release Version based on issuance timestamp (2026-12-16 17:01 JST)
+      const APP_VERSION = "v2026.12.16-1701";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -3250,10 +3250,11 @@
             mat3 cov2D = J * covView * transpose(J);
             float detOrig = max(cov2D[0][0] * cov2D[1][1] - cov2D[0][1] * cov2D[0][1], 0.0);
 
-            // Low-pass filter kernel (+0.3 px^2) with Mip-Splatting EWA alpha compensation
-            float a = cov2D[0][0] + 0.3;
+            // Crisp low-pass filter kernel (+0.08 px^2) with Mip-Splatting EWA alpha compensation
+            // Keeps fine spatial detail sharp without over-blurring adjacent Gaussians
+            float a = cov2D[0][0] + 0.08;
             float b = cov2D[0][1];
-            float c = cov2D[1][1] + 0.3;
+            float c = cov2D[1][1] + 0.08;
 
             float det = a * c - b * b;
             if (det <= 0.0 || isnan(det) || isinf(det)) {
@@ -3261,9 +3262,9 @@
               return;
             }
 
-            float ewaComp = sqrt(clamp(detOrig / max(det, 1e-6), 0.0625, 1.0));
+            float ewaComp = sqrt(clamp(detOrig / max(det, 1e-6), 0.125, 1.0));
             alpha *= ewaComp;
-            if (alpha < 0.004) {
+            if (alpha < 0.005) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
             }
@@ -3272,15 +3273,15 @@
             float mid = 0.5 * (a + c);
             float halfDiff = 0.5 * (a - c);
             float disc = sqrt(halfDiff * halfDiff + b * b);
-            float lambda1 = max(0.1, mid + disc);
-            float lambda2 = max(0.1, mid - disc);
+            float lambda1 = max(0.0225, mid + disc);
+            float lambda2 = max(0.0225, mid - disc);
 
-            // Tight cutoff sigma radius based on splat alpha to cut overdraw
-            float cutoffSigma = min(3.1, sqrt(max(1.0, 2.0 * log(max(alpha * 255.0, 1.1)))));
-            float r1 = min(cutoffSigma * sqrt(lambda1), 640.0);
-            float r2 = min(cutoffSigma * sqrt(lambda2), 640.0);
+            // Tight cutoff sigma radius for crisp edges and reduced overdraw blur
+            float cutoffSigma = min(2.45, sqrt(max(1.0, 2.0 * log(max(alpha * 255.0, 1.1)))));
+            float r1 = min(cutoffSigma * sqrt(lambda1), 256.0);
+            float r2 = min(cutoffSigma * sqrt(lambda2), 256.0);
 
-            if (r1 < 0.25) {
+            if (r1 < 0.15) {
               gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
               return;
             }
@@ -3335,13 +3336,13 @@
               if (ring <= 0.01) discard;
               alpha = vColor.a * ring * 0.9;
             } else {
-              // Standard Gaussian Splat falloff
-              float power = -0.5 * r2;
-              if (power < -4.5) discard;
+              // Crisp Gaussian Splat falloff with sharp core
+              float power = -0.65 * r2;
+              if (power < -4.2) discard;
               alpha = vColor.a * exp(power);
             }
 
-            if (alpha < 0.004) discard;
+            if (alpha < 0.005) discard;
             vec3 graded = applyColorGrading(vColor.rgb);
             // Premultiplied alpha output
             fragColor = vec4(graded * alpha, alpha);
@@ -4037,22 +4038,22 @@
             const p01 = j00 * (j11 * v01 + j12 * v02) + j02 * (j11 * v12 + j12 * v22);
             const p11 = j11 * (j11 * v11 + j12 * v12) + j12 * (j11 * v12 + j12 * v22);
 
-            const a = p00 + 0.3;
+            const a = p00 + 0.08;
             const b = p01;
-            const c = p11 + 0.3;
+            const c = p11 + 0.08;
             const det = a * c - b * b;
             if (det <= 0 || !Number.isFinite(det)) continue;
 
             const mid = 0.5 * (a + c);
             const halfDiff = 0.5 * (a - c);
             const disc = Math.sqrt(halfDiff * halfDiff + b * b);
-            const l1 = Math.max(0.15, mid + disc);
-            const l2 = Math.max(0.15, mid - disc);
+            const l1 = Math.max(0.0225, mid + disc);
+            const l2 = Math.max(0.0225, mid - disc);
 
-            const cutoff = Math.min(2.8, Math.sqrt(Math.max(1.0, 2.0 * Math.log(Math.max(alpha * 255, 1.1)))));
-            const r1 = Math.min(cutoff * Math.sqrt(l1), 220);
-            const r2 = Math.min(cutoff * Math.sqrt(l2), 220);
-            if (r1 < 0.4) continue;
+            const cutoff = Math.min(2.45, Math.sqrt(Math.max(1.0, 2.0 * Math.log(Math.max(alpha * 255, 1.1)))));
+            const r1 = Math.min(cutoff * Math.sqrt(l1), 200);
+            const r2 = Math.min(cutoff * Math.sqrt(l2), 200);
+            if (r1 < 0.25) continue;
 
             // Eigenvector in Y-up screen space, then flip Y for Canvas 2D Y-down
             let ex = 1;
@@ -4314,13 +4315,13 @@
             orbitTarget[1] -= (basis.right[1] * dx - basis.up[1] * dy) * panScale;
             orbitTarget[2] -= (basis.right[2] * dx - basis.up[2] * dy) * panScale;
           } else {
-            // Insta360-style look-around rotation:
-            // Dragging left (dx < 0) turns view left (+Yaw), dragging right (dx > 0) turns view right (-Yaw)
-            // Dragging up (dy < 0) tilts view up (+Pitch), dragging down (dy > 0) tilts view down (-Pitch)
+            // PDF hand-tool "grab and pull" look-around rotation:
+            // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
+            // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
             // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
             const radPerPx = 0.0028 * fovFactor * userSens;
-            targetYaw -= dx * radPerPx;
-            targetPitch = clamp(targetPitch - dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            targetYaw += dx * radPerPx;
+            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           }
           triggerDynamicInteraction(160);
         });
@@ -4590,7 +4591,7 @@
           ui.contrastRange.value = "100";
           ui.saturateRange.value = "100";
           ui.opacityRange.value = "100";
-          ui.splatScaleRange.value = "1.0";
+          ui.splatScaleRange.value = "0.65";
           onVisualSliderChange();
         });
 
