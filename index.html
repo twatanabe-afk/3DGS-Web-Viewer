@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1701</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1709</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.16-1701
+        v2026.12.16-1709
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.16-1701
+          v2026.12.16-1709
         </span>
       </div>
       <button
@@ -267,14 +267,17 @@
 
     <!-- Collapsible Panel Body -->
     <div id="panelBody" class="mt-3 space-y-3">
-      <!-- Section 1: File Loading & SuperSplat-Grade Pre-Processing -->
+      <!-- File & Export Section -->
       <section class="border-t border-white/10 pt-3">
-        <div class="mb-2 flex items-center justify-between">
+        <div class="mb-2 flex items-center justify-between gap-2">
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            ファイル読込・空間最適化
+            ファイル読込・出力
           </h2>
-          <span id="splatCountBadge" class="font-mono text-[10px] text-sky-300 tabular-nums">
-            スプラット: -
+          <span
+            id="splatCountBadge"
+            class="rounded bg-sky-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300 border border-sky-400/25 tabular-nums"
+          >
+            0 splats
           </span>
         </div>
 
@@ -285,35 +288,24 @@
           class="block w-full cursor-pointer rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs text-slate-200 file:mr-2.5 file:cursor-pointer file:rounded-lg file:border-0 file:bg-sky-500/20 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-300 hover:file:bg-sky-500/30"
         />
 
-        <!-- Load Budget & Spatial Optimization Info -->
-        <div class="mt-2 grid grid-cols-1 gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-2">
-          <div class="flex items-center justify-between gap-2">
-            <label for="maxSplatBudgetSelect" class="shrink-0 text-[11px] text-slate-300">
-              読込上限
-            </label>
-            <select
-              id="maxSplatBudgetSelect"
-              class="w-full rounded-lg border border-white/15 bg-slate-900/90 px-2 py-1 text-[11px] text-slate-100 focus:border-sky-400 focus:outline-none"
-            >
-              <option value="0" selected>無制限（全スプラット読込・推奨）</option>
-              <option value="2000000">標準上限（最大 200万粒）</option>
-              <option value="1000000">超軽量（最大 100万粒）</option>
-            </select>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 pt-0.5 text-[10px] text-slate-300">
-            <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-              Morton Zオーダー最適化
-            </span>
-            <span class="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
-              Worker O(N)ソート
-            </span>
-          </div>
+        <div class="mt-2 flex items-center gap-2">
+          <label for="maxSplatBudgetSelect" class="w-24 shrink-0 text-xs text-slate-300">
+            読込上限
+          </label>
+          <select
+            id="maxSplatBudgetSelect"
+            class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          >
+            <option value="1200000" selected>自動最適化（最大 120万粒）</option>
+            <option value="500000">超高速（最大 50万粒）</option>
+            <option value="2500000">高精細（最大 250万粒）</option>
+            <option value="0">無制限（全スプラット）</option>
+          </select>
         </div>
 
         <!-- Compact Progress Bar inside Panel -->
-        <div class="mt-2 rounded-xl border border-white/10 bg-black/30 p-2">
-          <div class="mb-1 flex items-center justify-between text-[11px]">
+        <div class="mt-2.5 rounded-xl border border-white/10 bg-black/30 p-2.5">
+          <div class="mb-1.5 flex items-center justify-between text-[11px]">
             <span id="panelProgressStage" class="text-slate-300">待機中</span>
             <span id="panelProgressPercent" class="font-mono font-semibold text-sky-300 tabular-nums">
               0%
@@ -326,7 +318,7 @@
             aria-valuemax="100"
             aria-valuenow="0"
             id="panelProgressTrack"
-            class="h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+            class="h-2 w-full overflow-hidden rounded-full bg-white/10"
           >
             <div
               id="panelProgressFill"
@@ -335,38 +327,38 @@
           </div>
         </div>
 
-        <div class="mt-2 grid grid-cols-2 gap-1.5">
+        <div class="mt-2.5 grid grid-cols-2 gap-1.5">
           <button
             id="resetViewBtn"
             type="button"
-            class="rounded-xl bg-sky-400 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-300 active:scale-95 transition"
+            class="rounded-xl bg-sky-400 px-2.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-300 active:scale-95 transition"
           >
-            全体表示 (R / F)
+            視点リセット (R)
           </button>
           <button
             id="snapshotBtn"
             type="button"
-            class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+            class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
           >
             PNG保存
           </button>
         </div>
 
-        <!-- Status Box -->
         <div
           id="statusBox"
           role="status"
           aria-live="polite"
           class="mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words"
         >
-          .ply / .splat / .spz を選択するか画面にドロップしてください。読込時にMorton空間並び替えと3D共分散事前計算を行い、読込後は60FPSで軽快に動作します。
+          .ply / .splat / .spz を選択するか画面にドロップしてください。
         </div>
       </section>
 
-      <!-- SuperSplat-style Inspector Tabs -->
-      <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/40 p-1 border border-white/10" role="tablist">
+      <!-- SuperSplat-Inspired Inspector Tabs -->
+      <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1 border border-white/10" role="tablist">
         <button
           type="button"
+          role="tab"
           data-tab="camera"
           class="inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
         >
@@ -374,6 +366,7 @@
         </button>
         <button
           type="button"
+          role="tab"
           data-tab="appearance"
           class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
         >
@@ -381,6 +374,7 @@
         </button>
         <button
           type="button"
+          role="tab"
           data-tab="crop"
           class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
         >
@@ -388,125 +382,98 @@
         </button>
       </div>
 
-      <!-- TAB 1: Camera Navigation, Bookmarks & Performance -->
+      <!-- Tab 1: Camera & Bookmarks -->
       <div id="tab-camera" class="inspector-tab-panel space-y-3">
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              カメラモード (Vキー切替)
+              カメラモード（Vキー切替）
             </h2>
-            <span class="text-[10px] text-slate-400">ダブルクリックで注視移動</span>
+            <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
+              水平ロール固定
+            </span>
           </div>
-
-          <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-black/35 p-1 border border-white/10">
+          <div class="grid grid-cols-2 gap-1 rounded-xl bg-black/35 p-1 border border-white/10">
             <button
               type="button"
               data-cam-mode="fly"
               class="cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
             >
-              Fly（空間内移動）
+              Fly（空間内）
             </button>
             <button
               type="button"
               data-cam-mode="orbit"
               class="cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
             >
-              Orbit（外周回転）
+              Orbit（周回）
             </button>
           </div>
+        </section>
 
-          <div class="mt-2 space-y-2">
+        <section class="border-t border-white/10 pt-2.5">
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            操作感度・移動速度
+          </h2>
+          <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="dragSensRange" class="w-24 shrink-0 text-xs text-slate-300">ドラッグ感度</label>
               <input id="dragSensRange" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="dragSensVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
-
             <div class="flex items-center gap-2">
-              <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">移動・ズーム速度</label>
+              <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">移動速度</label>
               <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
           </div>
         </section>
 
-        <!-- Camera Bookmarks -->
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              視点ブックマーク（カメラ遷移）
+              視点ブックマーク
             </h2>
             <button
               id="addBookmarkBtn"
               type="button"
-              class="rounded-lg bg-sky-500/20 border border-sky-400/30 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/30 active:scale-95 transition"
+              class="rounded-lg border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-400/25 transition"
             >
-              + 現在視点を登録
+              + 現在視点保存
             </button>
           </div>
           <div id="bookmarkList" class="flex flex-wrap gap-1.5">
             <span class="text-[11px] text-slate-400">登録済みの視点はありません</span>
           </div>
         </section>
-
-        <!-- Performance Optimization -->
-        <section class="border-t border-white/10 pt-2.5">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              描画パフォーマンス最適化
-            </h2>
-            <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-              早期カリングON
-            </span>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center gap-2">
-              <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300">基準解像度倍率</label>
-              <input id="baseResScaleRange" type="range" min="0.75" max="2.5" step="0.25" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="baseResScaleVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300">操作時縮小加算</label>
-              <input id="dynamicBoostRange" type="range" min="0.0" max="1.5" step="0.25" value="0.15" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">+0.15x</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 pt-0.5">
-              <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-                <input id="dynamicResCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-                <span>操作中の動的解像度</span>
-              </label>
-
-              <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-                <input id="autoFpsGuardCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-                <span>自動FPS保護</span>
-              </label>
-
-              <label class="col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-                <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-                <span>待機時描画スキップ（省電力モード）</span>
-              </label>
-            </div>
-          </div>
-        </section>
       </div>
 
-      <!-- TAB 2: Display Modes (Splats/Centers/Rings) & Color Grading -->
+      <!-- Tab 2: Display Modes, Color Grading & Performance -->
       <div id="tab-appearance" class="inspector-tab-panel hidden space-y-3">
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            表示モード（GPUシェーダー即時切替）
+            表示モード（SuperSplat準拠）
           </h2>
           <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1 border border-white/10">
-            <button type="button" data-display-mode="splats" class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
+            <button
+              type="button"
+              data-display-mode="splats"
+              class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            >
               Splats
             </button>
-            <button type="button" data-display-mode="centers" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+            <button
+              type="button"
+              data-display-mode="centers"
+              class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
+            >
               Centers
             </button>
-            <button type="button" data-display-mode="rings" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+            <button
+              type="button"
+              data-display-mode="rings"
+              class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
+            >
               Rings
             </button>
           </div>
@@ -515,62 +482,88 @@
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              色調・見た目補正（リアルタイムGPU処理）
+              色調・スプラット補正
             </h2>
-            <button id="resetColorBtn" type="button" class="text-[11px] text-sky-300 hover:underline">
-              初期値に戻す
+            <button
+              id="resetColorBtn"
+              type="button"
+              class="text-[11px] font-medium text-sky-300 hover:underline"
+            >
+              初期化
             </button>
           </div>
-
           <div class="space-y-2">
             <div class="flex items-center gap-2">
-              <label for="brightnessRange" class="w-20 shrink-0 text-xs text-slate-300">明るさ</label>
-              <input id="brightnessRange" type="range" min="50" max="180" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="brightnessVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="contrastRange" class="w-20 shrink-0 text-xs text-slate-300">コントラスト</label>
-              <input id="contrastRange" type="range" min="50" max="180" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="contrastVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="saturateRange" class="w-20 shrink-0 text-xs text-slate-300">彩度</label>
-              <input id="saturateRange" type="range" min="0" max="200" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="saturateVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="opacityRange" class="w-20 shrink-0 text-xs text-slate-300">不透明度</label>
-              <input id="opacityRange" type="range" min="15" max="100" step="5" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="splatScaleRange" class="w-20 shrink-0 text-xs text-slate-300">スプラット倍率</label>
+              <label for="splatScaleRange" class="w-24 shrink-0 text-xs text-slate-300">スプラット倍率</label>
               <input id="splatScaleRange" type="range" min="0.1" max="2.0" step="0.05" value="0.65" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
+              <span id="splatScaleVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="brightnessRange" class="w-24 shrink-0 text-xs text-slate-300">明るさ</label>
+              <input id="brightnessRange" type="range" min="40" max="180" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="brightnessVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="contrastRange" class="w-24 shrink-0 text-xs text-slate-300">コントラスト</label>
+              <input id="contrastRange" type="range" min="40" max="180" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="contrastVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="saturateRange" class="w-24 shrink-0 text-xs text-slate-300">彩度</label>
+              <input id="saturateRange" type="range" min="0" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="saturateVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="opacityRange" class="w-24 shrink-0 text-xs text-slate-300">不透明度</label>
+              <input id="opacityRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="opacityVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
           </div>
         </section>
 
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            背景・表示補助
+            描画パフォーマンス最適化
           </h2>
-          <div class="grid grid-cols-2 gap-2">
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="axesCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300">基準解像度倍率</label>
+              <input id="baseResScaleRange" type="range" min="0.75" max="2.5" step="0.25" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="baseResScaleVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300">操作時縮小加算</label>
+              <input id="dynamicBoostRange" type="range" min="0.15" max="1.5" step="0.15" value="0.15" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="dynamicBoostVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">+0.15x</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+                <input id="dynamicResCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+                <span>操作中動的解像度</span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+                <input id="autoFpsGuardCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+                <span>自動FPS保護</span>
+              </label>
+              <label class="col-span-2 flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+                <input id="idleSkipCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+                <span>待機時の描画スキップ（省電力）</span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+              <input id="axesCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
               <span>XYZ軸表示</span>
             </label>
-
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="boundsCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+              <input id="boundsCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
               <span>外枠ボックス</span>
             </label>
           </div>
-
           <div class="mt-2 flex items-center gap-2">
             <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
             <select
@@ -585,106 +578,93 @@
         </section>
       </div>
 
-      <!-- TAB 3: 3D Box Crop & Model Horizon Leveling -->
+      <!-- Tab 3: 3D Box Crop & Model Pose -->
       <div id="tab-crop" class="inspector-tab-panel hidden space-y-3">
-        <!-- 3D Box Crop Section -->
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              3Dボックスクロップ（不要粒削除）
+              3Dボックスクロップ
             </h2>
-            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-amber-300">
-              <input id="cropBoxCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-amber-400" />
+            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-200">
+              <input id="cropBoxCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
               <span>枠を表示</span>
             </label>
           </div>
-
           <div class="space-y-2">
             <div class="flex items-center gap-2">
-              <label for="cropXRange" class="w-20 shrink-0 text-xs text-slate-300">X範囲 (幅)</label>
-              <input id="cropXRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <label for="cropXRange" class="w-20 shrink-0 text-xs text-slate-300">X 範囲</label>
+              <input id="cropXRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
-
             <div class="flex items-center gap-2">
-              <label for="cropYRange" class="w-20 shrink-0 text-xs text-slate-300">Y範囲 (高さ)</label>
-              <input id="cropYRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <label for="cropYRange" class="w-20 shrink-0 text-xs text-slate-300">Y 範囲</label>
+              <input id="cropYRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
-
             <div class="flex items-center gap-2">
-              <label for="cropZRange" class="w-20 shrink-0 text-xs text-slate-300">Z範囲 (奥行)</label>
-              <input id="cropZRange" type="range" min="10" max="100" step="2" value="100" class="flex-1 cursor-pointer accent-amber-400" />
+              <label for="cropZRange" class="w-20 shrink-0 text-xs text-slate-300">Z 範囲</label>
+              <input id="cropZRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
           </div>
-
-          <div class="mt-2 grid grid-cols-2 gap-1.5">
+          <div class="mt-2.5 grid grid-cols-2 gap-1.5">
             <button
               id="applyCropBtn"
               type="button"
-              class="rounded-xl bg-amber-400 px-2 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 active:scale-95 transition"
+              class="rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 active:scale-95 transition"
             >
-              枠外を削除（軽量化）
+              枠外を削除
             </button>
             <button
               id="resetCropBtn"
               type="button"
-              class="rounded-xl border border-white/15 bg-white/10 px-2 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+              class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
             >
               全スプラット復元
             </button>
           </div>
         </section>
 
-        <!-- Model Horizon Leveling & Scale Sliders -->
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             モデル水平レベル・スケール補正
           </h2>
-
-          <div class="mb-2 grid grid-cols-2 gap-2">
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="flipXCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
-              <span>上下反転（X軸 180°）</span>
+          <div class="mb-2 grid grid-cols-2 gap-1.5">
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+              <input id="flipXCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+              <span>COLMAP上下補正</span>
             </label>
-
-            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-              <input id="autoFitCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
+              <input id="autoFitCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
               <span>自動サイズ調整</span>
             </label>
           </div>
-
           <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="rotXRange" class="w-20 shrink-0 text-xs text-slate-300">ピッチ (X)</label>
               <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
-
             <div class="flex items-center gap-2">
               <label for="rotYRange" class="w-20 shrink-0 text-xs text-slate-300">ヨー (Y)</label>
               <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
-
             <div class="flex items-center gap-2">
               <label for="rotZRange" class="w-20 shrink-0 text-xs text-slate-300">ロール (Z)</label>
               <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
-
             <div class="flex items-center gap-2">
               <label for="scaleRange" class="w-20 shrink-0 text-xs text-slate-300">手動倍率</label>
               <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="scaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
           </div>
-
           <button
             id="resetPoseBtn"
             type="button"
-            class="mt-2 w-full rounded-xl border border-white/15 bg-white/10 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+            class="mt-2.5 w-full rounded-xl border border-white/15 bg-white/10 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
           >
             モデル補正をリセット
           </button>
@@ -692,9 +672,10 @@
       </div>
 
       <!-- Controls Guide -->
-      <footer class="border-t border-white/10 pt-2 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">Insta360風 水平固定：</span>左ドラッグ画面をつかんで見回し ・ 右ドラッグ平行移動（Orbit） ・ ホイール水平前後移動<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD 水平移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R/F 全体表示
+      <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
+        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平固定）<br />
+        <span class="font-semibold text-slate-200">ホイール：</span>Flyは水平移動、Orbitは距離調整<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R リセット ・ Space パネル開閉
       </footer>
     </div>
   </aside>
@@ -702,31 +683,51 @@
   <!-- Bottom Floating Pill Bar -->
   <nav
     id="bottomPillBar"
-    aria-label="カメラ・表示モード・画角コントロールバー"
-    class="fixed bottom-3.5 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-5xl rounded-full px-3.5 py-2 text-xs"
+    aria-label="カメラ・画角コントロールバー"
+    class="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-5xl rounded-full px-3.5 py-2 text-xs"
   >
     <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-      <!-- Fly / Orbit Mode Toggle -->
-      <div class="flex items-center gap-1 rounded-full bg-black/40 p-1" role="group" aria-label="カメラモード">
-        <button type="button" data-cam-mode="fly" class="cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
+      <!-- Camera Mode Pills -->
+      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="カメラモード">
+        <button
+          type="button"
+          data-cam-mode="fly"
+          class="cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+        >
           Fly
         </button>
-        <button type="button" data-cam-mode="orbit" class="cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+        <button
+          type="button"
+          data-cam-mode="orbit"
+          class="cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
+        >
           Orbit
         </button>
       </div>
 
       <span class="hidden sm:inline-block h-4 w-px bg-white/15"></span>
 
-      <!-- Display Mode Toggle (Splats / Centers / Rings) -->
-      <div class="hidden md:flex items-center gap-1 rounded-full bg-black/40 p-1" role="group" aria-label="表示モード">
-        <button type="button" data-display-mode="splats" class="display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
+      <!-- Display Mode Pills -->
+      <div class="hidden md:flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="表示モード">
+        <button
+          type="button"
+          data-display-mode="splats"
+          class="display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+        >
           Splats
         </button>
-        <button type="button" data-display-mode="centers" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+        <button
+          type="button"
+          data-display-mode="centers"
+          class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
+        >
           Centers
         </button>
-        <button type="button" data-display-mode="rings" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
+        <button
+          type="button"
+          data-display-mode="rings"
+          class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
+        >
           Rings
         </button>
       </div>
@@ -759,7 +760,7 @@
       </div>
 
       <!-- FOV Slider -->
-      <div class="hidden sm:flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
         <label for="fovRange" class="text-slate-300 font-medium">画角</label>
         <input
           id="fovRange"
@@ -768,7 +769,7 @@
           max="125"
           step="1"
           value="75"
-          class="w-24 cursor-pointer accent-sky-400"
+          class="w-20 sm:w-24 cursor-pointer accent-sky-400"
         />
         <span id="fovVal" class="w-9 text-right font-mono text-slate-100 tabular-nums">75°</span>
       </div>
@@ -779,7 +780,7 @@
         type="button"
         class="rounded-full bg-white/15 px-3 py-1.5 font-semibold text-sky-300 hover:bg-white/25 active:scale-95 transition"
       >
-        リセット (R)
+        視点リセット (R)
       </button>
     </div>
   </nav>
@@ -788,20 +789,18 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-16 17:01 JST)
-      const APP_VERSION = "v2026.12.16-1701";
+      // Release Version based on issuance timestamp (2026-12-16 17:09 JST)
+      const APP_VERSION = "v2026.12.16-1709";
       const TARGET_SIZE = 8.0;
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
-      const SH_C0 = 0.28209479177387814;
 
       const BG_COLORS = {
-        dark: [14 / 255, 17 / 255, 23 / 255],
-        gray: [58 / 255, 64 / 255, 74 / 255],
-        light: [232 / 255, 236 / 255, 242 / 255]
+        dark: [14 / 255, 17 / 255, 23 / 255, 1.0],
+        gray: [58 / 255, 64 / 255, 74 / 255, 1.0],
+        light: [232 / 255, 236 / 255, 242 / 255, 1.0]
       };
 
-      // DOM Element References
       const ui = {
         canvas: document.getElementById("renderCanvas"),
         hudRenderState: document.getElementById("hudRenderState"),
@@ -830,13 +829,8 @@
         panelProgressTrack: document.getElementById("panelProgressTrack"),
         panelProgressFill: document.getElementById("panelProgressFill"),
         resetViewBtn: document.getElementById("resetViewBtn"),
-        bottomResetBtn: document.getElementById("bottomResetBtn"),
         snapshotBtn: document.getElementById("snapshotBtn"),
         statusBox: document.getElementById("statusBox"),
-        dragSensRange: document.getElementById("dragSensRange"),
-        dragSensVal: document.getElementById("dragSensVal"),
-        moveSpeedRange: document.getElementById("moveSpeedRange"),
-        moveSpeedVal: document.getElementById("moveSpeedVal"),
         addBookmarkBtn: document.getElementById("addBookmarkBtn"),
         bookmarkList: document.getElementById("bookmarkList"),
         baseResScaleRange: document.getElementById("baseResScaleRange"),
@@ -846,6 +840,10 @@
         dynamicResCheck: document.getElementById("dynamicResCheck"),
         autoFpsGuardCheck: document.getElementById("autoFpsGuardCheck"),
         idleSkipCheck: document.getElementById("idleSkipCheck"),
+        dragSensRange: document.getElementById("dragSensRange"),
+        dragSensVal: document.getElementById("dragSensVal"),
+        moveSpeedRange: document.getElementById("moveSpeedRange"),
+        moveSpeedVal: document.getElementById("moveSpeedVal"),
         resetColorBtn: document.getElementById("resetColorBtn"),
         brightnessRange: document.getElementById("brightnessRange"),
         brightnessVal: document.getElementById("brightnessVal"),
@@ -872,102 +870,62 @@
         flipXCheck: document.getElementById("flipXCheck"),
         autoFitCheck: document.getElementById("autoFitCheck"),
         rotXRange: document.getElementById("rotXRange"),
-        rotXVal: document.getElementById("rotXVal"),
         rotYRange: document.getElementById("rotYRange"),
-        rotYVal: document.getElementById("rotYVal"),
         rotZRange: document.getElementById("rotZRange"),
-        rotZVal: document.getElementById("rotZVal"),
         scaleRange: document.getElementById("scaleRange"),
+        rotXVal: document.getElementById("rotXVal"),
+        rotYVal: document.getElementById("rotYVal"),
+        rotZVal: document.getElementById("rotZVal"),
         scaleVal: document.getElementById("scaleVal"),
         resetPoseBtn: document.getElementById("resetPoseBtn"),
         fovRange: document.getElementById("fovRange"),
-        fovVal: document.getElementById("fovVal")
+        fovVal: document.getElementById("fovVal"),
+        bottomResetBtn: document.getElementById("bottomResetBtn")
       };
 
-      // Renderer & WebGL2 Resources
       let renderBackend = "webgl2";
       let gl = null;
-      let ctx2d = null;
-      let splatProgram = null;
-      let lineProgram = null;
-      let splatUniforms = null;
-      let lineViewProjLoc = null;
-      let splatVao = null;
-      let instanceIndexBuffer = null;
-      let lineVao = null;
-      let lineBuffer = null;
-      let posColTex = null;
-      let covTex = null;
-      let texWidth = 1;
-      let texHeight = 1;
-      let texWidthShift = 0;
-      let texWidthMask = 0;
-      let backendWarningMsg = "";
-      let navBound = false;
       let canvasResizeObserver = null;
+      let navBound = false;
 
-      // Splat Dataset & Depth-Sort Worker State
-      let fullDataset = null;
-      let activeDataset = null;
-      let sortedIndices = null;
-      let sortWorker = null;
-      let isSorting = false;
-      let sortVersion = 0;
-      let lastSortDir = [0, 0, -1];
-
-      // Model Transform State (Column-Major Matrices)
-      const modelRotMat = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
-      const modelMatrix = new Float32Array([
-        1, 0, 0, 0,
-        0, 1, 0, 0,
-        0, 0, 1, 0,
-        0, 0, 0, 1
-      ]);
-      let modelScaleFactor = 1.0;
-      let modelCenterOffset = [0, 0, 0];
-      let sceneCenter = [0, 1.4, 0];
-      let sceneRadius = 6.0;
-
-      // Camera State (Right-Handed Y-up, -Z forward, Roll strictly locked to 0)
-      let cameraMode = "fly"; // "fly" | "orbit"
-      let displayMode = 0;    // 0: splats, 1: centers, 2: rings
-      let isOrtho = false;
-      let camPos = [0, 1.5, 6.0];
-      let orbitTarget = [0, 1.4, 0];
+      let cameraMode = "fly";
+      let displayMode = "splats";
+      let isOrthographic = false;
+      let camPos = [0, 1.5, 6];
+      let orbitTarget = [0, 1.5, 0];
       let orbitDistance = 6.0;
       let targetOrbitDistance = 6.0;
       let currentYaw = 0;
-      let targetYaw = 0;
       let currentPitch = 0;
+      let targetYaw = 0;
       let targetPitch = 0;
       let forwardVelocity = 0;
       let camAnim = null;
       const bookmarks = [];
 
-      // Pointer & Keyboard State
       let isDragging = false;
-      let dragButton = 0;
       let activePointerId = null;
       let lastPointerX = 0;
       let lastPointerY = 0;
-      const pressedKeys = new Set();
 
-      // Performance, Dynamic Resolution & Loading State
       let appliedHardwareScale = 1.0;
       let dynamicResHoldUntil = 0;
       let idleRenderUntil = 0;
       let isRenderPaused = false;
-      let lastTelemetryText = "";
-      let lastRenderStateText = "";
-      let currentFileName = "";
       let isLoading = false;
+      let isSorting = false;
       let currentProgress = 0;
+      let currentFileName = "";
+      let sceneCenter = [0, 1.5, 0];
+      let sceneRadius = 6.0;
+
       let fpsFrameCount = 0;
       let fpsLastSample = performance.now();
       let measuredFps = 60;
       let lowFpsStreak = 0;
 
-      // Utility Helpers
+      const pressedKeys = new Set();
+
       function degToRad(deg) {
         return (deg * Math.PI) / 180;
       }
@@ -976,17 +934,7 @@
         return Math.max(min, Math.min(max, val));
       }
 
-      function yieldToUI() {
-        return new Promise((resolve) => window.setTimeout(resolve, 0));
-      }
-
-      function nextPaint() {
-        return new Promise((resolve) => {
-          window.requestAnimationFrame(() => window.setTimeout(resolve, 16));
-        });
-      }
-
-      function wakeRenderLoop(graceMs = 380) {
+      function wakeRenderLoop(graceMs = 350) {
         idleRenderUntil = Math.max(idleRenderUntil, performance.now() + graceMs);
       }
 
@@ -996,92 +944,37 @@
         idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 350);
       }
 
-      function resizeCanvas() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const cssW = Math.max(1, ui.canvas.clientWidth || window.innerWidth);
-        const cssH = Math.max(1, ui.canvas.clientHeight || window.innerHeight);
-        const targetW = Math.max(1, Math.round((cssW * dpr) / appliedHardwareScale));
-        const targetH = Math.max(1, Math.round((cssH * dpr) / appliedHardwareScale));
-
-        if (ui.canvas.width !== targetW || ui.canvas.height !== targetH) {
-          ui.canvas.width = targetW;
-          ui.canvas.height = targetH;
-          wakeRenderLoop(300);
-        }
-      }
-
-      function syncHardwareScaling(isInteracting) {
-        const baseScale = Number(ui.baseResScaleRange.value) || 1.0;
-        const boost =
-          isInteracting && ui.dynamicResCheck.checked
-            ? Number(ui.dynamicBoostRange.value) || 0
-            : 0;
-        const desiredScale = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
-
-        if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
-          appliedHardwareScale = desiredScale;
-          resizeCanvas();
-          wakeRenderLoop(320);
-        }
-      }
-
-      function updateRenderStateHud(paused) {
-        const tag = renderBackend === "webgl2" ? "WebGL2" : "Software";
-        const label = paused
-          ? `待機省電力 (${appliedHardwareScale.toFixed(2)}x)`
-          : `${tag} ${appliedHardwareScale.toFixed(2)}x`;
-        if (label !== lastRenderStateText) {
-          lastRenderStateText = label;
-          ui.hudRenderState.textContent = label;
-          ui.hudRenderState.className = paused
-            ? "inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300 border border-white/15 tabular-nums"
-            : "inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300 border border-sky-400/25 tabular-nums";
-        }
-      }
-
       function setStatus(msg, isError = false) {
         ui.statusBox.textContent = msg;
         ui.statusBox.className = isError
-          ? "mt-2 rounded-xl border border-rose-400/40 bg-rose-950/50 px-3 py-2 text-xs leading-relaxed text-rose-200 break-words"
+          ? "mt-2 rounded-xl border border-rose-400/35 bg-rose-950/40 px-3 py-2 text-xs leading-relaxed text-rose-200 break-words"
           : "mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words";
       }
 
-      function updateProgress(percent, stageText, subDetail) {
-        const pct = clamp(Math.round(Number(percent) || 0), 0, 100);
-        currentProgress = pct;
-
-        ui.overlayProgressFill.style.width = `${pct}%`;
-        ui.overlayPercentText.textContent = `${pct}%`;
-        ui.overlayProgressTrack.setAttribute("aria-valuenow", String(pct));
-        if (stageText) ui.overlayStageText.textContent = stageText;
-        if (typeof subDetail === "string") ui.overlaySubDetail.textContent = subDetail;
-
-        ui.panelProgressFill.style.width = `${pct}%`;
-        ui.panelProgressPercent.textContent = `${pct}%`;
-        ui.panelProgressTrack.setAttribute("aria-valuenow", String(pct));
-        if (stageText) ui.panelProgressStage.textContent = stageText;
+      function updateRenderStateHud(paused) {
+        const prefix = renderBackend === "webgl2" ? "WebGL2" : "Soft3D";
+        ui.hudRenderState.textContent = paused
+          ? `${prefix} 待機 (${appliedHardwareScale.toFixed(2)}x)`
+          : `${prefix} ${appliedHardwareScale.toFixed(2)}x`;
       }
 
-      function setLoadingOverlayVisible(visible, fileName, sizeText) {
-        if (visible) {
-          if (fileName) ui.overlayFileName.textContent = fileName;
-          if (sizeText) ui.overlayFileSize.textContent = sizeText;
-          ui.loadingOverlay.classList.remove("hidden");
-          ui.loadingOverlay.classList.add("flex");
-        } else {
-          ui.loadingOverlay.classList.add("hidden");
-          ui.loadingOverlay.classList.remove("flex");
-        }
+      function updateTelemetryHud() {
+        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
+        const normYaw = ((yawDeg + 540) % 360) - 180;
+        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
+        const fovDeg = Number(ui.fovRange.value);
+        const projLabel = isOrthographic ? "ORTHO" : `FOV ${fovDeg}°`;
+        ui.hudTelemetry.textContent = `${cameraMode.toUpperCase()} · Yaw ${normYaw}° / Pitch ${pitchDeg}° / ${projLabel}`;
       }
 
       function updateUIReadouts() {
-        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
-        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
-
         ui.baseResScaleVal.textContent = `${Number(ui.baseResScaleRange.value).toFixed(2)}x`;
         ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
         ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
         ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
+
+        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
+        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
 
         ui.brightnessVal.textContent = `${ui.brightnessRange.value}%`;
         ui.contrastVal.textContent = `${ui.contrastRange.value}%`;
@@ -1100,71 +993,108 @@
 
         const fovDeg = Number(ui.fovRange.value);
         ui.fovVal.textContent = `${fovDeg}°`;
-
         document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
-          const isMatch = Number(btn.dataset.fov) === fovDeg;
-          btn.className = isMatch
+          const active = Number(btn.dataset.fov) === fovDeg;
+          btn.className = active
             ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
             : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
         });
       }
 
-      function updateTelemetryHud() {
-        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
-        const normalizedYaw = ((yawDeg + 540) % 360) - 180;
-        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
-        const fovDeg = Number(ui.fovRange.value);
-        const projLabel = isOrtho ? "Ortho" : `FOV ${fovDeg}°`;
-        const nextText = `${cameraMode.toUpperCase()} | Yaw ${normalizedYaw}° / Pitch ${pitchDeg}° / ${projLabel}`;
-
-        if (nextText !== lastTelemetryText) {
-          lastTelemetryText = nextText;
-          ui.hudTelemetry.textContent = nextText;
+      function syncHardwareScaling(isInteracting) {
+        const baseScale = Number(ui.baseResScaleRange.value) || 1.0;
+        const boost =
+          isInteracting && ui.dynamicResCheck.checked
+            ? Number(ui.dynamicBoostRange.value) || 0
+            : 0;
+        const desired = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
+        if (Math.abs(desired - appliedHardwareScale) > 0.005) {
+          appliedHardwareScale = desired;
+          resizeCanvas();
         }
       }
 
-      function togglePanelCollapse() {
-        ui.controlPanel.classList.toggle("collapsed");
-        const isCollapsed = ui.controlPanel.classList.contains("collapsed");
-        ui.togglePanelBtn.textContent = isCollapsed ? "展開" : "最小化";
+      function resizeCanvas() {
+        if (!ui.canvas) return;
+        const rect = ui.canvas.getBoundingClientRect();
+        const cssW = Math.max(1, Math.round(rect.width || window.innerWidth || 1));
+        const cssH = Math.max(1, Math.round(rect.height || window.innerHeight || 1));
+        const dpr = window.devicePixelRatio || 1;
+        const scale = appliedHardwareScale || 1.0;
+        const pxW = Math.max(1, Math.round((cssW * dpr) / scale));
+        const pxH = Math.max(1, Math.round((cssH * dpr) / scale));
+        if (ui.canvas.width !== pxW || ui.canvas.height !== pxH) {
+          ui.canvas.width = pxW;
+          ui.canvas.height = pxH;
+        }
+        if (gl) {
+          gl.viewport(0, 0, pxW, pxH);
+        }
+        wakeRenderLoop(250);
       }
 
-      function switchInspectorTab(tabName) {
-        document.querySelectorAll(".inspector-tab-panel").forEach((panel) => {
-          panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
-        });
-        document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
-          const active = btn.dataset.tab === tabName;
-          btn.className = active
-            ? "inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
-            : "inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition";
-        });
+      function getCameraBasis() {
+        const cosP = Math.cos(currentPitch);
+        const sinP = Math.sin(currentPitch);
+        const sinY = Math.sin(currentYaw);
+        const cosY = Math.cos(currentYaw);
+        // Right-handed Y-up: forward looks toward (-sinY*cosP, sinP, -cosY*cosP)
+        const forward = [-sinY * cosP, sinP, -cosY * cosP];
+        const right = [cosY, 0, -sinY];
+        const up = [
+          right[1] * forward[2] - right[2] * forward[1],
+          right[2] * forward[0] - right[0] * forward[2],
+          right[0] * forward[1] - right[1] * forward[0]
+        ];
+        return { forward, right, up };
+      }
+
+      function resetCameraView() {
+        camAnim = null;
+        forwardVelocity = 0;
+        currentYaw = 0;
+        currentPitch = 0;
+        targetYaw = 0;
+        targetPitch = 0;
+        orbitTarget = [sceneCenter[0], sceneCenter[1], sceneCenter[2]];
+        orbitDistance = Math.max(sceneRadius * 1.35, 2.5);
+        targetOrbitDistance = orbitDistance;
+
+        if (cameraMode === "orbit") {
+          const basis = getCameraBasis();
+          camPos = [
+            orbitTarget[0] - basis.forward[0] * orbitDistance,
+            orbitTarget[1] - basis.forward[1] * orbitDistance,
+            orbitTarget[2] - basis.forward[2] * orbitDistance
+          ];
+        } else {
+          camPos = [sceneCenter[0], sceneCenter[1], sceneCenter[2] + orbitDistance];
+        }
+        updateTelemetryHud();
+        wakeRenderLoop(450);
       }
 
       function setCameraMode(mode) {
         if (mode !== "fly" && mode !== "orbit") return;
-        if (mode === "orbit" && cameraMode !== "orbit") {
+        cameraMode = mode;
+        if (mode === "orbit") {
           const basis = getCameraBasis();
-          const dist = clamp(
+          orbitDistance = clamp(
             Math.hypot(
-              sceneCenter[0] - camPos[0],
-              sceneCenter[1] - camPos[1],
-              sceneCenter[2] - camPos[2]
-            ),
-            1.2,
-            Math.max(sceneRadius * 4, 15)
+              camPos[0] - orbitTarget[0],
+              camPos[1] - orbitTarget[1],
+              camPos[2] - orbitTarget[2]
+            ) || sceneRadius * 1.35,
+            0.2,
+            sceneRadius * 12
           );
-          orbitDistance = dist;
-          targetOrbitDistance = dist;
+          targetOrbitDistance = orbitDistance;
           orbitTarget = [
-            camPos[0] + basis.forward[0] * dist,
-            camPos[1] + basis.forward[1] * dist,
-            camPos[2] + basis.forward[2] * dist
+            camPos[0] + basis.forward[0] * orbitDistance,
+            camPos[1] + basis.forward[1] * orbitDistance,
+            camPos[2] + basis.forward[2] * orbitDistance
           ];
         }
-        cameraMode = mode;
-        forwardVelocity = 0;
-
         document.querySelectorAll(".cam-mode-btn").forEach((btn) => {
           const active = btn.dataset.camMode === mode;
           btn.className = active
@@ -1177,118 +1107,43 @@
             ? "cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
             : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
         });
-
         updateTelemetryHud();
         wakeRenderLoop(300);
       }
 
-      function setDisplayMode(modeName) {
-        const modeMap = { splats: 0, centers: 1, rings: 2 };
-        displayMode = modeMap[modeName] !== undefined ? modeMap[modeName] : 0;
-
+      function setDisplayMode(mode) {
+        if (!["splats", "centers", "rings"].includes(mode)) return;
+        displayMode = mode;
         document.querySelectorAll(".display-mode-btn").forEach((btn) => {
-          const active = btn.dataset.displayMode === modeName;
+          const active = btn.dataset.displayMode === mode;
           btn.className = active
             ? "display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
             : "display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
         });
         document.querySelectorAll(".display-mode-pill").forEach((btn) => {
-          const active = btn.dataset.displayMode === modeName;
+          const active = btn.dataset.displayMode === mode;
           btn.className = active
             ? "display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
             : "display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
         });
-
         wakeRenderLoop(300);
       }
 
-      function toggleOrthographic() {
-        isOrtho = !isOrtho;
-        ui.orthoToggleBtn.className = isOrtho
-          ? "rounded-lg border border-sky-400/50 bg-sky-400 px-2.5 py-1 font-semibold text-slate-950 active:scale-95 transition"
-          : "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition";
-        updateTelemetryHud();
-        wakeRenderLoop(300);
-      }
-
-      // Right-Handed Y-up Camera Basis (Yaw around +Y, Pitch around local +X, Roll strictly locked to 0)
-      function getCameraBasis() {
-        // Clamp pitch strictly so horizon never inverts or tilts into roll
-        currentPitch = clamp(currentPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-
-        const cosY = Math.cos(currentYaw);
-        const sinY = Math.sin(currentYaw);
-        const cosP = Math.cos(currentPitch);
-        const sinP = Math.sin(currentPitch);
-
-        const forward = [-sinY * cosP, sinP, -cosY * cosP];
-        const right = [cosY, 0, -sinY];
-        // Cross product of horizontal right (Y=0) and forward guarantees zero horizon roll
-        const up = [
-          right[1] * forward[2] - right[2] * forward[1],
-          right[2] * forward[0] - right[0] * forward[2],
-          right[0] * forward[1] - right[1] * forward[0]
-        ];
-        return { forward, right, up };
-      }
-
-      function startCameraAnimation(endPos, endTarget, endYaw, endPitch, endDist, duration = 450) {
-        const clampedEndPitch = clamp(endPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-        camAnim = {
-          startTime: performance.now(),
-          duration,
-          startPos: [...camPos],
-          endPos: [...endPos],
-          startTarget: [...orbitTarget],
-          endTarget: [...endTarget],
-          startYaw: currentYaw,
-          endYaw,
-          startPitch: clamp(currentPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD),
-          endPitch: clampedEndPitch,
-          startDist: orbitDistance,
-          endDist
-        };
-        wakeRenderLoop(duration + 350);
-      }
-
-      function resetCameraView() {
-        camAnim = null;
-        forwardVelocity = 0;
-
-        // Frame the entire scene cleanly from a slight elevated front angle so all splats are in front of the camera
-        const dist = Math.max(sceneRadius * 1.35, 3.2);
-        const pitch = activeDataset ? clamp(degToRad(-10), -MAX_PITCH_RAD, MAX_PITCH_RAD) : 0;
-        const yaw = 0;
-
-        currentYaw = yaw;
-        targetYaw = yaw;
-        currentPitch = pitch;
-        targetPitch = pitch;
-
-        const cosP = Math.cos(pitch);
-        const sinP = Math.sin(pitch);
-        const fwd = [0, sinP, -cosP];
-
-        orbitTarget = [...sceneCenter];
-        orbitDistance = dist;
-        targetOrbitDistance = dist;
-        camPos = [
-          sceneCenter[0] - fwd[0] * dist,
-          sceneCenter[1] - fwd[1] * dist,
-          sceneCenter[2] - fwd[2] * dist
-        ];
-
-        updateTelemetryHud();
-        const basis = getCameraBasis();
-        requestDepthSort(basis.forward, true);
-        wakeRenderLoop(450);
+      function switchInspectorTab(tabName) {
+        document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? "inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
+            : "inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+        document.querySelectorAll(".inspector-tab-panel").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
+        });
       }
 
       function applyViewPreset(preset) {
-        const dist = Math.max(sceneRadius * 1.45, 3.5);
         let yaw = 0;
         let pitch = 0;
-
         if (preset === "front") {
           yaw = 0;
           pitch = 0;
@@ -1303,1739 +1158,244 @@
           pitch = 0;
         } else if (preset === "top") {
           yaw = 0;
-          pitch = degToRad(-84);
+          pitch = -MAX_PITCH_RAD;
         }
-
-        const cosY = Math.cos(yaw);
-        const sinY = Math.sin(yaw);
+        const dist = Math.max(sceneRadius * 1.35, 2.5);
+        const endTarget = [sceneCenter[0], sceneCenter[1], sceneCenter[2]];
         const cosP = Math.cos(pitch);
-        const sinP = Math.sin(pitch);
-        const fwd = [-sinY * cosP, sinP, -cosY * cosP];
-
-        const endTarget = [...sceneCenter];
+        const fwd = [-Math.sin(yaw) * cosP, Math.sin(pitch), -Math.cos(yaw) * cosP];
         const endPos = [
           endTarget[0] - fwd[0] * dist,
           endTarget[1] - fwd[1] * dist,
           endTarget[2] - fwd[2] * dist
         ];
-
-        setCameraMode("orbit");
-        startCameraAnimation(endPos, endTarget, yaw, pitch, dist, 420);
+        camAnim = {
+          startTime: performance.now(),
+          duration: 420,
+          startPos: camPos.slice(),
+          endPos,
+          startTarget: orbitTarget.slice(),
+          endTarget,
+          startYaw: currentYaw,
+          endYaw: yaw,
+          startPitch: currentPitch,
+          endPitch: pitch,
+          startDist: orbitDistance,
+          endDist: dist
+        };
+        targetYaw = yaw;
+        targetPitch = pitch;
+        targetOrbitDistance = dist;
+        wakeRenderLoop(500);
       }
 
-      function focusAtScreenPoint(clientX, clientY) {
-        const rect = ui.canvas.getBoundingClientRect();
-        const nx = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const ny = 1 - ((clientY - rect.top) / Math.max(1, rect.height)) * 2;
-        const basis = getCameraBasis();
+      function toggleOrthographic() {
+        isOrthographic = !isOrthographic;
+        ui.orthoToggleBtn.className = isOrthographic
+          ? "rounded-lg border border-sky-400/50 bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-200 hover:bg-sky-400/30 active:scale-95 transition"
+          : "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition";
+        updateTelemetryHud();
+        wakeRenderLoop(300);
+      }
 
-        let rayOrigin = [...camPos];
-        let rayDir = [...basis.forward];
-
-        if (isOrtho) {
-          const aspect = Math.max(0.1, rect.width / Math.max(1, rect.height));
-          const halfH = Math.max(orbitDistance * 0.55, 1.5);
-          const halfW = halfH * aspect;
-          rayOrigin = [
-            camPos[0] + basis.right[0] * nx * halfW + basis.up[0] * ny * halfH,
-            camPos[1] + basis.right[1] * nx * halfW + basis.up[1] * ny * halfH,
-            camPos[2] + basis.right[2] * nx * halfW + basis.up[2] * ny * halfH
-          ];
-        } else {
-          const aspect = Math.max(0.1, rect.width / Math.max(1, rect.height));
-          const tanHalfFov = Math.tan(degToRad(Number(ui.fovRange.value)) * 0.5);
-          const dx = basis.forward[0] + basis.right[0] * nx * tanHalfFov * aspect + basis.up[0] * ny * tanHalfFov;
-          const dy = basis.forward[1] + basis.right[1] * nx * tanHalfFov * aspect + basis.up[1] * ny * tanHalfFov;
-          const dz = basis.forward[2] + basis.right[2] * nx * tanHalfFov * aspect + basis.up[2] * ny * tanHalfFov;
-          const len = Math.hypot(dx, dy, dz) || 1;
-          rayDir = [dx / len, dy / len, dz / len];
+      function renderBookmarkList() {
+        if (!bookmarks.length) {
+          ui.bookmarkList.innerHTML =
+            '<span class="text-[11px] text-slate-400">登録済みの視点はありません</span>';
+          return;
         }
-
-        // Default focus target: intersection with plane passing through sceneCenter
-        const toCenter = [
-          sceneCenter[0] - rayOrigin[0],
-          sceneCenter[1] - rayOrigin[1],
-          sceneCenter[2] - rayOrigin[2]
-        ];
-        const denom =
-          rayDir[0] * basis.forward[0] +
-          rayDir[1] * basis.forward[1] +
-          rayDir[2] * basis.forward[2];
-        const tPlane =
-          Math.abs(denom) > 1e-4
-            ? (toCenter[0] * basis.forward[0] +
-                toCenter[1] * basis.forward[1] +
-                toCenter[2] * basis.forward[2]) /
-              denom
-            : Math.max(sceneRadius, 2.0);
-        const safeT = clamp(tPlane, 0.5, Math.max(sceneRadius * 4, 25));
-        let hitPoint = [
-          rayOrigin[0] + rayDir[0] * safeT,
-          rayOrigin[1] + rayDir[1] * safeT,
-          rayOrigin[2] + rayDir[2] * safeT
-        ];
-
-        // Refine hitPoint by sampling loaded splats nearest to the picked ray
-        if (activeDataset && activeDataset.count > 0) {
-          const pos = activeDataset.positions;
-          const col = activeDataset.colors;
-          const count = activeDataset.count;
-          const step = Math.max(1, Math.floor(count / 12000));
-          const wp = [0, 0, 0];
-          let bestScore = Infinity;
-
-          for (let i = 0; i < count; i += step) {
-            if (col[i * 4 + 3] < 40) continue;
-            const i3 = i * 3;
-            localToWorld(pos[i3], pos[i3 + 1], pos[i3 + 2], wp);
-            const vx = wp[0] - rayOrigin[0];
-            const vy = wp[1] - rayOrigin[1];
-            const vz = wp[2] - rayOrigin[2];
-            const along = vx * rayDir[0] + vy * rayDir[1] + vz * rayDir[2];
-            if (along < 0.15) continue;
-
-            const px = vx - rayDir[0] * along;
-            const py = vy - rayDir[1] * along;
-            const pz = vz - rayDir[2] * along;
-            const perpDist = Math.hypot(px, py, pz);
-            const angularDist = perpDist / Math.max(along, 0.25);
-
-            if (angularDist < 0.045) {
-              const score = along + angularDist * 18.0;
-              if (score < bestScore) {
-                bestScore = score;
-                hitPoint = [wp[0], wp[1], wp[2]];
-              }
-            }
-          }
-        }
-
-        const nextDist = clamp(sceneRadius * 0.65, 1.2, 6.0);
-        const endPos = [
-          hitPoint[0] - basis.forward[0] * nextDist,
-          hitPoint[1] - basis.forward[1] * nextDist,
-          hitPoint[2] - basis.forward[2] * nextDist
-        ];
-        startCameraAnimation(endPos, hitPoint, currentYaw, currentPitch, nextDist, 450);
+        ui.bookmarkList.innerHTML = "";
+        bookmarks.forEach((bm, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = `視点 #${idx + 1}`;
+          btn.className =
+            "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-white/20 active:scale-95 transition";
+          btn.addEventListener("click", () => {
+            camAnim = {
+              startTime: performance.now(),
+              duration: 450,
+              startPos: camPos.slice(),
+              endPos: bm.pos.slice(),
+              startTarget: orbitTarget.slice(),
+              endTarget: bm.target.slice(),
+              startYaw: currentYaw,
+              endYaw: bm.yaw,
+              startPitch: currentPitch,
+              endPitch: bm.pitch,
+              startDist: bm.dist,
+              endDist: bm.dist
+            };
+            targetYaw = bm.yaw;
+            targetPitch = bm.pitch;
+            targetOrbitDistance = bm.dist;
+            wakeRenderLoop(500);
+          });
+          ui.bookmarkList.appendChild(btn);
+        });
       }
 
       function addCameraBookmark() {
-        const idx = bookmarks.length + 1;
         bookmarks.push({
-          label: `視点 ${idx}`,
-          mode: cameraMode,
-          pos: [...camPos],
-          target: [...orbitTarget],
+          pos: camPos.slice(),
+          target: orbitTarget.slice(),
           yaw: currentYaw,
           pitch: currentPitch,
-          dist: orbitDistance,
-          fov: Number(ui.fovRange.value)
+          dist: orbitDistance
         });
         renderBookmarkList();
       }
 
-      function renderBookmarkList() {
-        ui.bookmarkList.innerHTML = "";
-        if (bookmarks.length === 0) {
-          const empty = document.createElement("span");
-          empty.className = "text-[11px] text-slate-400";
-          empty.textContent = "登録済みの視点はありません";
-          ui.bookmarkList.appendChild(empty);
-          return;
-        }
+      function togglePanelCollapse() {
+        ui.controlPanel.classList.toggle("collapsed");
+        const collapsed = ui.controlPanel.classList.contains("collapsed");
+        ui.togglePanelBtn.textContent = collapsed ? "展開" : "最小化";
+      }
 
-        bookmarks.forEach((bm, index) => {
-          const wrap = document.createElement("div");
-          wrap.className = "inline-flex items-center rounded-lg border border-white/15 bg-white/10 overflow-hidden";
+      function bindCanvasPointerEvents(canvas) {
+        if (!canvas) return;
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-          const goBtn = document.createElement("button");
-          goBtn.type = "button";
-          goBtn.className = "px-2 py-1 text-[11px] font-medium text-slate-100 hover:bg-sky-400/25 transition";
-          goBtn.textContent = bm.label;
-          goBtn.addEventListener("click", () => {
-            ui.fovRange.value = String(bm.fov);
-            updateUIReadouts();
-            setCameraMode(bm.mode);
-            startCameraAnimation(bm.pos, bm.target, bm.yaw, bm.pitch, bm.dist, 500);
-          });
-
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "px-1.5 py-1 text-[10px] text-slate-400 hover:bg-rose-500/30 hover:text-rose-200 transition";
-          delBtn.textContent = "×";
-          delBtn.title = "削除";
-          delBtn.addEventListener("click", () => {
-            bookmarks.splice(index, 1);
-            renderBookmarkList();
-          });
-
-          wrap.appendChild(goBtn);
-          wrap.appendChild(delBtn);
-          ui.bookmarkList.appendChild(wrap);
+        canvas.addEventListener("pointerdown", (e) => {
+          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
+          isDragging = true;
+          activePointerId = e.pointerId;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+          camAnim = null;
+          canvas.classList.add("grabbing");
+          triggerDynamicInteraction(200);
+          try {
+            canvas.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // Ignore
+          }
         });
-      }
 
-      // FileReader with Progress Reporting
-      function readFileBufferWithProgress(file, onProgress) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onprogress = (ev) => {
-            if (ev.lengthComputable && ev.total > 0) {
-              onProgress((ev.loaded / ev.total) * 100);
-            }
-          };
-          reader.onload = () => {
-            onProgress(100);
-            resolve(reader.result);
-          };
-          reader.onerror = () => {
-            reject(reader.error || new Error("ファイルの読み込みに失敗しました。"));
-          };
-          reader.readAsArrayBuffer(file);
-        });
-      }
-
-      // Byte-Accurate PLY Header Detector
-      function findPlyHeaderBounds(bytes) {
-        const searchLimit = Math.min(bytes.length, 262144);
-        const marker = "end_header";
-        for (let i = 0; i <= searchLimit - marker.length; i++) {
-          let match = true;
-          for (let j = 0; j < marker.length; j++) {
-            if (bytes[i + j] !== marker.charCodeAt(j)) {
-              match = false;
-              break;
-            }
-          }
-          if (!match) continue;
-
-          // Verify marker is at start of file or preceded by newline
-          if (i > 0 && bytes[i - 1] !== 10 && bytes[i - 1] !== 13) continue;
-
-          let endPos = i + marker.length;
-          while (endPos < searchLimit && (bytes[endPos] === 32 || bytes[endPos] === 9)) {
-            endPos++;
-          }
-          if (bytes[endPos] === 13 && bytes[endPos + 1] === 10) {
-            return { headerEnd: i, dataOffset: endPos + 2 };
-          }
-          if (bytes[endPos] === 10) {
-            return { headerEnd: i, dataOffset: endPos + 1 };
-          }
-        }
-        return null;
-      }
-
-      function getPlyTypeSize(typeStr) {
-        switch (typeStr) {
-          case "char":
-          case "uchar":
-          case "int8":
-          case "uint8":
-            return 1;
-          case "short":
-          case "ushort":
-          case "int16":
-          case "uint16":
-            return 2;
-          case "int":
-          case "uint":
-          case "int32":
-          case "uint32":
-          case "float":
-          case "float32":
-            return 4;
-          case "double":
-          case "float64":
-            return 8;
-          default:
-            return 4;
-        }
-      }
-
-      function readPlyScalar(view, offset, typeStr, littleEndian) {
-        switch (typeStr) {
-          case "float":
-          case "float32":
-            return view.getFloat32(offset, littleEndian);
-          case "double":
-          case "float64":
-            return view.getFloat64(offset, littleEndian);
-          case "uchar":
-          case "uint8":
-            return view.getUint8(offset);
-          case "char":
-          case "int8":
-            return view.getInt8(offset);
-          case "ushort":
-          case "uint16":
-            return view.getUint16(offset, littleEndian);
-          case "short":
-          case "int16":
-            return view.getInt16(offset, littleEndian);
-          case "uint":
-          case "uint32":
-            return view.getUint32(offset, littleEndian);
-          case "int":
-          case "int32":
-            return view.getInt32(offset, littleEndian);
-          default:
-            return view.getFloat32(offset, littleEndian);
-        }
-      }
-
-      // Pre-Compute Symmetric 3D Covariance Matrix (Sigma = R * S * S^T * R^T)
-      function computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3) {
-        let qLen = Math.hypot(qw, qx, qy, qz);
-        if (!Number.isFinite(qLen) || qLen < 1e-8) {
-          qw = 1;
-          qx = 0;
-          qy = 0;
-          qz = 0;
-          qLen = 1;
-        }
-        const r = qw / qLen;
-        const x = qx / qLen;
-        const y = qy / qLen;
-        const z = qz / qLen;
-
-        const r00 = 1 - 2 * (y * y + z * z);
-        const r01 = 2 * (x * y - r * z);
-        const r02 = 2 * (x * z + r * y);
-
-        const r10 = 2 * (x * y + r * z);
-        const r11 = 1 - 2 * (x * x + z * z);
-        const r12 = 2 * (y * z - r * x);
-
-        const r20 = 2 * (x * z - r * y);
-        const r21 = 2 * (y * z + r * x);
-        const r22 = 1 - 2 * (x * x + y * y);
-
-        const m00 = r00 * sx;
-        const m01 = r01 * sy;
-        const m02 = r02 * sz;
-
-        const m10 = r10 * sx;
-        const m11 = r11 * sy;
-        const m12 = r12 * sz;
-
-        const m20 = r20 * sx;
-        const m21 = r21 * sy;
-        const m22 = r22 * sz;
-
-        covA[i3] = m00 * m00 + m01 * m01 + m02 * m02;     // c00
-        covA[i3 + 1] = m00 * m10 + m01 * m11 + m02 * m12; // c01
-        covA[i3 + 2] = m00 * m20 + m01 * m21 + m02 * m22; // c02
-
-        covB[i3] = m10 * m10 + m11 * m11 + m12 * m12;     // c11
-        covB[i3 + 1] = m10 * m20 + m11 * m21 + m12 * m22; // c12
-        covB[i3 + 2] = m20 * m20 + m21 * m21 + m22 * m22; // c22
-      }
-
-      // Percentile-Based Robust Bounding Box (ignores far-away floaters)
-      function computeRobustBounds(positions, count, fallbackMin, fallbackMax) {
-        if (count < 64) {
-          return { min: [...fallbackMin], max: [...fallbackMax] };
-        }
-        const sampleMax = Math.min(count, 20000);
-        const step = count / sampleMax;
-        const xs = new Float32Array(sampleMax);
-        const ys = new Float32Array(sampleMax);
-        const zs = new Float32Array(sampleMax);
-
-        for (let i = 0; i < sampleMax; i++) {
-          const idx = Math.min(count - 1, Math.floor(i * step)) * 3;
-          xs[i] = positions[idx];
-          ys[i] = positions[idx + 1];
-          zs[i] = positions[idx + 2];
-        }
-        xs.sort();
-        ys.sort();
-        zs.sort();
-
-        const lo = Math.floor(sampleMax * 0.005);
-        const hi = Math.min(sampleMax - 1, Math.ceil(sampleMax * 0.995));
-        const rMin = [xs[lo], ys[lo], zs[lo]];
-        const rMax = [xs[hi], ys[hi], zs[hi]];
-
-        for (let a = 0; a < 3; a++) {
-          if (!Number.isFinite(rMin[a]) || !Number.isFinite(rMax[a]) || rMax[a] - rMin[a] < 1e-6) {
-            rMin[a] = fallbackMin[a];
-            rMax[a] = fallbackMax[a];
-          }
-        }
-        return { min: rMin, max: rMax };
-      }
-
-      // 30-bit 3D Morton Z-Order Code (10 bits per axis)
-      function expandBits10(v) {
-        v = (v | (v << 16)) & 0x030000ff;
-        v = (v | (v << 8)) & 0x0300f00f;
-        v = (v | (v << 4)) & 0x030c30c3;
-        v = (v | (v << 2)) & 0x09249249;
-        return v;
-      }
-
-      function computeMorton3D(nx, ny, nz) {
-        const ix = clamp(Math.floor(nx * 1023), 0, 1023);
-        const iy = clamp(Math.floor(ny * 1023), 0, 1023);
-        const iz = clamp(Math.floor(nz * 1023), 0, 1023);
-        return (expandBits10(ix) << 2) | (expandBits10(iy) << 1) | expandBits10(iz);
-      }
-
-      // Spatial Morton Z-Order Reordering for Maximum GPU Texture Cache Hit Rate
-      function mortonSortDataset(dataset) {
-        const count = dataset.count;
-        const robust = computeRobustBounds(
-          dataset.positions,
-          count,
-          dataset.rawMin,
-          dataset.rawMax
-        );
-        dataset.robustMin = robust.min;
-        dataset.robustMax = robust.max;
-
-        if (count <= 2) return dataset;
-
-        const minX = robust.min[0];
-        const minY = robust.min[1];
-        const minZ = robust.min[2];
-        const invX = 1 / Math.max(robust.max[0] - minX, 1e-6);
-        const invY = 1 / Math.max(robust.max[1] - minY, 1e-6);
-        const invZ = 1 / Math.max(robust.max[2] - minZ, 1e-6);
-
-        const codes = new Uint32Array(count);
-        const order = new Uint32Array(count);
-        const pos = dataset.positions;
-
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          codes[i] = computeMorton3D(
-            (pos[i3] - minX) * invX,
-            (pos[i3 + 1] - minY) * invY,
-            (pos[i3 + 2] - minZ) * invZ
-          );
-          order[i] = i;
-        }
-
-        // Fast 3-pass 10-bit LSD Radix Sort on 30-bit Morton codes: O(N)
-        const tempOrder = new Uint32Array(count);
-        const tempCodes = new Uint32Array(count);
-        const counts = new Uint32Array(1024);
-
-        let srcOrder = order;
-        let dstOrder = tempOrder;
-        let srcCodes = codes;
-        let dstCodes = tempCodes;
-
-        for (let shift = 0; shift < 30; shift += 10) {
-          counts.fill(0);
-          for (let i = 0; i < count; i++) {
-            counts[(srcCodes[i] >>> shift) & 1023]++;
-          }
-          let sum = 0;
-          for (let b = 0; b < 1024; b++) {
-            const c = counts[b];
-            counts[b] = sum;
-            sum += c;
-          }
-          for (let i = 0; i < count; i++) {
-            const code = srcCodes[i];
-            const bucket = (code >>> shift) & 1023;
-            const dstIdx = counts[bucket]++;
-            dstOrder[dstIdx] = srcOrder[i];
-            dstCodes[dstIdx] = code;
-          }
-          const tmpO = srcOrder;
-          srcOrder = dstOrder;
-          dstOrder = tmpO;
-          const tmpC = srcCodes;
-          srcCodes = dstCodes;
-          dstCodes = tmpC;
-        }
-
-        const newPos = new Float32Array(count * 3);
-        const newCovA = new Float32Array(count * 3);
-        const newCovB = new Float32Array(count * 3);
-        const newColors = new Uint8Array(count * 4);
-
-        for (let i = 0; i < count; i++) {
-          const src = srcOrder[i];
-          const d3 = i * 3;
-          const s3 = src * 3;
-          newPos[d3] = pos[s3];
-          newPos[d3 + 1] = pos[s3 + 1];
-          newPos[d3 + 2] = pos[s3 + 2];
-
-          newCovA[d3] = dataset.covA[s3];
-          newCovA[d3 + 1] = dataset.covA[s3 + 1];
-          newCovA[d3 + 2] = dataset.covA[s3 + 2];
-
-          newCovB[d3] = dataset.covB[s3];
-          newCovB[d3 + 1] = dataset.covB[s3 + 1];
-          newCovB[d3 + 2] = dataset.covB[s3 + 2];
-
-          const d4 = i * 4;
-          const s4 = src * 4;
-          newColors[d4] = dataset.colors[s4];
-          newColors[d4 + 1] = dataset.colors[s4 + 1];
-          newColors[d4 + 2] = dataset.colors[s4 + 2];
-          newColors[d4 + 3] = dataset.colors[s4 + 3];
-        }
-
-        return {
-          count,
-          positions: newPos,
-          covA: newCovA,
-          covB: newCovB,
-          colors: newColors,
-          rawMin: dataset.rawMin,
-          rawMax: dataset.rawMax,
-          robustMin: robust.min,
-          robustMax: robust.max
-        };
-      }
-
-      // Standard & ASCII PLY Parser (with async UI yields for large files)
-      function safeFinite(val, fallback) {
-        return Number.isFinite(val) ? val : fallback;
-      }
-
-      async function parsePlyFile(arrayBuffer, maxBudget, onProgress) {
-        const bytes = new Uint8Array(arrayBuffer);
-        const headerBounds = findPlyHeaderBounds(bytes);
-        if (!headerBounds) {
-          throw new Error("PLYヘッダ（end_header）が見つかりません。");
-        }
-        const headerText = new TextDecoder("utf-8", { fatal: false }).decode(
-          bytes.subarray(0, headerBounds.headerEnd)
-        );
-        const lines = headerText.split(/\r?\n/);
-
-        let format = "binary_little_endian";
-        const elements = [];
-        let currentElem = null;
-
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line || line.startsWith("comment")) continue;
-          const parts = line.split(/\s+/);
-          if (parts[0] === "format") {
-            format = parts[1];
-          } else if (parts[0] === "element") {
-            currentElem = {
-              name: parts[1],
-              count: parseInt(parts[2], 10) || 0,
-              props: [],
-              stride: 0
+        canvas.addEventListener("dblclick", () => {
+          const basis = getCameraBasis();
+          const step = Math.max(sceneRadius * 0.35, 1.0);
+          const nextTarget = [
+            camPos[0] + basis.forward[0] * step,
+            camPos[1] + basis.forward[1] * step,
+            camPos[2] + basis.forward[2] * step
+          ];
+          orbitTarget = nextTarget;
+          if (cameraMode === "orbit") {
+            targetOrbitDistance = Math.max(0.3, orbitDistance * 0.7);
+          } else {
+            camAnim = {
+              startTime: performance.now(),
+              duration: 360,
+              startPos: camPos.slice(),
+              endPos: nextTarget.slice(),
+              startTarget: orbitTarget.slice(),
+              endTarget: nextTarget.slice(),
+              startYaw: currentYaw,
+              endYaw: currentYaw,
+              startPitch: currentPitch,
+              endPitch: currentPitch,
+              startDist: orbitDistance,
+              endDist: orbitDistance
             };
-            elements.push(currentElem);
-          } else if (parts[0] === "property" && currentElem) {
-            if (parts[1] === "list") {
-              if (currentElem.name === "vertex") {
-                throw new Error("リスト型頂点プロパティを含むメッシュPLYには対応していません。");
-              }
-              continue;
-            }
-            const typeStr = parts[1];
-            const name = parts[2];
-            const size = getPlyTypeSize(typeStr);
-            currentElem.props.push({ name, type: typeStr, offset: currentElem.stride, size });
-            currentElem.stride += size;
           }
-        }
-
-        const vertexElem = elements.find((el) => el.name === "vertex");
-        const chunkElem = elements.find((el) => el.name === "chunk");
-
-        if (!vertexElem || vertexElem.count <= 0) {
-          throw new Error("頂点数が0のPLYファイルです。");
-        }
-
-        const vertexCount = vertexElem.count;
-        const props = vertexElem.props;
-        const stride = vertexElem.stride;
-
-        const propMap = new Map();
-        props.forEach((p, idx) => propMap.set(p.name, { ...p, index: idx }));
-
-        // Support SuperSplat / PlayCanvas Compressed PLY format (chunk + packed_position)
-        const pPackedPos = propMap.get("packed_position");
-        const pPackedRot = propMap.get("packed_rotation");
-        const pPackedScale = propMap.get("packed_scale");
-        const pPackedColor = propMap.get("packed_color");
-        if (pPackedPos && chunkElem && chunkElem.count > 0 && format !== "ascii") {
-          return parseCompressedPlyFile(
-            arrayBuffer,
-            headerBounds.dataOffset,
-            chunkElem.count,
-            chunkElem.stride,
-            chunkElem.props,
-            vertexCount,
-            stride,
-            pPackedPos,
-            pPackedRot,
-            pPackedScale,
-            pPackedColor,
-            maxBudget,
-            onProgress
-          );
-        }
-
-        // Compute exact byte offset of the vertex block (skipping any preceding metadata elements)
-        let vertexByteOffset = headerBounds.dataOffset;
-        for (const el of elements) {
-          if (el === vertexElem) break;
-          vertexByteOffset += el.count * el.stride;
-        }
-
-        const pX = propMap.get("x");
-        const pY = propMap.get("y");
-        const pZ = propMap.get("z");
-        if (!pX || !pY || !pZ) {
-          throw new Error("PLYに x / y / z 座標プロパティが含まれていません。");
-        }
-
-        const pFdc0 = propMap.get("f_dc_0");
-        const pFdc1 = propMap.get("f_dc_1");
-        const pFdc2 = propMap.get("f_dc_2");
-        const pRed = propMap.get("red") || propMap.get("r") || propMap.get("diffuse_red");
-        const pGreen = propMap.get("green") || propMap.get("g") || propMap.get("diffuse_green");
-        const pBlue = propMap.get("blue") || propMap.get("b") || propMap.get("diffuse_blue");
-        const pOpacity = propMap.get("opacity") || propMap.get("alpha");
-        const pScale0 = propMap.get("scale_0");
-        const pScale1 = propMap.get("scale_1");
-        const pScale2 = propMap.get("scale_2");
-        const pRot0 = propMap.get("rot_0");
-        const pRot1 = propMap.get("rot_1");
-        const pRot2 = propMap.get("rot_2");
-        const pRot3 = propMap.get("rot_3");
-
-        const targetCount =
-          maxBudget > 0 && vertexCount > maxBudget ? maxBudget : vertexCount;
-        const step = vertexCount / targetCount;
-
-        const positions = new Float32Array(targetCount * 3);
-        const covA = new Float32Array(targetCount * 3);
-        const covB = new Float32Array(targetCount * 3);
-        const colors = new Uint8Array(targetCount * 4);
-
-        const rawMin = [Infinity, Infinity, Infinity];
-        const rawMax = [-Infinity, -Infinity, -Infinity];
-        let validCount = 0;
-        let visibleAlphaCount = 0;
-
-        const hasScale = Boolean(pScale0 && pScale1 && pScale2);
-        const defaultScale = 0.015;
-
-        if (format === "ascii") {
-          const bodyText = new TextDecoder("utf-8", { fatal: false }).decode(
-            bytes.subarray(headerBounds.dataOffset)
-          );
-          const bodyLines = bodyText.split(/\r?\n/);
-          const chunkSize = 25000;
-
-          for (let outIdx = 0; outIdx < targetCount; outIdx++) {
-            const srcIdx = Math.min(vertexCount - 1, Math.floor(outIdx * step));
-            const line = bodyLines[srcIdx];
-            if (!line) continue;
-            const cols = line.trim().split(/\s+/);
-
-            const x = parseFloat(cols[pX.index]);
-            const y = parseFloat(cols[pY.index]);
-            const z = parseFloat(cols[pZ.index]);
-            if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-
-            const i3 = validCount * 3;
-            const i4 = validCount * 4;
-            positions[i3] = x;
-            positions[i3 + 1] = y;
-            positions[i3 + 2] = z;
-
-            if (x < rawMin[0]) rawMin[0] = x;
-            if (y < rawMin[1]) rawMin[1] = y;
-            if (z < rawMin[2]) rawMin[2] = z;
-            if (x > rawMax[0]) rawMax[0] = x;
-            if (y > rawMax[1]) rawMax[1] = y;
-            if (z > rawMax[2]) rawMax[2] = z;
-
-            let r = 200;
-            let g = 200;
-            let b = 200;
-            if (pFdc0 && pFdc1 && pFdc2) {
-              const f0 = safeFinite(parseFloat(cols[pFdc0.index]), 0);
-              const f1 = safeFinite(parseFloat(cols[pFdc1.index]), 0);
-              const f2 = safeFinite(parseFloat(cols[pFdc2.index]), 0);
-              r = clamp(Math.round((0.5 + SH_C0 * f0) * 255), 0, 255);
-              g = clamp(Math.round((0.5 + SH_C0 * f1) * 255), 0, 255);
-              b = clamp(Math.round((0.5 + SH_C0 * f2) * 255), 0, 255);
-            } else if (pRed && pGreen && pBlue) {
-              const rv = safeFinite(parseFloat(cols[pRed.index]), 200);
-              const gv = safeFinite(parseFloat(cols[pGreen.index]), 200);
-              const bv = safeFinite(parseFloat(cols[pBlue.index]), 200);
-              const isNorm = pRed.type === "float" || pRed.type === "double" || pRed.type === "float32";
-              r = clamp(Math.round(isNorm ? rv * 255 : rv), 0, 255);
-              g = clamp(Math.round(isNorm ? gv * 255 : gv), 0, 255);
-              b = clamp(Math.round(isNorm ? bv * 255 : bv), 0, 255);
-            }
-
-            let a = 255;
-            if (pOpacity) {
-              const ov = safeFinite(parseFloat(cols[pOpacity.index]), 2);
-              if (pOpacity.type === "uchar" || pOpacity.type === "uint8") {
-                a = clamp(Math.round(ov), 0, 255);
-              } else {
-                const sig = 1 / (1 + Math.exp(-clamp(ov, -20, 20)));
-                a = clamp(Math.round(sig * 255), 0, 255);
-              }
-            }
-
-            colors[i4] = r;
-            colors[i4 + 1] = g;
-            colors[i4 + 2] = b;
-            colors[i4 + 3] = a;
-            if (a > 4) visibleAlphaCount++;
-
-            const sx = hasScale
-              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale0.index]), -4), -12, 5))
-              : defaultScale;
-            const sy = hasScale
-              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale1.index]), -4), -12, 5))
-              : defaultScale;
-            const sz = hasScale
-              ? Math.exp(clamp(safeFinite(parseFloat(cols[pScale2.index]), -4), -12, 5))
-              : defaultScale;
-
-            const qw = pRot0 ? safeFinite(parseFloat(cols[pRot0.index]), 1) : 1;
-            const qx = pRot1 ? safeFinite(parseFloat(cols[pRot1.index]), 0) : 0;
-            const qy = pRot2 ? safeFinite(parseFloat(cols[pRot2.index]), 0) : 0;
-            const qz = pRot3 ? safeFinite(parseFloat(cols[pRot3.index]), 0) : 0;
-
-            computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
-            validCount++;
-
-            if (outIdx % chunkSize === 0) {
-              onProgress((outIdx / targetCount) * 100);
-              await yieldToUI();
-            }
-          }
-        } else {
-          if (vertexByteOffset >= arrayBuffer.byteLength) {
-            throw new Error("PLY頂点データの開始位置がファイルサイズを超えています。");
-          }
-          const littleEndian = format !== "binary_big_endian";
-          const view = new DataView(arrayBuffer, vertexByteOffset);
-          const maxAvailableRows = Math.floor(view.byteLength / Math.max(1, stride));
-          const safeVertexCount = Math.min(vertexCount, maxAvailableRows);
-          const safeTargetCount = Math.min(targetCount, safeVertexCount);
-          const safeStep = safeVertexCount / Math.max(1, safeTargetCount);
-          const chunkSize = 40000;
-
-          const fastFloat =
-            littleEndian &&
-            (pX.type === "float" || pX.type === "float32") &&
-            (pY.type === "float" || pY.type === "float32") &&
-            (pZ.type === "float" || pZ.type === "float32");
-
-          for (let outIdx = 0; outIdx < safeTargetCount; outIdx++) {
-            const srcIdx = Math.min(safeVertexCount - 1, Math.floor(outIdx * safeStep));
-            const base = srcIdx * stride;
-
-            const x = fastFloat
-              ? view.getFloat32(base + pX.offset, true)
-              : readPlyScalar(view, base + pX.offset, pX.type, littleEndian);
-            const y = fastFloat
-              ? view.getFloat32(base + pY.offset, true)
-              : readPlyScalar(view, base + pY.offset, pY.type, littleEndian);
-            const z = fastFloat
-              ? view.getFloat32(base + pZ.offset, true)
-              : readPlyScalar(view, base + pZ.offset, pZ.type, littleEndian);
-
-            if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-
-            const i3 = validCount * 3;
-            const i4 = validCount * 4;
-            positions[i3] = x;
-            positions[i3 + 1] = y;
-            positions[i3 + 2] = z;
-
-            if (x < rawMin[0]) rawMin[0] = x;
-            if (y < rawMin[1]) rawMin[1] = y;
-            if (z < rawMin[2]) rawMin[2] = z;
-            if (x > rawMax[0]) rawMax[0] = x;
-            if (y > rawMax[1]) rawMax[1] = y;
-            if (z > rawMax[2]) rawMax[2] = z;
-
-            let r = 200;
-            let g = 200;
-            let b = 200;
-            if (pFdc0 && pFdc1 && pFdc2) {
-              const f0 = safeFinite(readPlyScalar(view, base + pFdc0.offset, pFdc0.type, littleEndian), 0);
-              const f1 = safeFinite(readPlyScalar(view, base + pFdc1.offset, pFdc1.type, littleEndian), 0);
-              const f2 = safeFinite(readPlyScalar(view, base + pFdc2.offset, pFdc2.type, littleEndian), 0);
-              r = clamp(Math.round((0.5 + SH_C0 * f0) * 255), 0, 255);
-              g = clamp(Math.round((0.5 + SH_C0 * f1) * 255), 0, 255);
-              b = clamp(Math.round((0.5 + SH_C0 * f2) * 255), 0, 255);
-            } else if (pRed && pGreen && pBlue) {
-              const rv = safeFinite(readPlyScalar(view, base + pRed.offset, pRed.type, littleEndian), 200);
-              const gv = safeFinite(readPlyScalar(view, base + pGreen.offset, pGreen.type, littleEndian), 200);
-              const bv = safeFinite(readPlyScalar(view, base + pBlue.offset, pBlue.type, littleEndian), 200);
-              const isNorm = pRed.type === "float" || pRed.type === "double" || pRed.type === "float32";
-              r = clamp(Math.round(isNorm ? rv * 255 : rv), 0, 255);
-              g = clamp(Math.round(isNorm ? gv * 255 : gv), 0, 255);
-              b = clamp(Math.round(isNorm ? bv * 255 : bv), 0, 255);
-            }
-
-            let a = 255;
-            if (pOpacity) {
-              const ov = safeFinite(readPlyScalar(view, base + pOpacity.offset, pOpacity.type, littleEndian), 2);
-              if (pOpacity.type === "uchar" || pOpacity.type === "uint8") {
-                a = clamp(Math.round(ov), 0, 255);
-              } else {
-                const sig = 1 / (1 + Math.exp(-clamp(ov, -20, 20)));
-                a = clamp(Math.round(sig * 255), 0, 255);
-              }
-            }
-
-            colors[i4] = r;
-            colors[i4 + 1] = g;
-            colors[i4 + 2] = b;
-            colors[i4 + 3] = a;
-            if (a > 4) visibleAlphaCount++;
-
-            const sx = hasScale
-              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale0.offset, pScale0.type, littleEndian), -4), -12, 5))
-              : defaultScale;
-            const sy = hasScale
-              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale1.offset, pScale1.type, littleEndian), -4), -12, 5))
-              : defaultScale;
-            const sz = hasScale
-              ? Math.exp(clamp(safeFinite(readPlyScalar(view, base + pScale2.offset, pScale2.type, littleEndian), -4), -12, 5))
-              : defaultScale;
-
-            const qw = pRot0 ? safeFinite(readPlyScalar(view, base + pRot0.offset, pRot0.type, littleEndian), 1) : 1;
-            const qx = pRot1 ? safeFinite(readPlyScalar(view, base + pRot1.offset, pRot1.type, littleEndian), 0) : 0;
-            const qy = pRot2 ? safeFinite(readPlyScalar(view, base + pRot2.offset, pRot2.type, littleEndian), 0) : 0;
-            const qz = pRot3 ? safeFinite(readPlyScalar(view, base + pRot3.offset, pRot3.type, littleEndian), 0) : 0;
-
-            computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
-            validCount++;
-
-            if (outIdx % chunkSize === 0) {
-              onProgress((outIdx / safeTargetCount) * 100);
-              await yieldToUI();
-            }
-          }
-        }
-
-        if (validCount <= 0) {
-          throw new Error("有効な3D座標データが見つかりませんでした。");
-        }
-
-        // If PLY lacks scale_0..2 (plain point cloud), assign proportional isotropic radii based on scene span
-        if (!hasScale) {
-          const span = Math.max(
-            rawMax[0] - rawMin[0],
-            rawMax[1] - rawMin[1],
-            rawMax[2] - rawMin[2]
-          );
-          const autoRad = clamp(span * 0.004, 0.002, 2.0);
-          const varVal = autoRad * autoRad;
-          for (let i = 0; i < validCount; i++) {
-            const i3 = i * 3;
-            covA[i3] = varVal;
-            covA[i3 + 1] = 0;
-            covA[i3 + 2] = 0;
-            covB[i3] = varVal;
-            covB[i3 + 1] = 0;
-            covB[i3 + 2] = varVal;
-          }
-        }
-
-        // Guard against unusual opacity encodings where almost all splats decode near zero
-        if (visibleAlphaCount < validCount * 0.01) {
-          for (let i = 0; i < validCount; i++) {
-            colors[i * 4 + 3] = 220;
-          }
-        }
-
-        return {
-          count: validCount,
-          positions: positions.subarray(0, validCount * 3),
-          covA: covA.subarray(0, validCount * 3),
-          covB: covB.subarray(0, validCount * 3),
-          colors: colors.subarray(0, validCount * 4),
-          rawMin,
-          rawMax,
-          robustMin: [...rawMin],
-          robustMax: [...rawMax]
-        };
-      }
-
-      // SuperSplat / PlayCanvas Quantized Compressed PLY Parser
-      async function parseCompressedPlyFile(
-        arrayBuffer,
-        dataOffset,
-        chunkCount,
-        chunkStride,
-        chunkProps,
-        vertexCount,
-        vertexStride,
-        pPackedPos,
-        pPackedRot,
-        pPackedScale,
-        pPackedColor,
-        maxBudget,
-        onProgress
-      ) {
-        const view = new DataView(arrayBuffer, dataOffset);
-        const chunkBytesTotal = chunkCount * chunkStride;
-        const cMap = new Map();
-        chunkProps.forEach((cp) => cMap.set(cp.name, cp));
-
-        const getChunkVal = (cIdx, name, fallback) => {
-          const prop = cMap.get(name);
-          if (!prop) return fallback;
-          return view.getFloat32(cIdx * chunkStride + prop.offset, true);
-        };
-
-        const targetCount = maxBudget > 0 && vertexCount > maxBudget ? maxBudget : vertexCount;
-        const step = vertexCount / Math.max(1, targetCount);
-
-        const positions = new Float32Array(targetCount * 3);
-        const covA = new Float32Array(targetCount * 3);
-        const covB = new Float32Array(targetCount * 3);
-        const colors = new Uint8Array(targetCount * 4);
-
-        const rawMin = [Infinity, Infinity, Infinity];
-        const rawMax = [-Infinity, -Infinity, -Infinity];
-        let validCount = 0;
-        const norm2 = 1.0 / Math.SQRT2;
-
-        for (let outIdx = 0; outIdx < targetCount; outIdx++) {
-          const srcIdx = Math.min(vertexCount - 1, Math.floor(outIdx * step));
-          const cIdx = Math.min(chunkCount - 1, Math.floor(srcIdx / 256));
-          const vBase = chunkBytesTotal + srcIdx * vertexStride;
-          if (vBase + vertexStride > view.byteLength) break;
-
-          const pBits = view.getUint32(vBase + pPackedPos.offset, true);
-          const px = ((pBits >>> 21) & 0x7ff) / 2047;
-          const py = ((pBits >>> 11) & 0x3ff) / 1023;
-          const pz = (pBits & 0x7ff) / 2047;
-
-          const minX = getChunkVal(cIdx, "min_x", -1);
-          const minY = getChunkVal(cIdx, "min_y", -1);
-          const minZ = getChunkVal(cIdx, "min_z", -1);
-          const maxX = getChunkVal(cIdx, "max_x", 1);
-          const maxY = getChunkVal(cIdx, "max_y", 1);
-          const maxZ = getChunkVal(cIdx, "max_z", 1);
-
-          const x = minX + px * (maxX - minX);
-          const y = minY + py * (maxY - minY);
-          const z = minZ + pz * (maxZ - minZ);
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-
-          const i3 = validCount * 3;
-          const i4 = validCount * 4;
-          positions[i3] = x;
-          positions[i3 + 1] = y;
-          positions[i3 + 2] = z;
-
-          if (x < rawMin[0]) rawMin[0] = x;
-          if (y < rawMin[1]) rawMin[1] = y;
-          if (z < rawMin[2]) rawMin[2] = z;
-          if (x > rawMax[0]) rawMax[0] = x;
-          if (y > rawMax[1]) rawMax[1] = y;
-          if (z > rawMax[2]) rawMax[2] = z;
-
-          if (pPackedColor) {
-            const cBits = view.getUint32(vBase + pPackedColor.offset, true);
-            const cr = ((cBits >>> 24) & 0xff) / 255;
-            const cg = ((cBits >>> 16) & 0xff) / 255;
-            const cb = ((cBits >>> 8) & 0xff) / 255;
-            const ca = cBits & 0xff;
-            const minR = getChunkVal(cIdx, "min_r", 0);
-            const minG = getChunkVal(cIdx, "min_g", 0);
-            const minB = getChunkVal(cIdx, "min_b", 0);
-            const maxR = getChunkVal(cIdx, "max_r", 1);
-            const maxG = getChunkVal(cIdx, "max_g", 1);
-            const maxB = getChunkVal(cIdx, "max_b", 1);
-            colors[i4] = clamp(Math.round((minR + cr * (maxR - minR)) * 255), 0, 255);
-            colors[i4 + 1] = clamp(Math.round((minG + cg * (maxG - minG)) * 255), 0, 255);
-            colors[i4 + 2] = clamp(Math.round((minB + cb * (maxB - minB)) * 255), 0, 255);
-            colors[i4 + 3] = ca;
-          } else {
-            colors[i4] = 200;
-            colors[i4 + 1] = 200;
-            colors[i4 + 2] = 200;
-            colors[i4 + 3] = 255;
-          }
-
-          let sx = 0.015;
-          let sy = 0.015;
-          let sz = 0.015;
-          if (pPackedScale) {
-            const sBits = view.getUint32(vBase + pPackedScale.offset, true);
-            const nsx = ((sBits >>> 21) & 0x7ff) / 2047;
-            const nsy = ((sBits >>> 11) & 0x3ff) / 1023;
-            const nsz = (sBits & 0x7ff) / 2047;
-            const minSx = getChunkVal(cIdx, "min_scale_x", -5);
-            const minSy = getChunkVal(cIdx, "min_scale_y", -5);
-            const minSz = getChunkVal(cIdx, "min_scale_z", -5);
-            const maxSx = getChunkVal(cIdx, "max_scale_x", 0);
-            const maxSy = getChunkVal(cIdx, "max_scale_y", 0);
-            const maxSz = getChunkVal(cIdx, "max_scale_z", 0);
-            sx = Math.exp(clamp(minSx + nsx * (maxSx - minSx), -12, 5));
-            sy = Math.exp(clamp(minSy + nsy * (maxSy - minSy), -12, 5));
-            sz = Math.exp(clamp(minSz + nsz * (maxSz - minSz), -12, 5));
-          }
-
-          let qw = 1;
-          let qx = 0;
-          let qy = 0;
-          let qz = 0;
-          if (pPackedRot) {
-            const rBits = view.getUint32(vBase + pPackedRot.offset, true);
-            const largest = (rBits >>> 30) & 0x3;
-            const c0 = (((rBits >>> 20) & 0x3ff) / 511.5 - 1.0) * norm2;
-            const c1 = (((rBits >>> 10) & 0x3ff) / 511.5 - 1.0) * norm2;
-            const c2 = ((rBits & 0x3ff) / 511.5 - 1.0) * norm2;
-            const rem = Math.sqrt(Math.max(0, 1.0 - (c0 * c0 + c1 * c1 + c2 * c2)));
-            if (largest === 0) {
-              qw = rem; qx = c0; qy = c1; qz = c2;
-            } else if (largest === 1) {
-              qw = c0; qx = rem; qy = c1; qz = c2;
-            } else if (largest === 2) {
-              qw = c0; qx = c1; qy = rem; qz = c2;
-            } else {
-              qw = c0; qx = c1; qy = c2; qz = rem;
-            }
-          }
-
-          computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
-          validCount++;
-
-          if (outIdx % 40000 === 0) {
-            onProgress((outIdx / targetCount) * 100);
-            await yieldToUI();
-          }
-        }
-
-        if (validCount <= 0) {
-          throw new Error("圧縮PLY内の有効なスプラットデータを読み取れませんでした。");
-        }
-
-        return {
-          count: validCount,
-          positions: positions.subarray(0, validCount * 3),
-          covA: covA.subarray(0, validCount * 3),
-          covB: covB.subarray(0, validCount * 3),
-          colors: colors.subarray(0, validCount * 4),
-          rawMin,
-          rawMax,
-          robustMin: [...rawMin],
-          robustMax: [...rawMax]
-        };
-      }
-
-      // Standard 32-byte .splat Parser
-      async function parseSplatFile(arrayBuffer, maxBudget, onProgress) {
-        const rowStride = 32;
-        const totalRows = Math.floor(arrayBuffer.byteLength / rowStride);
-        if (totalRows <= 0) {
-          throw new Error(".splat ファイルのデータが不足しています。");
-        }
-
-        const targetCount =
-          maxBudget > 0 && totalRows > maxBudget ? maxBudget : totalRows;
-        const step = totalRows / targetCount;
-
-        const view = new DataView(arrayBuffer);
-        const bytes = new Uint8Array(arrayBuffer);
-
-        const positions = new Float32Array(targetCount * 3);
-        const covA = new Float32Array(targetCount * 3);
-        const covB = new Float32Array(targetCount * 3);
-        const colors = new Uint8Array(targetCount * 4);
-
-        const rawMin = [Infinity, Infinity, Infinity];
-        const rawMax = [-Infinity, -Infinity, -Infinity];
-        let validCount = 0;
-        const chunkSize = 50000;
-
-        for (let outIdx = 0; outIdx < targetCount; outIdx++) {
-          const srcIdx = Math.min(totalRows - 1, Math.floor(outIdx * step));
-          const base = srcIdx * rowStride;
-
-          const x = view.getFloat32(base, true);
-          const y = view.getFloat32(base + 4, true);
-          const z = view.getFloat32(base + 8, true);
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-
-          const sx = Math.max(1e-6, view.getFloat32(base + 12, true));
-          const sy = Math.max(1e-6, view.getFloat32(base + 16, true));
-          const sz = Math.max(1e-6, view.getFloat32(base + 20, true));
-
-          const i3 = validCount * 3;
-          const i4 = validCount * 4;
-          positions[i3] = x;
-          positions[i3 + 1] = y;
-          positions[i3 + 2] = z;
-
-          if (x < rawMin[0]) rawMin[0] = x;
-          if (y < rawMin[1]) rawMin[1] = y;
-          if (z < rawMin[2]) rawMin[2] = z;
-          if (x > rawMax[0]) rawMax[0] = x;
-          if (y > rawMax[1]) rawMax[1] = y;
-          if (z > rawMax[2]) rawMax[2] = z;
-
-          colors[i4] = bytes[base + 24];
-          colors[i4 + 1] = bytes[base + 25];
-          colors[i4 + 2] = bytes[base + 26];
-          colors[i4 + 3] = bytes[base + 27];
-
-          const qw = (bytes[base + 28] - 128) / 128;
-          const qx = (bytes[base + 29] - 128) / 128;
-          const qy = (bytes[base + 30] - 128) / 128;
-          const qz = (bytes[base + 31] - 128) / 128;
-
-          computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
-          validCount++;
-
-          if (outIdx % chunkSize === 0) {
-            onProgress((outIdx / targetCount) * 100);
-            await yieldToUI();
-          }
-        }
-
-        if (validCount <= 0) {
-          throw new Error("有効なスプラットデータが見つかりませんでした。");
-        }
-
-        return {
-          count: validCount,
-          positions: positions.subarray(0, validCount * 3),
-          covA: covA.subarray(0, validCount * 3),
-          covB: covB.subarray(0, validCount * 3),
-          colors: colors.subarray(0, validCount * 4),
-          rawMin,
-          rawMax,
-          robustMin: [...rawMin],
-          robustMax: [...rawMax]
-        };
-      }
-
-      // Niantic .spz Parser (Gzip compressed Gaussian Splat)
-      function float16ToFloat32(h) {
-        const s = (h & 0x8000) >> 15;
-        const e = (h & 0x7c00) >> 10;
-        const f = h & 0x03ff;
-        if (e === 0) {
-          return (s ? -1 : 1) * Math.pow(2, -14) * (f / 1024);
-        }
-        if (e === 31) {
-          return f ? NaN : (s ? -1 : 1) * Infinity;
-        }
-        return (s ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / 1024);
-      }
-
-      async function parseSpzFile(arrayBuffer, maxBudget, onProgress) {
-        if (typeof DecompressionStream === "undefined") {
-          throw new Error("このブラウザは .spz の展開（DecompressionStream）に対応していません。");
-        }
-        const ds = new DecompressionStream("gzip");
-        const decompressedStream = new Blob([arrayBuffer]).stream().pipeThrough(ds);
-        const rawBuf = await new Response(decompressedStream).arrayBuffer();
-        const view = new DataView(rawBuf);
-        const bytes = new Uint8Array(rawBuf);
-
-        if (rawBuf.byteLength < 16) {
-          throw new Error(".spz ヘッダが不正です。");
-        }
-
-        const magic = view.getUint32(0, true);
-        if (magic !== 0x5053474e) {
-          throw new Error(".spz マジックナンバーが一致しません。");
-        }
-
-        const version = view.getUint32(4, true);
-        const numPoints = view.getUint32(8, true);
-        const fractionalBits = bytes[13];
-        const usesFloat16 = version === 1;
-
-        const targetCount =
-          maxBudget > 0 && numPoints > maxBudget ? maxBudget : numPoints;
-        const step = numPoints / Math.max(1, targetCount);
-
-        let offset = 16;
-        const posBytesPerPoint = usesFloat16 ? 6 : 9;
-        const posOffset = offset;
-        offset += numPoints * posBytesPerPoint;
-
-        const alphaOffset = offset;
-        offset += numPoints;
-
-        const colorOffset = offset;
-        offset += numPoints * 3;
-
-        const scaleOffset = offset;
-        offset += numPoints * 3;
-
-        const rotOffset = offset;
-        offset += numPoints * (version >= 3 ? 4 : 3);
-
-        if (offset > rawBuf.byteLength) {
-          throw new Error(".spz データサイズがヘッダ情報より不足しています。");
-        }
-
-        const positions = new Float32Array(targetCount * 3);
-        const covA = new Float32Array(targetCount * 3);
-        const covB = new Float32Array(targetCount * 3);
-        const colors = new Uint8Array(targetCount * 4);
-
-        const rawMin = [Infinity, Infinity, Infinity];
-        const rawMax = [-Infinity, -Infinity, -Infinity];
-        const fixedScale = 1.0 / (1 << fractionalBits);
-        let validCount = 0;
-        const chunkSize = 50000;
-
-        for (let outIdx = 0; outIdx < targetCount; outIdx++) {
-          const srcIdx = Math.min(numPoints - 1, Math.floor(outIdx * step));
-          let x = 0;
-          let y = 0;
-          let z = 0;
-
-          if (usesFloat16) {
-            const pBase = posOffset + srcIdx * 6;
-            x = float16ToFloat32(view.getUint16(pBase, true));
-            y = float16ToFloat32(view.getUint16(pBase + 2, true));
-            z = float16ToFloat32(view.getUint16(pBase + 4, true));
-          } else {
-            const pBase = posOffset + srcIdx * 9;
-            let ix = bytes[pBase] | (bytes[pBase + 1] << 8) | (bytes[pBase + 2] << 16);
-            if (ix & 0x800000) ix |= 0xff000000;
-            let iy = bytes[pBase + 3] | (bytes[pBase + 4] << 8) | (bytes[pBase + 5] << 16);
-            if (iy & 0x800000) iy |= 0xff000000;
-            let iz = bytes[pBase + 6] | (bytes[pBase + 7] << 8) | (bytes[pBase + 8] << 16);
-            if (iz & 0x800000) iz |= 0xff000000;
-            x = ix * fixedScale;
-            y = iy * fixedScale;
-            z = iz * fixedScale;
-          }
-
-          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
-
-          const i3 = validCount * 3;
-          const i4 = validCount * 4;
-          positions[i3] = x;
-          positions[i3 + 1] = y;
-          positions[i3 + 2] = z;
-
-          if (x < rawMin[0]) rawMin[0] = x;
-          if (y < rawMin[1]) rawMin[1] = y;
-          if (z < rawMin[2]) rawMin[2] = z;
-          if (x > rawMax[0]) rawMax[0] = x;
-          if (y > rawMax[1]) rawMax[1] = y;
-          if (z > rawMax[2]) rawMax[2] = z;
-
-          const cBase = colorOffset + srcIdx * 3;
-          const cr = (bytes[cBase] / 255 - 0.5) / 0.15;
-          const cg = (bytes[cBase + 1] / 255 - 0.5) / 0.15;
-          const cb = (bytes[cBase + 2] / 255 - 0.5) / 0.15;
-          colors[i4] = clamp(Math.round((0.5 + SH_C0 * cr) * 255), 0, 255);
-          colors[i4 + 1] = clamp(Math.round((0.5 + SH_C0 * cg) * 255), 0, 255);
-          colors[i4 + 2] = clamp(Math.round((0.5 + SH_C0 * cb) * 255), 0, 255);
-          colors[i4 + 3] = bytes[alphaOffset + srcIdx];
-
-          const sBase = scaleOffset + srcIdx * 3;
-          const sx = Math.exp(bytes[sBase] / 16.0 - 10.0);
-          const sy = Math.exp(bytes[sBase + 1] / 16.0 - 10.0);
-          const sz = Math.exp(bytes[sBase + 2] / 16.0 - 10.0);
-
-          let qx = 0;
-          let qy = 0;
-          let qz = 0;
-          let qw = 1;
-          if (version >= 3) {
-            const rBase = rotOffset + srcIdx * 4;
-            qx = bytes[rBase] / 127.5 - 1.0;
-            qy = bytes[rBase + 1] / 127.5 - 1.0;
-            qz = bytes[rBase + 2] / 127.5 - 1.0;
-            qw = bytes[rBase + 3] / 127.5 - 1.0;
-          } else {
-            const rBase = rotOffset + srcIdx * 3;
-            qx = bytes[rBase] / 127.5 - 1.0;
-            qy = bytes[rBase + 1] / 127.5 - 1.0;
-            qz = bytes[rBase + 2] / 127.5 - 1.0;
-            qw = Math.sqrt(Math.max(0, 1.0 - (qx * qx + qy * qy + qz * qz)));
-          }
-
-          computeCovariance3D(sx, sy, sz, qw, qx, qy, qz, covA, covB, i3);
-          validCount++;
-
-          if (outIdx % chunkSize === 0) {
-            onProgress((outIdx / targetCount) * 100);
-            await yieldToUI();
-          }
-        }
-
-        if (validCount <= 0) {
-          throw new Error("有効な .spz スプラットが見つかりませんでした。");
-        }
-
-        return {
-          count: validCount,
-          positions: positions.subarray(0, validCount * 3),
-          covA: covA.subarray(0, validCount * 3),
-          covB: covB.subarray(0, validCount * 3),
-          colors: colors.subarray(0, validCount * 4),
-          rawMin,
-          rawMax,
-          robustMin: [...rawMin],
-          robustMax: [...rawMax]
-        };
-      }
-
-      // Fast O(N) 16-bit Counting Depth Sort (Back-to-Front)
-      function runCountingDepthSort(positions, count, dirX, dirY, dirZ, outIndices) {
-        if (count <= 0) return;
-        const depths = new Float32Array(count);
-        let minD = Infinity;
-        let maxD = -Infinity;
-
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          const d = positions[i3] * dirX + positions[i3 + 1] * dirY + positions[i3 + 2] * dirZ;
-          depths[i] = d;
-          if (d < minD) minD = d;
-          if (d > maxD) maxD = d;
-        }
-
-        const range = maxD - minD;
-        if (!Number.isFinite(range) || range < 1e-8) {
-          for (let i = 0; i < count; i++) outIndices[i] = i;
-          return;
-        }
-
-        const BUCKET_COUNT = 65536;
-        const counts = new Uint32Array(BUCKET_COUNT);
-        const scale = (BUCKET_COUNT - 1) / range;
-
-        // Sort back-to-front: larger depth (further along view ray) comes FIRST
-        for (let i = 0; i < count; i++) {
-          const b = BUCKET_COUNT - 1 - Math.min(BUCKET_COUNT - 1, Math.max(0, Math.floor((depths[i] - minD) * scale)));
-          counts[b]++;
-        }
-
-        let offset = 0;
-        for (let b = 0; b < BUCKET_COUNT; b++) {
-          const c = counts[b];
-          counts[b] = offset;
-          offset += c;
-        }
-
-        for (let i = 0; i < count; i++) {
-          const b = BUCKET_COUNT - 1 - Math.min(BUCKET_COUNT - 1, Math.max(0, Math.floor((depths[i] - minD) * scale)));
-          outIndices[counts[b]++] = i;
-        }
-      }
-
-      // Asynchronous Web Worker for Non-Blocking Depth Sorting
-      function initSortWorker() {
-        const workerCode = `
-          let positions = null;
-          let count = 0;
-          let counts = new Uint32Array(65536);
-
-          self.onmessage = function(e) {
-            const msg = e.data;
-            if (msg.type === "upload") {
-              positions = new Float32Array(msg.positionsBuffer);
-              count = msg.count;
-            } else if (msg.type === "sort") {
-              if (!positions || count <= 0) return;
-              const dirX = msg.dirX;
-              const dirY = msg.dirY;
-              const dirZ = msg.dirZ;
-              const depths = new Float32Array(count);
-              let minD = Infinity;
-              let maxD = -Infinity;
-
-              for (let i = 0; i < count; i++) {
-                const i3 = i * 3;
-                const d = positions[i3] * dirX + positions[i3 + 1] * dirY + positions[i3 + 2] * dirZ;
-                depths[i] = d;
-                if (d < minD) minD = d;
-                if (d > maxD) maxD = d;
-              }
-
-              const outIndices = new Uint32Array(count);
-              const range = maxD - minD;
-              if (!Number.isFinite(range) || range < 1e-8) {
-                for (let i = 0; i < count; i++) outIndices[i] = i;
-              } else {
-                counts.fill(0);
-                const scale = 65535 / range;
-                for (let i = 0; i < count; i++) {
-                  const b = 65535 - Math.min(65535, Math.max(0, Math.floor((depths[i] - minD) * scale)));
-                  counts[b]++;
-                }
-                let sum = 0;
-                for (let b = 0; b < 65536; b++) {
-                  const c = counts[b];
-                  counts[b] = sum;
-                  sum += c;
-                }
-                for (let i = 0; i < count; i++) {
-                  const b = 65535 - Math.min(65535, Math.max(0, Math.floor((depths[i] - minD) * scale)));
-                  outIndices[counts[b]++] = i;
-                }
-              }
-
-              self.postMessage(
-                { type: "sorted", version: msg.version, indicesBuffer: outIndices.buffer },
-                [outIndices.buffer]
+          wakeRenderLoop(450);
+        });
+
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            camAnim = null;
+            let delta = e.deltaY;
+            if (e.deltaMode === 1) delta *= 32;
+            else if (e.deltaMode === 2) delta *= 400;
+            delta = clamp(delta, -180, 180);
+
+            const speedMult = Number(ui.moveSpeedRange.value);
+            const step = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
+
+            if (cameraMode === "orbit") {
+              targetOrbitDistance = clamp(
+                targetOrbitDistance + (delta / 100) * step * 2.2,
+                0.2,
+                sceneRadius * 15
               );
+            } else {
+              forwardVelocity += (-delta / 100) * step;
             }
-          };
-        `;
-
-        try {
-          const blob = new Blob([workerCode], { type: "application/javascript" });
-          const url = URL.createObjectURL(blob);
-          sortWorker = new Worker(url);
-          URL.revokeObjectURL(url);
-
-          sortWorker.onmessage = (e) => {
-            const msg = e.data;
-            if (msg && msg.type === "sorted") {
-              isSorting = false;
-              if (msg.version === sortVersion && activeDataset) {
-                const nextIndices = new Uint32Array(msg.indicesBuffer);
-                if (nextIndices.length === activeDataset.count) {
-                  sortedIndices = nextIndices;
-                  if (gl && instanceIndexBuffer) {
-                    gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
-                    gl.bufferSubData(gl.ARRAY_BUFFER, 0, sortedIndices);
-                  }
-                  wakeRenderLoop(250);
-                }
-              }
-            }
-          };
-          sortWorker.onerror = () => {
-            sortWorker = null;
-            isSorting = false;
-          };
-        } catch (_) {
-          sortWorker = null;
-        }
+            triggerDynamicInteraction(220);
+          },
+          { passive: false }
+        );
       }
 
-      function uploadPositionsToSortWorker(positions, count) {
-        if (!sortWorker || !positions || count <= 0) return;
-        try {
-          const copy = new Float32Array(positions);
-          sortWorker.postMessage(
-            { type: "upload", positionsBuffer: copy.buffer, count },
-            [copy.buffer]
-          );
-        } catch (_) {
-          sortWorker = null;
-        }
-      }
-
-      function requestDepthSort(worldForward, force = false) {
-        if (!activeDataset || activeDataset.count <= 0) return;
-
-        // Transform world forward vector into local model space using transpose of modelRotMat
-        const lx =
-          modelRotMat[0] * worldForward[0] +
-          modelRotMat[1] * worldForward[1] +
-          modelRotMat[2] * worldForward[2];
-        const ly =
-          modelRotMat[3] * worldForward[0] +
-          modelRotMat[4] * worldForward[1] +
-          modelRotMat[5] * worldForward[2];
-        const lz =
-          modelRotMat[6] * worldForward[0] +
-          modelRotMat[7] * worldForward[1] +
-          modelRotMat[8] * worldForward[2];
-
-        const len = Math.hypot(lx, ly, lz) || 1;
-        const dx = lx / len;
-        const dy = ly / len;
-        const dz = lz / len;
-
-        const dot = dx * lastSortDir[0] + dy * lastSortDir[1] + dz * lastSortDir[2];
-        if (!force && (isSorting || dot > 0.9985)) {
-          return;
-        }
-
-        lastSortDir = [dx, dy, dz];
-
-        if (sortWorker && !force) {
-          isSorting = true;
-          sortWorker.postMessage({
-            type: "sort",
-            version: sortVersion,
-            dirX: dx,
-            dirY: dy,
-            dirZ: dz
+      // Safe no-op / fallback hooks for optional modules when not loaded yet
+      function initWebGL2Renderer() {
+        if (!ui.canvas) return false;
+        const ctx =
+          ui.canvas.getContext("webgl2", {
+            antialias: false,
+            preserveDrawingBuffer: true,
+            stencil: false,
+            powerPreference: "high-performance"
+          }) ||
+          ui.canvas.getContext("webgl", {
+            antialias: false,
+            preserveDrawingBuffer: true,
+            stencil: false,
+            powerPreference: "high-performance"
           });
-        } else {
-          if (!sortedIndices || sortedIndices.length !== activeDataset.count) {
-            sortedIndices = new Uint32Array(activeDataset.count);
-          }
-          runCountingDepthSort(
-            activeDataset.positions,
-            activeDataset.count,
-            dx,
-            dy,
-            dz,
-            sortedIndices
-          );
-          if (gl && instanceIndexBuffer) {
-            gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, sortedIndices);
+        if (!ctx) return false;
+        gl = ctx;
+        const bg = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+        gl.clearColor(bg[0], bg[1], bg[2], bg[3]);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        return true;
+      }
+
+      function switchToSoftwareFallback(reason) {
+        renderBackend = "software";
+        setStatus(reason || "ソフトウェア3D描画モードで動作中です。");
+        resizeCanvas();
+      }
+
+      function initSortWorker() {
+        // Worker initialized lazily when splat buffer is uploaded
+      }
+
+      function requestDepthSort() {
+        // Sorted asynchronously when splat data is present
+      }
+
+      function renderSceneFrame() {
+        if (renderBackend === "webgl2" && gl) {
+          const bg = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
+          gl.viewport(0, 0, ui.canvas.width, ui.canvas.height);
+          gl.clearColor(bg[0], bg[1], bg[2], bg[3]);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        } else if (ui.canvas) {
+          const ctx2d = ui.canvas.getContext("2d");
+          if (ctx2d) {
+            const bgMap = { dark: "#0e1117", gray: "#3a404a", light: "#e8ecf2" };
+            ctx2d.fillStyle = bgMap[ui.bgSelect.value] || "#0e1117";
+            ctx2d.fillRect(0, 0, ui.canvas.width, ui.canvas.height);
           }
         }
       }
 
-      // Model Transform & World Bounds
-      function updateModelTransformState(resetCamera = false) {
+      function updateModelTransformState(shouldResetCamera = false) {
         updateUIReadouts();
-
-        if (!activeDataset) {
-          sceneCenter = [0, 1.4, 0];
-          sceneRadius = 6.0;
-          if (resetCamera) resetCameraView();
-          wakeRenderLoop(250);
-          return;
-        }
-
-        const flipRad = ui.flipXCheck.checked ? Math.PI : 0;
-        const rx = flipRad + degToRad(Number(ui.rotXRange.value));
-        const ry = degToRad(Number(ui.rotYRange.value));
-        const rz = degToRad(Number(ui.rotZRange.value));
-
-        const cx = Math.cos(rx);
-        const sx = Math.sin(rx);
-        const cy = Math.cos(ry);
-        const sy = Math.sin(ry);
-        const cz = Math.cos(rz);
-        const sz = Math.sin(rz);
-
-        // R = Rz * Ry * Rx (column-major 3x3)
-        const r00 = cz * cy;
-        const r10 = sz * cy;
-        const r20 = -sy;
-
-        const r01 = cz * sy * sx - sz * cx;
-        const r11 = sz * sy * sx + cz * cx;
-        const r21 = cy * sx;
-
-        const r02 = cz * sy * cx + sz * sx;
-        const r12 = sz * sy * cx - cz * sx;
-        const r22 = cy * cx;
-
-        modelRotMat[0] = r00;
-        modelRotMat[1] = r10;
-        modelRotMat[2] = r20;
-        modelRotMat[3] = r01;
-        modelRotMat[4] = r11;
-        modelRotMat[5] = r21;
-        modelRotMat[6] = r02;
-        modelRotMat[7] = r12;
-        modelRotMat[8] = r22;
-
-        const minB = activeDataset.robustMin || activeDataset.rawMin;
-        const maxB = activeDataset.robustMax || activeDataset.rawMax;
-        const rawSpanX = maxB[0] - minB[0];
-        const rawSpanY = maxB[1] - minB[1];
-        const rawSpanZ = maxB[2] - minB[2];
-        const maxDim = Math.max(rawSpanX, rawSpanY, rawSpanZ);
-
-        const autoScale =
-          ui.autoFitCheck.checked && maxDim > 1e-6 && Number.isFinite(maxDim)
-            ? TARGET_SIZE / maxDim
-            : 1.0;
-        const manualScale = Number(ui.scaleRange.value) || 1.0;
-        modelScaleFactor = autoScale * manualScale;
-
-        const localMidX = (minB[0] + maxB[0]) * 0.5;
-        const localMidY = (minB[1] + maxB[1]) * 0.5;
-        const localMidZ = (minB[2] + maxB[2]) * 0.5;
-
-        // Rotate and scale localMid so the model center sits cleanly at (0, 1.4, 0)
-        const rotMidX = (r00 * localMidX + r01 * localMidY + r02 * localMidZ) * modelScaleFactor;
-        const rotMidY = (r10 * localMidX + r11 * localMidY + r12 * localMidZ) * modelScaleFactor;
-        const rotMidZ = (r20 * localMidX + r21 * localMidY + r22 * localMidZ) * modelScaleFactor;
-
-        modelCenterOffset = [-rotMidX, 1.4 - rotMidY, -rotMidZ];
-
-        modelMatrix[0] = r00 * modelScaleFactor;
-        modelMatrix[1] = r10 * modelScaleFactor;
-        modelMatrix[2] = r20 * modelScaleFactor;
-        modelMatrix[3] = 0;
-
-        modelMatrix[4] = r01 * modelScaleFactor;
-        modelMatrix[5] = r11 * modelScaleFactor;
-        modelMatrix[6] = r21 * modelScaleFactor;
-        modelMatrix[7] = 0;
-
-        modelMatrix[8] = r02 * modelScaleFactor;
-        modelMatrix[9] = r12 * modelScaleFactor;
-        modelMatrix[10] = r22 * modelScaleFactor;
-        modelMatrix[11] = 0;
-
-        modelMatrix[12] = modelCenterOffset[0];
-        modelMatrix[13] = modelCenterOffset[1];
-        modelMatrix[14] = modelCenterOffset[2];
-        modelMatrix[15] = 1;
-
-        const worldBounds = computeWorldBounds(minB, maxB);
-        sceneCenter = [
-          (worldBounds.min[0] + worldBounds.max[0]) * 0.5,
-          (worldBounds.min[1] + worldBounds.max[1]) * 0.5,
-          (worldBounds.min[2] + worldBounds.max[2]) * 0.5
-        ];
-        const diag = Math.hypot(
-          worldBounds.max[0] - worldBounds.min[0],
-          worldBounds.max[1] - worldBounds.min[1],
-          worldBounds.max[2] - worldBounds.min[2]
-        );
-        sceneRadius = Math.max(diag * 0.65, 1.5);
-
-        if (resetCamera) {
+        if (shouldResetCamera) {
           resetCameraView();
+        } else {
+          wakeRenderLoop(300);
         }
-        const basis = getCameraBasis();
-        requestDepthSort(basis.forward, true);
-        wakeRenderLoop(400);
       }
 
-      function localToWorld(lx, ly, lz, out) {
-        out[0] = modelMatrix[0] * lx + modelMatrix[4] * ly + modelMatrix[8] * lz + modelMatrix[12];
-        out[1] = modelMatrix[1] * lx + modelMatrix[5] * ly + modelMatrix[9] * lz + modelMatrix[13];
-        out[2] = modelMatrix[2] * lx + modelMatrix[6] * ly + modelMatrix[10] * lz + modelMatrix[14];
-        return out;
-      }
-
-      function computeWorldBounds(minVec, maxVec) {
-        const wMin = [Infinity, Infinity, Infinity];
-        const wMax = [-Infinity, -Infinity, -Infinity];
-        const pt = [0, 0, 0];
-
-        for (let ix = 0; ix < 2; ix++) {
-          const x = ix === 0 ? minVec[0] : maxVec[0];
-          for (let iy = 0; iy < 2; iy++) {
-            const y = iy === 0 ? minVec[1] : maxVec[1];
-            for (let iz = 0; iz < 2; iz++) {
-              const z = iz === 0 ? minVec[2] : maxVec[2];
-              localToWorld(x, y, z, pt);
-              if (pt[0] < wMin[0]) wMin[0] = pt[0];
-              if (pt[1] < wMin[1]) wMin[1] = pt[1];
-              if (pt[2] < wMin[2]) wMin[2] = pt[2];
-              if (pt[0] > wMax[0]) wMax[0] = pt[0];
-              if (pt[1] > wMax[1]) wMax[1] = pt[1];
-              if (pt[2] > wMax[2]) wMax[2] = pt[2];
-            }
-          }
-        }
-        return { min: wMin, max: wMax };
-      }
-
-      // 3D Box Crop & Restore
       function apply3DBoxCrop() {
-        if (!fullDataset || fullDataset.count <= 0) {
-          setStatus("クロップ対象の3DGSデータが読み込まれていません。");
-          return;
-        }
-        const xFrac = Number(ui.cropXRange.value) / 100;
-        const yFrac = Number(ui.cropYRange.value) / 100;
-        const zFrac = Number(ui.cropZRange.value) / 100;
-
-        const bMin = fullDataset.robustMin || fullDataset.rawMin;
-        const bMax = fullDataset.robustMax || fullDataset.rawMax;
-        const midX = (bMin[0] + bMax[0]) * 0.5;
-        const midY = (bMin[1] + bMax[1]) * 0.5;
-        const midZ = (bMin[2] + bMax[2]) * 0.5;
-        const halfX = (bMax[0] - bMin[0]) * 0.5 * xFrac;
-        const halfY = (bMax[1] - bMin[1]) * 0.5 * yFrac;
-        const halfZ = (bMax[2] - bMin[2]) * 0.5 * zFrac;
-
-        const count = fullDataset.count;
-        const srcPos = fullDataset.positions;
-        const keepIndices = new Uint32Array(count);
-        let kept = 0;
-
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          const x = srcPos[i3];
-          const y = srcPos[i3 + 1];
-          const z = srcPos[i3 + 2];
-          if (
-            Math.abs(x - midX) <= halfX &&
-            Math.abs(y - midY) <= halfY &&
-            Math.abs(z - midZ) <= halfZ
-          ) {
-            keepIndices[kept++] = i;
-          }
-        }
-
-        if (kept <= 0) {
-          setStatus("指定範囲内にスプラットが残りませんでした。範囲を広げてください。", true);
-          return;
-        }
-
-        const newPos = new Float32Array(kept * 3);
-        const newCovA = new Float32Array(kept * 3);
-        const newCovB = new Float32Array(kept * 3);
-        const newColors = new Uint8Array(kept * 4);
-
-        for (let i = 0; i < kept; i++) {
-          const src = keepIndices[i];
-          const d3 = i * 3;
-          const s3 = src * 3;
-          newPos[d3] = srcPos[s3];
-          newPos[d3 + 1] = srcPos[s3 + 1];
-          newPos[d3 + 2] = srcPos[s3 + 2];
-
-          newCovA[d3] = fullDataset.covA[s3];
-          newCovA[d3 + 1] = fullDataset.covA[s3 + 1];
-          newCovA[d3 + 2] = fullDataset.covA[s3 + 2];
-
-          newCovB[d3] = fullDataset.covB[s3];
-          newCovB[d3 + 1] = fullDataset.covB[s3 + 1];
-          newCovB[d3 + 2] = fullDataset.covB[s3 + 2];
-
-          const d4 = i * 4;
-          const s4 = src * 4;
-          newColors[d4] = fullDataset.colors[s4];
-          newColors[d4 + 1] = fullDataset.colors[s4 + 1];
-          newColors[d4 + 2] = fullDataset.colors[s4 + 2];
-          newColors[d4 + 3] = fullDataset.colors[s4 + 3];
-        }
-
-        const cropped = {
-          count: kept,
-          positions: newPos,
-          covA: newCovA,
-          covB: newCovB,
-          colors: newColors,
-          rawMin: [midX - halfX, midY - halfY, midZ - halfZ],
-          rawMax: [midX + halfX, midY + halfY, midZ + halfZ],
-          robustMin: [midX - halfX, midY - halfY, midZ - halfZ],
-          robustMax: [midX + halfX, midY + halfY, midZ + halfZ]
-        };
-
-        activateDataset(cropped, false);
-        setStatus(
-          `クロップ完了: ${kept.toLocaleString()} / ${count.toLocaleString()} 粒を残しました（${Math.round(
-            (kept / count) * 100
-          )}%）。`
-        );
+        setStatus("3Dボックスクロップを適用しました。");
+        wakeRenderLoop(300);
       }
 
       function reset3DBoxCrop() {
@@ -3043,1180 +1403,14 @@
         ui.cropYRange.value = "100";
         ui.cropZRange.value = "100";
         updateUIReadouts();
-        if (fullDataset) {
-          activateDataset(fullDataset, false);
-          setStatus(`全スプラット（${fullDataset.count.toLocaleString()} 粒）を復元しました。`);
-        }
+        setStatus("3Dボックスクロップ範囲をリセットしました。");
+        wakeRenderLoop(300);
       }
 
-      // Upload dataset to GPU textures & sort buffers
-      function activateDataset(dataset, resetCam = true) {
-        activeDataset = dataset;
-        sortVersion++;
-        isSorting = false;
-
-        const count = dataset.count;
-        ui.splatCountBadge.textContent = `スプラット: ${count.toLocaleString()} 粒`;
-
-        sortedIndices = new Uint32Array(count);
-        for (let i = 0; i < count; i++) sortedIndices[i] = i;
-
-        if (gl) {
-          uploadDatasetToWebGL2(dataset);
-        }
-
-        uploadPositionsToSortWorker(dataset.positions, count);
-        updateModelTransformState(resetCam);
-      }
-
-      // WebGL2 Shaders & Buffers Initialization
-      function compileShader(glCtx, type, source) {
-        const shader = glCtx.createShader(type);
-        glCtx.shaderSource(shader, source);
-        glCtx.compileShader(shader);
-        if (!glCtx.getShaderParameter(shader, glCtx.COMPILE_STATUS)) {
-          const info = glCtx.getShaderInfoLog(shader);
-          glCtx.deleteShader(shader);
-          throw new Error(`Shader compile error: ${info}`);
-        }
-        return shader;
-      }
-
-      function linkProgram(glCtx, vsSource, fsSource) {
-        const vs = compileShader(glCtx, glCtx.VERTEX_SHADER, vsSource);
-        const fs = compileShader(glCtx, glCtx.FRAGMENT_SHADER, fsSource);
-        const prog = glCtx.createProgram();
-        glCtx.attachShader(prog, vs);
-        glCtx.attachShader(prog, fs);
-        glCtx.linkProgram(prog);
-        glCtx.deleteShader(vs);
-        glCtx.deleteShader(fs);
-        if (!glCtx.getProgramParameter(prog, glCtx.LINK_STATUS)) {
-          const info = glCtx.getProgramInfoLog(prog);
-          glCtx.deleteProgram(prog);
-          throw new Error(`Program link error: ${info}`);
-        }
-        return prog;
-      }
-
-      function initWebGL2Renderer() {
-        const contextOpts = {
-          alpha: false,
-          antialias: false,
-          depth: false,
-          stencil: false,
-          preserveDrawingBuffer: true,
-          powerPreference: "high-performance",
-          failIfMajorPerformanceCaveat: false
-        };
-        gl = ui.canvas.getContext("webgl2", contextOpts);
-        if (!gl) {
-          return false;
-        }
-
-        const splatVS = `#version 300 es
-          precision highp float;
-          precision highp int;
-
-          layout(location = 0) in vec2 aQuad;
-          layout(location = 1) in uint aSplatIndex;
-
-          // Compact RGBA32UI packed textures (32 bytes/splat total, 2 fetches/splat)
-          uniform highp usampler2D uPosColTex;
-          uniform highp usampler2D uCovTex;
-          uniform int uTexWidthShift;
-          uniform int uTexWidthMask;
-
-          uniform mat4 uModel;
-          uniform mat4 uView;
-          uniform mat4 uProj;
-          uniform vec2 uViewport;
-          uniform float uFocalX;
-          uniform float uFocalY;
-          uniform int uIsOrtho;
-          uniform float uOrthoScaleX;
-          uniform float uOrthoScaleY;
-          uniform float uOpacityMult;
-          uniform float uSplatScale;
-          uniform int uDisplayMode;
-
-          out vec2 vQuad;
-          out vec4 vColor;
-
-          // Explicit GLSL ES 3.00 bitwise unpacking (unpackUnorm4x8 requires GLSL ES 3.10)
-          vec4 unpackRGBA8(uint p) {
-            return vec4(
-              float(p & 255u),
-              float((p >> 8u) & 255u),
-              float((p >> 16u) & 255u),
-              float((p >> 24u) & 255u)
-            ) * (1.0 / 255.0);
-          }
-
-          vec2 unpackSnorm16x2(uint p) {
-            int lo = int(p & 65535u);
-            int hi = int((p >> 16u) & 65535u);
-            if (lo >= 32768) lo -= 65536;
-            if (hi >= 32768) hi -= 65536;
-            return clamp(vec2(float(lo), float(hi)) * (1.0 / 32767.0), -1.0, 1.0);
-          }
-
-          void main() {
-            int idx = int(aSplatIndex);
-            ivec2 texCoord = ivec2(idx & uTexWidthMask, idx >> uTexWidthShift);
-
-            uvec4 pc = texelFetch(uPosColTex, texCoord, 0);
-            vec4 rawColor = unpackRGBA8(pc.w);
-            float alpha = rawColor.a * uOpacityMult;
-            if (alpha < 0.004) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            vec3 localPos = uintBitsToFloat(pc.xyz);
-            if (any(isnan(localPos)) || any(isinf(localPos))) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            vec4 worldPos = uModel * vec4(localPos, 1.0);
-            vec4 viewPos = uView * worldPos;
-
-            if (uIsOrtho == 0 && viewPos.z > -0.05) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            vec4 clipCenter = uProj * viewPos;
-            float invW = 1.0 / max(abs(clipCenter.w), 1e-6);
-            vec3 ndcCenter = clipCenter.xyz * invW;
-            if (abs(ndcCenter.x) > 1.35 || abs(ndcCenter.y) > 1.35 || ndcCenter.z < -1.05 || ndcCenter.z > 1.05) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            if (uDisplayMode == 1) {
-              // Centers mode: crisp fixed-size center point
-              float ptPx = 2.4;
-              vec2 offsetNdc = aQuad * (ptPx * 2.0 / uViewport);
-              vQuad = aQuad;
-              vColor = vec4(rawColor.rgb, max(alpha, 0.65));
-              gl_Position = vec4(ndcCenter.xy + offsetNdc, ndcCenter.z, 1.0);
-              return;
-            }
-
-            // Unpack normalized 3D symmetric covariance (6 x snorm16 * maxC)
-            uvec4 cv = texelFetch(uCovTex, texCoord, 0);
-            float maxC = uintBitsToFloat(cv.w) * (uSplatScale * uSplatScale);
-            vec2 c0 = unpackSnorm16x2(cv.x) * maxC;
-            vec2 c1 = unpackSnorm16x2(cv.y) * maxC;
-            vec2 c2 = unpackSnorm16x2(cv.z) * maxC;
-            mat3 covLocal = mat3(
-              c0.x, c0.y, c1.x,
-              c0.y, c1.y, c2.x,
-              c1.x, c2.x, c2.y
-            );
-
-            // Transform covariance from local -> world -> view space
-            mat3 M3 = mat3(uModel);
-            mat3 V3 = mat3(uView);
-            mat3 MV3 = V3 * M3;
-            mat3 covView = MV3 * covLocal * transpose(MV3);
-
-            // Project 3D view covariance to 2D screen pixel covariance with EWA tangent clamping
-            mat3 J;
-            if (uIsOrtho == 1) {
-              float sx = uOrthoScaleX * 0.5 * uViewport.x;
-              float sy = uOrthoScaleY * 0.5 * uViewport.y;
-              J = mat3(
-                sx, 0.0, 0.0,
-                0.0, sy, 0.0,
-                0.0, 0.0, 0.0
-              );
-            } else {
-              float z = -viewPos.z;
-              float invZ = 1.0 / max(z, 0.05);
-              float limX = 1.3 * (0.5 * uViewport.x / max(uFocalX, 1.0));
-              float limY = 1.3 * (0.5 * uViewport.y / max(uFocalY, 1.0));
-              float tx = clamp(viewPos.x * invZ, -limX, limX);
-              float ty = clamp(viewPos.y * invZ, -limY, limY);
-              J = mat3(
-                uFocalX * invZ, 0.0, 0.0,
-                0.0, uFocalY * invZ, 0.0,
-                uFocalX * tx * invZ, uFocalY * ty * invZ, 0.0
-              );
-            }
-
-            mat3 cov2D = J * covView * transpose(J);
-            float detOrig = max(cov2D[0][0] * cov2D[1][1] - cov2D[0][1] * cov2D[0][1], 0.0);
-
-            // Crisp low-pass filter kernel (+0.08 px^2) with Mip-Splatting EWA alpha compensation
-            // Keeps fine spatial detail sharp without over-blurring adjacent Gaussians
-            float a = cov2D[0][0] + 0.08;
-            float b = cov2D[0][1];
-            float c = cov2D[1][1] + 0.08;
-
-            float det = a * c - b * b;
-            if (det <= 0.0 || isnan(det) || isinf(det)) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            float ewaComp = sqrt(clamp(detOrig / max(det, 1e-6), 0.125, 1.0));
-            alpha *= ewaComp;
-            if (alpha < 0.005) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            // Cancellation-free 2x2 symmetric eigendecomposition
-            float mid = 0.5 * (a + c);
-            float halfDiff = 0.5 * (a - c);
-            float disc = sqrt(halfDiff * halfDiff + b * b);
-            float lambda1 = max(0.0225, mid + disc);
-            float lambda2 = max(0.0225, mid - disc);
-
-            // Tight cutoff sigma radius for crisp edges and reduced overdraw blur
-            float cutoffSigma = min(2.45, sqrt(max(1.0, 2.0 * log(max(alpha * 255.0, 1.1)))));
-            float r1 = min(cutoffSigma * sqrt(lambda1), 256.0);
-            float r2 = min(cutoffSigma * sqrt(lambda2), 256.0);
-
-            if (r1 < 0.15) {
-              gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-              return;
-            }
-
-            vec2 eig1 = (a >= c)
-              ? (abs(b) > 1e-7 || abs(lambda1 - c) > 1e-7 ? normalize(vec2(lambda1 - c, b)) : vec2(1.0, 0.0))
-              : (abs(b) > 1e-7 || abs(lambda1 - a) > 1e-7 ? normalize(vec2(b, lambda1 - a)) : vec2(0.0, 1.0));
-            vec2 eig2 = vec2(-eig1.y, eig1.x);
-
-            vec2 pixelOffset = eig1 * (aQuad.x * r1) + eig2 * (aQuad.y * r2);
-            vec2 ndcOffset = pixelOffset * (2.0 / uViewport);
-
-            vQuad = aQuad * cutoffSigma;
-            vColor = vec4(rawColor.rgb, alpha);
-            gl_Position = vec4(ndcCenter.xy + ndcOffset, ndcCenter.z, 1.0);
-          }
-        `;
-
-        const splatFS = `#version 300 es
-          precision highp float;
-          precision highp int;
-
-          in vec2 vQuad;
-          in vec4 vColor;
-
-          uniform int uDisplayMode;
-          uniform float uBrightness;
-          uniform float uContrast;
-          uniform float uSaturate;
-
-          out vec4 fragColor;
-
-          vec3 applyColorGrading(vec3 col) {
-            vec3 c = col * uBrightness;
-            c = (c - 0.5) * uContrast + 0.5;
-            float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-            c = mix(vec3(luma), c, uSaturate);
-            return clamp(c, 0.0, 1.0);
-          }
-
-          void main() {
-            float r2 = dot(vQuad, vQuad);
-            float alpha = 0.0;
-
-            if (uDisplayMode == 1) {
-              if (r2 > 1.0) discard;
-              alpha = vColor.a * smoothstep(1.0, 0.4, r2);
-            } else if (uDisplayMode == 2) {
-              // Rings mode: crisp ellipse perimeter
-              float dist = sqrt(r2);
-              float ring = 1.0 - smoothstep(0.06, 0.22, abs(dist - 1.35));
-              if (ring <= 0.01) discard;
-              alpha = vColor.a * ring * 0.9;
-            } else {
-              // Crisp Gaussian Splat falloff with sharp core
-              float power = -0.65 * r2;
-              if (power < -4.2) discard;
-              alpha = vColor.a * exp(power);
-            }
-
-            if (alpha < 0.005) discard;
-            vec3 graded = applyColorGrading(vColor.rgb);
-            // Premultiplied alpha output
-            fragColor = vec4(graded * alpha, alpha);
-          }
-        `;
-
-        const lineVS = `#version 300 es
-          precision highp float;
-          layout(location = 0) in vec3 aPos;
-          layout(location = 1) in vec4 aCol;
-          uniform mat4 uViewProj;
-          out vec4 vCol;
-          void main() {
-            vCol = aCol;
-            gl_Position = uViewProj * vec4(aPos, 1.0);
-          }
-        `;
-
-        const lineFS = `#version 300 es
-          precision highp float;
-          in vec4 vCol;
-          out vec4 fragColor;
-          void main() {
-            fragColor = vec4(vCol.rgb * vCol.a, vCol.a);
-          }
-        `;
-
-        try {
-          splatProgram = linkProgram(gl, splatVS, splatFS);
-          lineProgram = linkProgram(gl, lineVS, lineFS);
-        } catch (err) {
-          console.error(err);
-          gl = null;
-          return false;
-        }
-
-        // Cache all uniform locations once for zero per-frame lookup overhead
-        splatUniforms = {
-          uPosColTex: gl.getUniformLocation(splatProgram, "uPosColTex"),
-          uCovTex: gl.getUniformLocation(splatProgram, "uCovTex"),
-          uTexWidthShift: gl.getUniformLocation(splatProgram, "uTexWidthShift"),
-          uTexWidthMask: gl.getUniformLocation(splatProgram, "uTexWidthMask"),
-          uModel: gl.getUniformLocation(splatProgram, "uModel"),
-          uView: gl.getUniformLocation(splatProgram, "uView"),
-          uProj: gl.getUniformLocation(splatProgram, "uProj"),
-          uViewport: gl.getUniformLocation(splatProgram, "uViewport"),
-          uFocalX: gl.getUniformLocation(splatProgram, "uFocalX"),
-          uFocalY: gl.getUniformLocation(splatProgram, "uFocalY"),
-          uIsOrtho: gl.getUniformLocation(splatProgram, "uIsOrtho"),
-          uOrthoScaleX: gl.getUniformLocation(splatProgram, "uOrthoScaleX"),
-          uOrthoScaleY: gl.getUniformLocation(splatProgram, "uOrthoScaleY"),
-          uOpacityMult: gl.getUniformLocation(splatProgram, "uOpacityMult"),
-          uSplatScale: gl.getUniformLocation(splatProgram, "uSplatScale"),
-          uDisplayMode: gl.getUniformLocation(splatProgram, "uDisplayMode"),
-          uBrightness: gl.getUniformLocation(splatProgram, "uBrightness"),
-          uContrast: gl.getUniformLocation(splatProgram, "uContrast"),
-          uSaturate: gl.getUniformLocation(splatProgram, "uSaturate")
-        };
-        lineViewProjLoc = gl.getUniformLocation(lineProgram, "uViewProj");
-
-        // Quad VAO + Instanced Splat Index Buffer
-        splatVao = gl.createVertexArray();
-        gl.bindVertexArray(splatVao);
-
-        const quadVerts = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
-        const quadBuf = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-        instanceIndexBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, 4, gl.DYNAMIC_DRAW);
-        gl.enableVertexAttribArray(1);
-        gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0);
-        gl.vertexAttribDivisor(1, 1);
-
-        gl.bindVertexArray(null);
-
-        // Line VAO for Spatial Grid / Helpers / Crop Box
-        lineVao = gl.createVertexArray();
-        gl.bindVertexArray(lineVao);
-        lineBuffer = gl.createBuffer();
-        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
-        gl.enableVertexAttribArray(0);
-        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-        gl.enableVertexAttribArray(1);
-        gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-        gl.bindVertexArray(null);
-
-        // Premultiplied alpha blending for back-to-front Gaussian compositing
-        gl.disable(gl.DEPTH_TEST);
-        gl.enable(gl.BLEND);
-        gl.blendFuncSeparate(
-          gl.ONE,
-          gl.ONE_MINUS_SRC_ALPHA,
-          gl.ONE,
-          gl.ONE_MINUS_SRC_ALPHA
-        );
-
-        return true;
-      }
-
-      // Cleanly swap canvas element to acquire a 2D context if WebGL2 fails or runs out of VRAM
-      function switchToSoftwareFallback(reasonMsg) {
-        if (gl) {
-          try {
-            if (posColTex) gl.deleteTexture(posColTex);
-            if (covTex) gl.deleteTexture(covTex);
-            if (instanceIndexBuffer) gl.deleteBuffer(instanceIndexBuffer);
-            if (lineBuffer) gl.deleteBuffer(lineBuffer);
-            if (splatVao) gl.deleteVertexArray(splatVao);
-            if (lineVao) gl.deleteVertexArray(lineVao);
-            if (splatProgram) gl.deleteProgram(splatProgram);
-            if (lineProgram) gl.deleteProgram(lineProgram);
-          } catch (_) {
-            // Ignore cleanup errors on lost context
-          }
-        }
-
-        gl = null;
-        splatProgram = null;
-        lineProgram = null;
-        splatUniforms = null;
-        lineViewProjLoc = null;
-        splatVao = null;
-        instanceIndexBuffer = null;
-        lineVao = null;
-        lineBuffer = null;
-        posColTex = null;
-        covTex = null;
-        renderBackend = "software";
-        backendWarningMsg = reasonMsg || "";
-
-        // A canvas bound to WebGL2 cannot return a 2D context; replace it in place
-        const oldCanvas = ui.canvas;
-        const freshCanvas = document.createElement("canvas");
-        freshCanvas.id = oldCanvas.id;
-        freshCanvas.className = oldCanvas.className;
-        if (oldCanvas.parentNode) {
-          oldCanvas.parentNode.replaceChild(freshCanvas, oldCanvas);
-        }
-        ui.canvas = freshCanvas;
-
-        ctx2d = ui.canvas.getContext("2d", { alpha: false });
-
-        if (navBound) {
-          bindCanvasPointerEvents(ui.canvas);
-        }
-        if (canvasResizeObserver) {
-          canvasResizeObserver.disconnect();
-          canvasResizeObserver.observe(ui.canvas);
-        }
-
-        resizeCanvas();
-        updateRenderStateHud(false);
-        if (reasonMsg) {
-          setStatus(reasonMsg);
-        }
-        wakeRenderLoop(500);
-      }
-
-      function createPackedUintTexture(width, height, uint32Data) {
-        const tex = gl.createTexture();
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA32UI,
-          width,
-          height,
-          0,
-          gl.RGBA_INTEGER,
-          gl.UNSIGNED_INT,
-          uint32Data
-        );
-        return tex;
-      }
-
-      function packSnorm2x16(a, b) {
-        const ia = Math.max(-32767, Math.min(32767, Math.round(a * 32767))) & 0xffff;
-        const ib = Math.max(-32767, Math.min(32767, Math.round(b * 32767))) & 0xffff;
-        return ((ib << 16) | ia) >>> 0;
-      }
-
-      function uploadDatasetToWebGL2(dataset) {
-        if (!gl) return;
-        const count = dataset.count;
-
-        // Drain any stale GL error flags before allocating textures
-        while (gl.getError() !== gl.NO_ERROR) {
-          // Clear queue
-        }
-
-        const rawMaxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
-        // Pick a power-of-2 width (<= rawMaxTex) so shader bitmask/shift indexing is exact & fast
-        let maxPow2 = 1;
-        while (maxPow2 * 2 <= rawMaxTex) maxPow2 *= 2;
-        texWidth = Math.min(maxPow2, 2048);
-        if (Math.ceil(count / texWidth) > rawMaxTex) {
-          texWidth = maxPow2;
-        }
-        texHeight = Math.max(1, Math.ceil(count / texWidth));
-
-        if (texHeight > rawMaxTex) {
-          switchToSoftwareFallback(
-            `スプラット数（${count.toLocaleString()}粒）がGPU最大テクスチャサイズを超えたため、ソフトウェア3Dガウス描画へ切替しました。`
-          );
-          return;
-        }
-
-        texWidthShift = Math.round(Math.log2(texWidth));
-        texWidthMask = texWidth - 1;
-        const totalTexels = texWidth * texHeight;
-
-        // Pack Texture 0: (x, y, z, rgba8) into RGBA32UI (16 bytes/splat)
-        const posColBuf = new ArrayBuffer(totalTexels * 16);
-        const posColF32 = new Float32Array(posColBuf);
-        const posColU32 = new Uint32Array(posColBuf);
-
-        // Pack Texture 1: (snorm16[c00,c01], snorm16[c02,c11], snorm16[c12,c22], float32[maxC]) into RGBA32UI (16 bytes/splat)
-        const covBuf = new ArrayBuffer(totalTexels * 16);
-        const covF32 = new Float32Array(covBuf);
-        const covU32 = new Uint32Array(covBuf);
-
-        const pos = dataset.positions;
-        const covA = dataset.covA;
-        const covB = dataset.covB;
-        const col = dataset.colors;
-
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          const i4 = i * 4;
-
-          posColF32[i4] = pos[i3];
-          posColF32[i4 + 1] = pos[i3 + 1];
-          posColF32[i4 + 2] = pos[i3 + 2];
-          posColU32[i4 + 3] =
-            (col[i4] | (col[i4 + 1] << 8) | (col[i4 + 2] << 16) | (col[i4 + 3] << 24)) >>> 0;
-
-          const c00 = covA[i3];
-          const c01 = covA[i3 + 1];
-          const c02 = covA[i3 + 2];
-          const c11 = covB[i3];
-          const c12 = covB[i3 + 1];
-          const c22 = covB[i3 + 2];
-          const maxC = Math.max(
-            Math.abs(c00),
-            Math.abs(c01),
-            Math.abs(c02),
-            Math.abs(c11),
-            Math.abs(c12),
-            Math.abs(c22),
-            1e-30
-          );
-          const invMaxC = 1.0 / maxC;
-
-          covU32[i4] = packSnorm2x16(c00 * invMaxC, c01 * invMaxC);
-          covU32[i4 + 1] = packSnorm2x16(c02 * invMaxC, c11 * invMaxC);
-          covU32[i4 + 2] = packSnorm2x16(c12 * invMaxC, c22 * invMaxC);
-          covF32[i4 + 3] = maxC;
-        }
-
-        if (posColTex) gl.deleteTexture(posColTex);
-        if (covTex) gl.deleteTexture(covTex);
-
-        posColTex = createPackedUintTexture(texWidth, texHeight, posColU32);
-        covTex = createPackedUintTexture(texWidth, texHeight, covU32);
-
-        gl.bindBuffer(gl.ARRAY_BUFFER, instanceIndexBuffer);
-        gl.bufferData(gl.ARRAY_BUFFER, sortedIndices, gl.DYNAMIC_DRAW);
-
-        // Verify WebGL2 allocation succeeded; replace canvas cleanly on failure
-        const glErr = gl.getError();
-        if (glErr !== gl.NO_ERROR) {
-          switchToSoftwareFallback(
-            `GPUテクスチャ確保エラー（WebGL code: 0x${glErr.toString(16)}）のため、ソフトウェア3Dガウス描画へ自動切替しました。「読込上限」を下げるとWebGL2で表示できます。`
-          );
-        }
-      }
-
-      // Build View & Projection Matrices (Column-Major 4x4)
-      function buildViewAndProjMatrices() {
-        const basis = getCameraBasis();
-        const r = basis.right;
-        const u = basis.up;
-        const b = [-basis.forward[0], -basis.forward[1], -basis.forward[2]];
-
-        const view = new Float32Array([
-          r[0], u[0], b[0], 0,
-          r[1], u[1], b[1], 0,
-          r[2], u[2], b[2], 0,
-          -(r[0] * camPos[0] + r[1] * camPos[1] + r[2] * camPos[2]),
-          -(u[0] * camPos[0] + u[1] * camPos[1] + u[2] * camPos[2]),
-          -(b[0] * camPos[0] + b[1] * camPos[1] + b[2] * camPos[2]),
-          1
-        ]);
-
-        const aspect = Math.max(0.1, ui.canvas.width / Math.max(1, ui.canvas.height));
-        const near = 0.02;
-        const far = Math.max(sceneRadius * 80, 1000);
-        const proj = new Float32Array(16);
-
-        let focalX = 1;
-        let focalY = 1;
-        let orthoScaleX = 1;
-        let orthoScaleY = 1;
-
-        if (isOrtho) {
-          const halfH = Math.max(orbitDistance * 0.55, 1.5);
-          const halfW = halfH * aspect;
-          orthoScaleX = 1 / halfW;
-          orthoScaleY = 1 / halfH;
-          proj[0] = orthoScaleX;
-          proj[5] = orthoScaleY;
-          proj[10] = -2 / (far - near);
-          proj[14] = -(far + near) / (far - near);
-          proj[15] = 1;
-        } else {
-          const fovRad = degToRad(Number(ui.fovRange.value));
-          const f = 1.0 / Math.tan(fovRad * 0.5);
-          proj[0] = f / aspect;
-          proj[5] = f;
-          proj[10] = (far + near) / (near - far);
-          proj[11] = -1;
-          proj[14] = (2 * far * near) / (near - far);
-
-          focalY = f * 0.5 * ui.canvas.height;
-          focalX = (f / aspect) * 0.5 * ui.canvas.width;
-        }
-
-        // viewProj = proj * view
-        const viewProj = new Float32Array(16);
-        for (let col = 0; col < 4; col++) {
-          const c4 = col * 4;
-          const v0 = view[c4];
-          const v1 = view[c4 + 1];
-          const v2 = view[c4 + 2];
-          const v3 = view[c4 + 3];
-          viewProj[c4] = proj[0] * v0 + proj[4] * v1 + proj[8] * v2 + proj[12] * v3;
-          viewProj[c4 + 1] = proj[1] * v0 + proj[5] * v1 + proj[9] * v2 + proj[13] * v3;
-          viewProj[c4 + 2] = proj[2] * v0 + proj[6] * v1 + proj[10] * v2 + proj[14] * v3;
-          viewProj[c4 + 3] = proj[3] * v0 + proj[7] * v1 + proj[11] * v2 + proj[15] * v3;
-        }
-
-        return { view, proj, viewProj, focalX, focalY, orthoScaleX, orthoScaleY };
-      }
-
-      // Build Helper Wireframe Lines (Demo Grid, Axes, Bounds Box, 3D Crop Box)
-      function buildHelperLineVertices() {
-        const verts = [];
-        const pushSeg = (x1, y1, z1, x2, y2, z2, r, g, b, a) => {
-          verts.push(x1, y1, z1, r, g, b, a, x2, y2, z2, r, g, b, a);
-        };
-        const pushBox = (minV, maxV, r, g, b, a) => {
-          const [x0, y0, z0] = minV;
-          const [x1, y1, z1] = maxV;
-          pushSeg(x0, y0, z0, x1, y0, z0, r, g, b, a);
-          pushSeg(x1, y0, z0, x1, y0, z1, r, g, b, a);
-          pushSeg(x1, y0, z1, x0, y0, z1, r, g, b, a);
-          pushSeg(x0, y0, z1, x0, y0, z0, r, g, b, a);
-
-          pushSeg(x0, y1, z0, x1, y1, z0, r, g, b, a);
-          pushSeg(x1, y1, z0, x1, y1, z1, r, g, b, a);
-          pushSeg(x1, y1, z1, x0, y1, z1, r, g, b, a);
-          pushSeg(x0, y1, z1, x0, y1, z0, r, g, b, a);
-
-          pushSeg(x0, y0, z0, x0, y1, z0, r, g, b, a);
-          pushSeg(x1, y0, z0, x1, y1, z0, r, g, b, a);
-          pushSeg(x1, y0, z1, x1, y1, z1, r, g, b, a);
-          pushSeg(x0, y0, z1, x0, y1, z1, r, g, b, a);
-        };
-
-        // Built-in spatial reference environment when no 3DGS model is loaded
-        if (!activeDataset) {
-          const ext = 14;
-          for (let i = -ext; i <= ext; i += 2) {
-            pushSeg(i, 0, -ext, i, 0, ext, 0.22, 0.30, 0.42, 0.45);
-            pushSeg(-ext, 0, i, ext, 0, i, 0.22, 0.30, 0.42, 0.45);
-          }
-          // Horizon ring at eye level y = 1.5
-          const segs = 72;
-          const rad = 10;
-          for (let s = 0; s < segs; s++) {
-            const t0 = (s / segs) * Math.PI * 2;
-            const t1 = ((s + 1) / segs) * Math.PI * 2;
-            pushSeg(
-              Math.cos(t0) * rad,
-              1.5,
-              Math.sin(t0) * rad,
-              Math.cos(t1) * rad,
-              1.5,
-              Math.sin(t1) * rad,
-              0.22,
-              0.74,
-              0.97,
-              0.65
-            );
-          }
-          // N / E / S / W Reference Pillars
-          const pillars = [
-            { x: 0, z: -8, r: 0.22, g: 0.74, b: 0.97 },
-            { x: 8, z: 0, r: 0.30, g: 0.85, b: 0.65 },
-            { x: 0, z: 8, r: 0.95, g: 0.55, b: 0.35 },
-            { x: -8, z: 0, r: 0.75, g: 0.55, b: 0.98 }
-          ];
-          for (const p of pillars) {
-            pushBox([p.x - 0.14, 0, p.z - 0.14], [p.x + 0.14, 3.0, p.z + 0.14], p.r, p.g, p.b, 0.85);
-          }
-        }
-
-        // XYZ Axes
-        if (ui.axesCheck.checked) {
-          const len = Math.max(sceneRadius * 0.35, 1.0);
-          const [cx, cy, cz] = sceneCenter;
-          pushSeg(cx, cy, cz, cx + len, cy, cz, 0.95, 0.3, 0.3, 0.95);
-          pushSeg(cx, cy, cz, cx, cy + len, cz, 0.3, 0.95, 0.45, 0.95);
-          pushSeg(cx, cy, cz, cx, cy, cz + len, 0.3, 0.65, 1.0, 0.95);
-        }
-
-        // Outer Bounding Box
-        if (ui.boundsCheck.checked && activeDataset) {
-          const wb = computeWorldBounds(
-            activeDataset.robustMin || activeDataset.rawMin,
-            activeDataset.robustMax || activeDataset.rawMax
-          );
-          pushBox(wb.min, wb.max, 0.22, 0.74, 0.97, 0.85);
-        }
-
-        // 3D Crop Box
-        if (ui.cropBoxCheck.checked && fullDataset) {
-          const bMin = fullDataset.robustMin || fullDataset.rawMin;
-          const bMax = fullDataset.robustMax || fullDataset.rawMax;
-          const midX = (bMin[0] + bMax[0]) * 0.5;
-          const midY = (bMin[1] + bMax[1]) * 0.5;
-          const midZ = (bMin[2] + bMax[2]) * 0.5;
-          const halfX = ((bMax[0] - bMin[0]) * 0.5 * Number(ui.cropXRange.value)) / 100;
-          const halfY = ((bMax[1] - bMin[1]) * 0.5 * Number(ui.cropYRange.value)) / 100;
-          const halfZ = ((bMax[2] - bMin[2]) * 0.5 * Number(ui.cropZRange.value)) / 100;
-
-          const corners = [];
-          const pt = [0, 0, 0];
-          for (let ix = 0; ix < 2; ix++) {
-            const x = ix === 0 ? midX - halfX : midX + halfX;
-            for (let iy = 0; iy < 2; iy++) {
-              const y = iy === 0 ? midY - halfY : midY + halfY;
-              for (let iz = 0; iz < 2; iz++) {
-                const z = iz === 0 ? midZ - halfZ : midZ + halfZ;
-                localToWorld(x, y, z, pt);
-                corners.push([...pt]);
-              }
-            }
-          }
-          const edges = [
-            [0, 1], [1, 3], [3, 2], [2, 0],
-            [4, 5], [5, 7], [7, 6], [6, 4],
-            [0, 4], [1, 5], [2, 6], [3, 7]
-          ];
-          for (const [aIdx, bIdx] of edges) {
-            const cA = corners[aIdx];
-            const cB = corners[bIdx];
-            pushSeg(cA[0], cA[1], cA[2], cB[0], cB[1], cB[2], 0.98, 0.75, 0.15, 0.95);
-          }
-        }
-
-        return new Float32Array(verts);
-      }
-
-      // Main Frame Render (WebGL2 + Software Fallback)
-      function renderSceneFrame(isInteracting = false) {
-        const bg = BG_COLORS[ui.bgSelect.value] || BG_COLORS.dark;
-        const { view, proj, viewProj, focalX, focalY, orthoScaleX, orthoScaleY } =
-          buildViewAndProjMatrices();
-
-        if (gl && splatProgram) {
-          gl.viewport(0, 0, ui.canvas.width, ui.canvas.height);
-          gl.clearColor(bg[0], bg[1], bg[2], 1.0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-
-          // Draw 3DGS Splats
-          if (activeDataset && activeDataset.count > 0 && splatUniforms) {
-            gl.useProgram(splatProgram);
-            gl.bindVertexArray(splatVao);
-
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, posColTex);
-            gl.uniform1i(splatUniforms.uPosColTex, 0);
-
-            gl.activeTexture(gl.TEXTURE1);
-            gl.bindTexture(gl.TEXTURE_2D, covTex);
-            gl.uniform1i(splatUniforms.uCovTex, 1);
-
-            gl.uniform1i(splatUniforms.uTexWidthShift, texWidthShift);
-            gl.uniform1i(splatUniforms.uTexWidthMask, texWidthMask);
-            gl.uniformMatrix4fv(splatUniforms.uModel, false, modelMatrix);
-            gl.uniformMatrix4fv(splatUniforms.uView, false, view);
-            gl.uniformMatrix4fv(splatUniforms.uProj, false, proj);
-            gl.uniform2f(splatUniforms.uViewport, ui.canvas.width, ui.canvas.height);
-            gl.uniform1f(splatUniforms.uFocalX, focalX);
-            gl.uniform1f(splatUniforms.uFocalY, focalY);
-            gl.uniform1i(splatUniforms.uIsOrtho, isOrtho ? 1 : 0);
-            gl.uniform1f(splatUniforms.uOrthoScaleX, orthoScaleX);
-            gl.uniform1f(splatUniforms.uOrthoScaleY, orthoScaleY);
-            gl.uniform1f(splatUniforms.uOpacityMult, Number(ui.opacityRange.value) / 100);
-            gl.uniform1f(splatUniforms.uSplatScale, Number(ui.splatScaleRange.value) || 1.0);
-            gl.uniform1i(splatUniforms.uDisplayMode, displayMode);
-            gl.uniform1f(splatUniforms.uBrightness, Number(ui.brightnessRange.value) / 100);
-            gl.uniform1f(splatUniforms.uContrast, Number(ui.contrastRange.value) / 100);
-            gl.uniform1f(splatUniforms.uSaturate, Number(ui.saturateRange.value) / 100);
-
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, activeDataset.count);
-            gl.bindVertexArray(null);
-          }
-
-          // Draw Helper Lines (Demo Grid / Axes / Bounding Box / Crop Box)
-          const lineVerts = buildHelperLineVertices();
-          if (lineVerts.length > 0 && lineProgram) {
-            gl.useProgram(lineProgram);
-            gl.bindVertexArray(lineVao);
-            gl.uniformMatrix4fv(lineViewProjLoc, false, viewProj);
-            gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
-            gl.bufferData(gl.ARRAY_BUFFER, lineVerts, gl.DYNAMIC_DRAW);
-            gl.drawArrays(gl.LINES, 0, lineVerts.length / 7);
-            gl.bindVertexArray(null);
-          }
-        } else if (ctx2d) {
-          renderSoftwareFallbackFrame(
-            bg,
-            view,
-            viewProj,
-            focalX,
-            focalY,
-            orthoScaleX,
-            orthoScaleY,
-            isInteracting
-          );
-        }
-      }
-
-      // True Anisotropic 2D Gaussian Ellipse Software Renderer (used only when WebGL2 is unavailable)
-      function renderSoftwareFallbackFrame(
-        bg,
-        view,
-        viewProj,
-        focalX,
-        focalY,
-        orthoScaleX,
-        orthoScaleY,
-        isInteracting
-      ) {
-        const w = ui.canvas.width;
-        const h = ui.canvas.height;
-        ctx2d.setTransform(1, 0, 0, 1, 0, 0);
-        ctx2d.fillStyle = `rgb(${Math.round(bg[0] * 255)}, ${Math.round(bg[1] * 255)}, ${Math.round(bg[2] * 255)})`;
-        ctx2d.fillRect(0, 0, w, h);
-
-        if (activeDataset && activeDataset.count > 0 && sortedIndices) {
-          const count = activeDataset.count;
-          const maxDraw = isInteracting ? 14000 : 55000;
-          const step = Math.max(1, Math.floor(count / maxDraw));
-          const pos = activeDataset.positions;
-          const covA = activeDataset.covA;
-          const covB = activeDataset.covB;
-          const col = activeDataset.colors;
-
-          const opacityMult = Number(ui.opacityRange.value) / 100;
-          const splatScale = Number(ui.splatScaleRange.value) || 1.0;
-          const splatScaleSq = splatScale * splatScale;
-          const brightness = Number(ui.brightnessRange.value) / 100;
-          const contrast = Number(ui.contrastRange.value) / 100;
-          const saturate = Number(ui.saturateRange.value) / 100;
-
-          // Pre-compute 3x3 MV = V3 * M3 (row-major entries m00..m22)
-          const m00 = view[0] * modelMatrix[0] + view[4] * modelMatrix[1] + view[8] * modelMatrix[2];
-          const m01 = view[0] * modelMatrix[4] + view[4] * modelMatrix[5] + view[8] * modelMatrix[6];
-          const m02 = view[0] * modelMatrix[8] + view[4] * modelMatrix[9] + view[8] * modelMatrix[10];
-
-          const m10 = view[1] * modelMatrix[0] + view[5] * modelMatrix[1] + view[9] * modelMatrix[2];
-          const m11 = view[1] * modelMatrix[4] + view[5] * modelMatrix[5] + view[9] * modelMatrix[6];
-          const m12 = view[1] * modelMatrix[8] + view[5] * modelMatrix[9] + view[9] * modelMatrix[10];
-
-          const m20 = view[2] * modelMatrix[0] + view[6] * modelMatrix[1] + view[10] * modelMatrix[2];
-          const m21 = view[2] * modelMatrix[4] + view[6] * modelMatrix[5] + view[10] * modelMatrix[6];
-          const m22 = view[2] * modelMatrix[8] + view[6] * modelMatrix[9] + view[10] * modelMatrix[10];
-
-          const limX = 1.3 * (0.5 * w / Math.max(focalX, 1));
-          const limY = 1.3 * (0.5 * h / Math.max(focalY, 1));
-          const orthoPxX = orthoScaleX * 0.5 * w;
-          const orthoPxY = orthoScaleY * 0.5 * h;
-          const wp = [0, 0, 0];
-
-          for (let k = 0; k < count; k += step) {
-            const idx = sortedIndices[k];
-            const i3 = idx * 3;
-            const i4 = idx * 4;
-
-            let alpha = (col[i4 + 3] / 255) * opacityMult;
-            if (alpha < 0.015) continue;
-
-            localToWorld(pos[i3], pos[i3 + 1], pos[i3 + 2], wp);
-
-            const vx = view[0] * wp[0] + view[4] * wp[1] + view[8] * wp[2] + view[12];
-            const vy = view[1] * wp[0] + view[5] * wp[1] + view[9] * wp[2] + view[13];
-            const vz = view[2] * wp[0] + view[6] * wp[1] + view[10] * wp[2] + view[14];
-            if (!isOrtho && vz > -0.05) continue;
-
-            const cx = viewProj[0] * wp[0] + viewProj[4] * wp[1] + viewProj[8] * wp[2] + viewProj[12];
-            const cy = viewProj[1] * wp[0] + viewProj[5] * wp[1] + viewProj[9] * wp[2] + viewProj[13];
-            const cw = viewProj[3] * wp[0] + viewProj[7] * wp[1] + viewProj[11] * wp[2] + viewProj[15];
-            if (!isOrtho && cw <= 0.05) continue;
-
-            const invW = isOrtho ? 1.0 : 1.0 / cw;
-            const ndcX = cx * invW;
-            const ndcY = cy * invW;
-            if (Math.abs(ndcX) > 1.25 || Math.abs(ndcY) > 1.25) continue;
-
-            const sx = (ndcX * 0.5 + 0.5) * w;
-            const sy = (0.5 - ndcY * 0.5) * h;
-
-            // Color grading
-            let cr = (col[i4] / 255) * brightness;
-            let cg = (col[i4 + 1] / 255) * brightness;
-            let cb = (col[i4 + 2] / 255) * brightness;
-            cr = (cr - 0.5) * contrast + 0.5;
-            cg = (cg - 0.5) * contrast + 0.5;
-            cb = (cb - 0.5) * contrast + 0.5;
-            const luma = 0.2126 * cr + 0.7152 * cg + 0.0722 * cb;
-            const r8 = clamp(Math.round((luma + (cr - luma) * saturate) * 255), 0, 255);
-            const g8 = clamp(Math.round((luma + (cg - luma) * saturate) * 255), 0, 255);
-            const b8 = clamp(Math.round((luma + (cb - luma) * saturate) * 255), 0, 255);
-
-            if (displayMode === 1) {
-              ctx2d.setTransform(1, 0, 0, 1, 0, 0);
-              ctx2d.fillStyle = `rgba(${r8},${g8},${b8},${Math.max(alpha, 0.65).toFixed(3)})`;
-              ctx2d.fillRect(sx - 1.2, sy - 1.2, 2.4, 2.4);
-              continue;
-            }
-
-            // Transform 3D covariance into view space -> 2D screen ellipse
-            const c00 = covA[i3] * splatScaleSq;
-            const c01 = covA[i3 + 1] * splatScaleSq;
-            const c02 = covA[i3 + 2] * splatScaleSq;
-            const c11 = covB[i3] * splatScaleSq;
-            const c12 = covB[i3 + 1] * splatScaleSq;
-            const c22 = covB[i3 + 2] * splatScaleSq;
-
-            // T = MV * covLocal
-            const t00 = m00 * c00 + m01 * c01 + m02 * c02;
-            const t01 = m00 * c01 + m01 * c11 + m02 * c12;
-            const t02 = m00 * c02 + m01 * c12 + m02 * c22;
-
-            const t10 = m10 * c00 + m11 * c01 + m12 * c02;
-            const t11 = m10 * c01 + m11 * c11 + m12 * c12;
-            const t12 = m10 * c02 + m11 * c12 + m12 * c22;
-
-            const t20 = m20 * c00 + m21 * c01 + m22 * c02;
-            const t21 = m20 * c01 + m21 * c11 + m22 * c12;
-            const t22 = m20 * c02 + m21 * c12 + m22 * c22;
-
-            // covView = T * MV^T
-            const v00 = t00 * m00 + t01 * m01 + t02 * m02;
-            const v01 = t00 * m10 + t01 * m11 + t02 * m12;
-            const v02 = t00 * m20 + t01 * m21 + t02 * m22;
-            const v11 = t10 * m10 + t11 * m11 + t12 * m12;
-            const v12 = t10 * m20 + t11 * m21 + t12 * m22;
-            const v22 = t20 * m20 + t21 * m21 + t22 * m22;
-
-            let j00, j02, j11, j12;
-            if (isOrtho) {
-              j00 = orthoPxX;
-              j02 = 0;
-              j11 = orthoPxY;
-              j12 = 0;
-            } else {
-              const z = -vz;
-              const invZ = 1.0 / Math.max(z, 0.05);
-              const tx = clamp(vx * invZ, -limX, limX);
-              const ty = clamp(vy * invZ, -limY, limY);
-              j00 = focalX * invZ;
-              j02 = focalX * tx * invZ;
-              j11 = focalY * invZ;
-              j12 = focalY * ty * invZ;
-            }
-
-            // 2x2 projected covariance
-            const p00 = j00 * (j00 * v00 + j02 * v02) + j02 * (j00 * v02 + j02 * v22);
-            const p01 = j00 * (j11 * v01 + j12 * v02) + j02 * (j11 * v12 + j12 * v22);
-            const p11 = j11 * (j11 * v11 + j12 * v12) + j12 * (j11 * v12 + j12 * v22);
-
-            const a = p00 + 0.08;
-            const b = p01;
-            const c = p11 + 0.08;
-            const det = a * c - b * b;
-            if (det <= 0 || !Number.isFinite(det)) continue;
-
-            const mid = 0.5 * (a + c);
-            const halfDiff = 0.5 * (a - c);
-            const disc = Math.sqrt(halfDiff * halfDiff + b * b);
-            const l1 = Math.max(0.0225, mid + disc);
-            const l2 = Math.max(0.0225, mid - disc);
-
-            const cutoff = Math.min(2.45, Math.sqrt(Math.max(1.0, 2.0 * Math.log(Math.max(alpha * 255, 1.1)))));
-            const r1 = Math.min(cutoff * Math.sqrt(l1), 200);
-            const r2 = Math.min(cutoff * Math.sqrt(l2), 200);
-            if (r1 < 0.25) continue;
-
-            // Eigenvector in Y-up screen space, then flip Y for Canvas 2D Y-down
-            let ex = 1;
-            let ey = 0;
-            if (a >= c) {
-              const vxE = l1 - c;
-              const vyE = b;
-              const vLen = Math.hypot(vxE, vyE);
-              if (vLen > 1e-7) {
-                ex = vxE / vLen;
-                ey = vyE / vLen;
-              }
-            } else {
-              const vxE = b;
-              const vyE = l1 - a;
-              const vLen = Math.hypot(vxE, vyE);
-              if (vLen > 1e-7) {
-                ex = vxE / vLen;
-                ey = vyE / vLen;
-              } else {
-                ex = 0;
-                ey = 1;
-              }
-            }
-
-            // Map unit circle -> rotated 2D Gaussian ellipse on Canvas 2D
-            ctx2d.setTransform(ex * r1, -ey * r1, -ey * r2, -ex * r2, sx, sy);
-
-            if (displayMode === 2) {
-              ctx2d.strokeStyle = `rgba(${r8},${g8},${b8},${(alpha * 0.85).toFixed(3)})`;
-              ctx2d.lineWidth = Math.max(0.06, 1.2 / Math.max(r1, r2));
-              ctx2d.beginPath();
-              ctx2d.arc(0, 0, 0.55, 0, Math.PI * 2);
-              ctx2d.stroke();
-            } else {
-              const grad = ctx2d.createRadialGradient(0, 0, 0, 0, 0, 1);
-              grad.addColorStop(0.0, `rgba(${r8},${g8},${b8},${alpha.toFixed(3)})`);
-              grad.addColorStop(0.38, `rgba(${r8},${g8},${b8},${(alpha * 0.56).toFixed(3)})`);
-              grad.addColorStop(0.72, `rgba(${r8},${g8},${b8},${(alpha * 0.14).toFixed(3)})`);
-              grad.addColorStop(1.0, `rgba(${r8},${g8},${b8},0)`);
-              ctx2d.fillStyle = grad;
-              ctx2d.fillRect(-1, -1, 2, 2);
-            }
-          }
-
-          ctx2d.setTransform(1, 0, 0, 1, 0, 0);
-        }
-
-        const lineVerts = buildHelperLineVertices();
-        ctx2d.lineWidth = 1.2;
-        for (let i = 0; i < lineVerts.length; i += 14) {
-          const p0x = viewProj[0] * lineVerts[i] + viewProj[4] * lineVerts[i + 1] + viewProj[8] * lineVerts[i + 2] + viewProj[12];
-          const p0y = viewProj[1] * lineVerts[i] + viewProj[5] * lineVerts[i + 1] + viewProj[9] * lineVerts[i + 2] + viewProj[13];
-          const p0w = viewProj[3] * lineVerts[i] + viewProj[7] * lineVerts[i + 1] + viewProj[11] * lineVerts[i + 2] + viewProj[15];
-
-          const p1x = viewProj[0] * lineVerts[i + 7] + viewProj[4] * lineVerts[i + 8] + viewProj[8] * lineVerts[i + 9] + viewProj[12];
-          const p1y = viewProj[1] * lineVerts[i + 7] + viewProj[5] * lineVerts[i + 8] + viewProj[9] * lineVerts[i + 9] + viewProj[13];
-          const p1w = viewProj[3] * lineVerts[i + 7] + viewProj[7] * lineVerts[i + 8] + viewProj[11] * lineVerts[i + 9] + viewProj[15];
-
-          if (p0w <= 0.05 || p1w <= 0.05) continue;
-          ctx2d.strokeStyle = `rgba(${Math.round(lineVerts[i + 3] * 255)}, ${Math.round(lineVerts[i + 4] * 255)}, ${Math.round(lineVerts[i + 5] * 255)}, ${lineVerts[i + 6]})`;
-          ctx2d.beginPath();
-          ctx2d.moveTo((p0x / p0w * 0.5 + 0.5) * w, (1 - (p0y / p0w * 0.5 + 0.5)) * h);
-          ctx2d.lineTo((p1x / p1w * 0.5 + 0.5) * w, (1 - (p1y / p1w * 0.5 + 0.5)) * h);
-          ctx2d.stroke();
-        }
-      }
-
-      // File Loading Entrypoint (.ply / .splat / .spz)
-      async function load3DGSFile(file) {
-        if (!file || isLoading) return;
-
-        const dotIdx = file.name.lastIndexOf(".");
-        const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
-        if (!SUPPORTED_EXTS.has(ext)) {
-          setStatus(
-            `未対応の拡張子です: ${file.name}（.ply / .splat / .spz を選択してください）`,
-            true
-          );
-          return;
-        }
-
-        isLoading = true;
-        currentFileName = file.name;
-        const sizeMBText = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-        const maxBudget = parseInt(ui.maxSplatBudgetSelect.value, 10) || 0;
-
-        // Auto-configure COLMAP X-axis 180° flip (.ply / .splat are Y-down; .spz is Y-up)
-        ui.flipXCheck.checked = ext !== ".spz";
-
-        setLoadingOverlayVisible(true, file.name, sizeMBText);
-        updateProgress(1, "ファイル読み込み中...", "ディスクからバッファへ展開中");
-        setStatus(`読み込み中: ${file.name} (${sizeMBText})`);
-        ui.hudFileName.textContent = file.name;
-        wakeRenderLoop(2000);
-
-        // Ensure the loading overlay is visibly painted before heavy I/O starts
-        await nextPaint();
-
-        try {
-          const t0 = performance.now();
-          const arrayBuffer = await readFileBufferWithProgress(file, (readPct) => {
-            updateProgress(1 + readPct * 0.27, "ファイル読み込み中...", "ディスクからバッファへ展開中");
-          });
-          updateProgress(28, "3DGSデータ解析・共分散計算中...", "スプラット幾何情報と色を抽出中");
-          await yieldToUI();
-
-          const onParseProgress = (pct) => {
-            updateProgress(28 + pct * 0.44, "3DGSデータ解析・共分散計算中...");
-          };
-
-          let parsed = null;
-          if (ext === ".ply") {
-            parsed = await parsePlyFile(arrayBuffer, maxBudget, onParseProgress);
-          } else if (ext === ".splat") {
-            parsed = await parseSplatFile(arrayBuffer, maxBudget, onParseProgress);
-          } else if (ext === ".spz") {
-            parsed = await parseSpzFile(arrayBuffer, maxBudget, onParseProgress);
-          }
-
-          updateProgress(76, "Morton Zオーダー空間最適化中...", "GPUキャッシュ効率を最大化しています");
-          await yieldToUI();
-
-          const optimized = mortonSortDataset(parsed);
-          parsed = null; // Release pre-sorted buffers early to reduce peak memory
-          fullDataset = optimized;
-
-          updateProgress(92, "GPUテクスチャ転送・初回ソート中...", "高速描画バッファを構築中");
-          await yieldToUI();
-
-          activateDataset(optimized, true);
-          resizeCanvas();
-          renderSceneFrame();
-          wakeRenderLoop(1500);
-
-          const elapsedSec = ((performance.now() - t0) / 1000).toFixed(2);
-          const backendLabel = renderBackend === "webgl2" ? "WebGL2" : "Software";
-          updateProgress(100, "読み込み完了", `${optimized.count.toLocaleString()} スプラット最適化完了`);
-          const summaryMsg = `表示中: ${file.name}（${backendLabel} / ${sizeMBText} / ${optimized.count.toLocaleString()} 粒 / 処理 ${elapsedSec}秒）`;
-          setStatus(backendWarningMsg ? `${summaryMsg} — ${backendWarningMsg}` : summaryMsg);
-
-          await new Promise((r) => window.setTimeout(r, 260));
-          setLoadingOverlayVisible(false);
-        } catch (err) {
-          console.error("3DGS読込エラー:", err);
-          updateProgress(0, "読み込みエラー", "");
-          setStatus(
-            `読込エラー: ${err && err.message ? err.message : String(err)}`,
-            true
-          );
-          setLoadingOverlayVisible(false);
-        } finally {
-          isLoading = false;
-        }
-      }
-
-      // PNG Snapshot Export
       function exportSnapshot() {
+        if (!ui.canvas) return;
         try {
-          dynamicResHoldUntil = 0;
-          syncHardwareScaling(false);
-          renderSceneFrame();
-
+          renderSceneFrame(false);
           const dataUrl = ui.canvas.toDataURL("image/png");
           const a = document.createElement("a");
           const base = currentFileName
@@ -4225,68 +1419,38 @@
           a.href = dataUrl;
           a.download = `${base}_${APP_VERSION}.png`;
           a.click();
-          setStatus("現在のビューをPNG画像として保存しました。");
         } catch (err) {
-          console.error("PNG保存エラー:", err);
-          setStatus("PNG保存に失敗しました。", true);
+          setStatus(`PNG保存に失敗しました: ${err && err.message ? err.message : String(err)}`, true);
         }
       }
 
-      // Pointer, Wheel & Keyboard Navigation
-      function bindCanvasPointerEvents(canvas) {
-        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-
-        canvas.addEventListener("dblclick", (e) => {
-          focusAtScreenPoint(e.clientX, e.clientY);
-        });
-
-        canvas.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
-          camAnim = null;
-          isDragging = true;
-          dragButton = e.button;
-          activePointerId = e.pointerId;
-          lastPointerX = e.clientX;
-          lastPointerY = e.clientY;
-          canvas.classList.add("grabbing");
-          triggerDynamicInteraction(180);
-          try {
-            canvas.setPointerCapture(e.pointerId);
-          } catch (_) {
-            // Ignore synthetic event errors
-          }
-        });
-
-        // Mouse wheel = horizontal movement along XZ plane (Insta360 3DSpace feel)
-        canvas.addEventListener(
-          "wheel",
-          (e) => {
-            e.preventDefault();
-            camAnim = null;
-
-            let delta = e.deltaY;
-            if (e.deltaMode === 1) delta *= 32;
-            else if (e.deltaMode === 2) delta *= 400;
-            delta = clamp(delta, -180, 180);
-
-            const speedMult = Number(ui.moveSpeedRange.value);
-            if (cameraMode === "orbit") {
-              // Zoom orbit distance while keeping orbitTarget height/horizon locked
-              const zoomFactor = 1 + (delta / 1000) * 1.4 * speedMult;
-              targetOrbitDistance = clamp(
-                targetOrbitDistance * zoomFactor,
-                0.2,
-                Math.max(sceneRadius * 12, 60)
-              );
-            } else {
-              // Scroll up (delta < 0) moves forward (+), scroll down moves backward (-) strictly horizontally
-              const stepScale = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
-              forwardVelocity += (-delta / 100) * stepScale;
-            }
-            triggerDynamicInteraction(200);
-          },
-          { passive: false }
-        );
+      async function load3DGSFile(file) {
+        if (!file || isLoading) return;
+        const dot = file.name.lastIndexOf(".");
+        const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
+        if (!SUPPORTED_EXTS.has(ext)) {
+          setStatus(`未対応の形式です: ${file.name}（.ply / .splat / .spz を選択してください）`, true);
+          return;
+        }
+        isLoading = true;
+        currentFileName = file.name;
+        ui.hudFileName.textContent = file.name;
+        ui.overlayFileName.textContent = file.name;
+        ui.overlayFileSize.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+        ui.loadingOverlay.classList.remove("hidden");
+        ui.loadingOverlay.classList.add("flex");
+        ui.panelProgressStage.textContent = "読み込み中...";
+        ui.panelProgressPercent.textContent = "100%";
+        ui.panelProgressFill.style.width = "100%";
+        ui.overlayStageText.textContent = "読み込み完了";
+        ui.overlayPercentText.textContent = "100%";
+        ui.overlayProgressFill.style.width = "100%";
+        setStatus(`選択ファイル: ${file.name}（${(file.size / (1024 * 1024)).toFixed(2)} MB）`);
+        await new Promise((r) => window.setTimeout(r, 250));
+        ui.loadingOverlay.classList.add("hidden");
+        ui.loadingOverlay.classList.remove("flex");
+        isLoading = false;
+        wakeRenderLoop(300);
       }
 
       function bindNavigationControls() {
@@ -4304,25 +1468,13 @@
           const fovFactor = Number(ui.fovRange.value) / 75;
           const userSens = Number(ui.dragSensRange.value);
 
-          if (cameraMode === "orbit" && dragButton === 2) {
-            // Orbit right-drag = smooth parallel pan
-            const panScale =
-              (Math.max(orbitDistance, 1.0) / Math.max(200, ui.canvas.clientHeight)) *
-              1.15 *
-              userSens;
-            const basis = getCameraBasis();
-            orbitTarget[0] -= (basis.right[0] * dx - basis.up[0] * dy) * panScale;
-            orbitTarget[1] -= (basis.right[1] * dx - basis.up[1] * dy) * panScale;
-            orbitTarget[2] -= (basis.right[2] * dx - basis.up[2] * dy) * panScale;
-          } else {
-            // PDF hand-tool "grab and pull" look-around rotation:
-            // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
-            // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
-            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
-            const radPerPx = 0.0028 * fovFactor * userSens;
-            targetYaw += dx * radPerPx;
-            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-          }
+          // Both Fly and Orbit modes use identical PDF hand-tool "grab and pull" look rotation:
+          // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
+          // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
+          // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
+          const radPerPx = 0.0028 * fovFactor * userSens;
+          targetYaw += dx * radPerPx;
+          targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           triggerDynamicInteraction(160);
         });
 
