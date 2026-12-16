@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.16-1709</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-0829</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.16-1709
+        v2026.12.17-0829
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.16-1709
+          v2026.12.17-0829
         </span>
       </div>
       <button
@@ -267,7 +267,7 @@
 
     <!-- Collapsible Panel Body -->
     <div id="panelBody" class="mt-3 space-y-3">
-      <!-- File & Export Section -->
+      <!-- File Loading & Basic Actions -->
       <section class="border-t border-white/10 pt-3">
         <div class="mb-2 flex items-center justify-between gap-2">
           <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -275,7 +275,7 @@
           </h2>
           <span
             id="splatCountBadge"
-            class="rounded bg-sky-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300 border border-sky-400/25 tabular-nums"
+            class="rounded-full bg-sky-400/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300 border border-sky-400/25 tabular-nums"
           >
             0 splats
           </span>
@@ -299,7 +299,7 @@
             <option value="1200000" selected>自動最適化（最大 120万粒）</option>
             <option value="500000">超高速（最大 50万粒）</option>
             <option value="2500000">高精細（最大 250万粒）</option>
-            <option value="0">無制限（全スプラット）</option>
+            <option value="0">無制限（全粒読込）</option>
           </select>
         </div>
 
@@ -344,6 +344,7 @@
           </button>
         </div>
 
+        <!-- Status Box -->
         <div
           id="statusBox"
           role="status"
@@ -354,75 +355,43 @@
         </div>
       </section>
 
-      <!-- SuperSplat-Inspired Inspector Tabs -->
-      <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1 border border-white/10" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          data-tab="camera"
-          class="inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
-        >
+      <!-- SuperSplat-style Inspector Tabs -->
+      <div class="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/35 p-1" role="tablist" aria-label="インスペクタータブ">
+        <button type="button" data-tab="camera" class="inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition">
           カメラ・視点
         </button>
-        <button
-          type="button"
-          role="tab"
-          data-tab="appearance"
-          class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
-        >
+        <button type="button" data-tab="display" class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition">
           表示・色調
         </button>
-        <button
-          type="button"
-          role="tab"
-          data-tab="crop"
-          class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition"
-        >
+        <button type="button" data-tab="crop" class="inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition">
           クロップ・補正
         </button>
       </div>
 
-      <!-- Tab 1: Camera & Bookmarks -->
+      <!-- Tab 1: Camera Mode, Sensitivity & Bookmarks -->
       <div id="tab-camera" class="inspector-tab-panel space-y-3">
         <section class="border-t border-white/10 pt-2.5">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              カメラモード（Vキー切替）
-            </h2>
-            <span class="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-              水平ロール固定
-            </span>
-          </div>
-          <div class="grid grid-cols-2 gap-1 rounded-xl bg-black/35 p-1 border border-white/10">
-            <button
-              type="button"
-              data-cam-mode="fly"
-              class="cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
-            >
-              Fly（空間内）
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            カメラモード（水平維持）
+          </h2>
+          <div class="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
+            <button type="button" data-cam-mode="fly" class="cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
+              Fly（空間移動）
             </button>
-            <button
-              type="button"
-              data-cam-mode="orbit"
-              class="cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
-            >
+            <button type="button" data-cam-mode="orbit" class="cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
               Orbit（周回）
             </button>
           </div>
-        </section>
 
-        <section class="border-t border-white/10 pt-2.5">
-          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            操作感度・移動速度
-          </h2>
-          <div class="space-y-2">
+          <div class="mt-2.5 space-y-2">
             <div class="flex items-center gap-2">
               <label for="dragSensRange" class="w-24 shrink-0 text-xs text-slate-300">ドラッグ感度</label>
               <input id="dragSensRange" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="dragSensVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
+
             <div class="flex items-center gap-2">
-              <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">移動速度</label>
+              <label for="moveSpeedRange" class="w-24 shrink-0 text-xs text-slate-300">ホイール移動速度</label>
               <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
@@ -437,43 +406,31 @@
             <button
               id="addBookmarkBtn"
               type="button"
-              class="rounded-lg border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300 hover:bg-sky-400/25 transition"
+              class="rounded-lg border border-sky-400/35 bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-400/25 active:scale-95 transition"
             >
-              + 現在視点保存
+              + 現在視点を保存
             </button>
           </div>
-          <div id="bookmarkList" class="flex flex-wrap gap-1.5">
+          <div id="bookmarkList" class="flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-black/30 p-2 min-h-[38px]">
             <span class="text-[11px] text-slate-400">登録済みの視点はありません</span>
           </div>
         </section>
       </div>
 
-      <!-- Tab 2: Display Modes, Color Grading & Performance -->
-      <div id="tab-appearance" class="inspector-tab-panel hidden space-y-3">
+      <!-- Tab 2: Display Mode, Color Grading & Performance -->
+      <div id="tab-display" class="inspector-tab-panel hidden space-y-3">
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            表示モード（SuperSplat準拠）
+            表示モード（Splats / Centers / Rings）
           </h2>
-          <div class="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1 border border-white/10">
-            <button
-              type="button"
-              data-display-mode="splats"
-              class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
-            >
+          <div class="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
+            <button type="button" data-display-mode="splats" class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
               Splats
             </button>
-            <button
-              type="button"
-              data-display-mode="centers"
-              class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
-            >
+            <button type="button" data-display-mode="centers" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
               Centers
             </button>
-            <button
-              type="button"
-              data-display-mode="rings"
-              class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition"
-            >
+            <button type="button" data-display-mode="rings" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
               Rings
             </button>
           </div>
@@ -482,145 +439,156 @@
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              色調・スプラット補正
+              色調・スプラット調整
             </h2>
             <button
               id="resetColorBtn"
               type="button"
-              class="text-[11px] font-medium text-sky-300 hover:underline"
+              class="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-white/20 transition"
             >
               初期化
             </button>
           </div>
+
           <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="splatScaleRange" class="w-24 shrink-0 text-xs text-slate-300">スプラット倍率</label>
               <input id="splatScaleRange" type="range" min="0.1" max="2.0" step="0.05" value="0.65" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="splatScaleVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
+              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="brightnessRange" class="w-24 shrink-0 text-xs text-slate-300">明るさ</label>
-              <input id="brightnessRange" type="range" min="40" max="180" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="brightnessVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+              <input id="brightnessRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="brightnessVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="contrastRange" class="w-24 shrink-0 text-xs text-slate-300">コントラスト</label>
-              <input id="contrastRange" type="range" min="40" max="180" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="contrastVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+              <input id="contrastRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="contrastVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="saturateRange" class="w-24 shrink-0 text-xs text-slate-300">彩度</label>
               <input id="saturateRange" type="range" min="0" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="saturateVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+              <span id="saturateVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="opacityRange" class="w-24 shrink-0 text-xs text-slate-300">不透明度</label>
               <input id="opacityRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="opacityVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+              <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
           </div>
         </section>
 
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            描画パフォーマンス最適化
+            描画パフォーマンス・背景
           </h2>
           <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="baseResScaleRange" class="w-24 shrink-0 text-xs text-slate-300">基準解像度倍率</label>
               <input id="baseResScaleRange" type="range" min="0.75" max="2.5" step="0.25" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="baseResScaleVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
+              <span id="baseResScaleVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">1.00x</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="dynamicBoostRange" class="w-24 shrink-0 text-xs text-slate-300">操作時縮小加算</label>
-              <input id="dynamicBoostRange" type="range" min="0.15" max="1.5" step="0.15" value="0.15" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="dynamicBoostVal" class="w-12 text-right font-mono text-xs text-slate-200 tabular-nums">+0.15x</span>
+              <input id="dynamicBoostRange" type="range" min="0.0" max="1.5" step="0.05" value="0.15" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="dynamicBoostVal" class="w-14 text-right font-mono text-xs text-slate-200 tabular-nums">+0.15x</span>
             </div>
+
             <div class="grid grid-cols-2 gap-1.5">
-              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-                <input id="dynamicResCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="dynamicResCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
                 <span>操作中動的解像度</span>
               </label>
-              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-                <input id="autoFpsGuardCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="autoFpsGuardCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
                 <span>自動FPS保護</span>
               </label>
-              <label class="col-span-2 flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-                <input id="idleSkipCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
-                <span>待機時の描画スキップ（省電力）</span>
+
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="idleSkipCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
+                <span>待機時描画スキップ</span>
+              </label>
+
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="axesCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+                <span>XYZ軸表示</span>
+              </label>
+
+              <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="boundsCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+                <span>外枠ボックス</span>
               </label>
             </div>
-          </div>
-        </section>
 
-        <section class="border-t border-white/10 pt-2.5">
-          <div class="grid grid-cols-2 gap-1.5">
-            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-              <input id="axesCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
-              <span>XYZ軸表示</span>
-            </label>
-            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-              <input id="boundsCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
-              <span>外枠ボックス</span>
-            </label>
-          </div>
-          <div class="mt-2 flex items-center gap-2">
-            <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
-            <select
-              id="bgSelect"
-              class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
-            >
-              <option value="dark" selected>ダーク（#0e1117）</option>
-              <option value="gray">ニュートラルグレー（#3a404a）</option>
-              <option value="light">ライト（#e8ecf2）</option>
-            </select>
+            <div class="flex items-center gap-2">
+              <label for="bgSelect" class="w-16 shrink-0 text-xs text-slate-300">背景色</label>
+              <select
+                id="bgSelect"
+                class="w-full rounded-xl border border-white/15 bg-slate-900/90 px-2.5 py-1.5 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+              >
+                <option value="dark" selected>ダーク（#0e1117）</option>
+                <option value="gray">ニュートラルグレー（#3a404a）</option>
+                <option value="light">ライト（#e8ecf2）</option>
+              </select>
+            </div>
           </div>
         </section>
       </div>
 
-      <!-- Tab 3: 3D Box Crop & Model Pose -->
+      <!-- Tab 3: 3D Box Crop & Model Leveling -->
       <div id="tab-crop" class="inspector-tab-panel hidden space-y-3">
         <section class="border-t border-white/10 pt-2.5">
           <div class="mb-2 flex items-center justify-between">
             <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               3Dボックスクロップ
             </h2>
-            <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-200">
-              <input id="cropBoxCheck" type="checkbox" class="h-3.5 w-3.5 rounded accent-sky-400" />
+            <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-200">
+              <input id="cropBoxCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
               <span>枠を表示</span>
             </label>
           </div>
+
           <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="cropXRange" class="w-20 shrink-0 text-xs text-slate-300">X 範囲</label>
               <input id="cropXRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="cropYRange" class="w-20 shrink-0 text-xs text-slate-300">Y 範囲</label>
               <input id="cropYRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="cropZRange" class="w-20 shrink-0 text-xs text-slate-300">Z 範囲</label>
               <input id="cropZRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="cropZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
           </div>
+
           <div class="mt-2.5 grid grid-cols-2 gap-1.5">
             <button
               id="applyCropBtn"
               type="button"
               class="rounded-xl bg-amber-400 px-2.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-300 active:scale-95 transition"
             >
-              枠外を削除
+              枠外を削除（軽量化）
             </button>
             <button
               id="resetCropBtn"
               type="button"
               class="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
             >
-              全スプラット復元
+              クロップ初期化
             </button>
           </div>
         </section>
@@ -629,38 +597,45 @@
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             モデル水平レベル・スケール補正
           </h2>
-          <div class="mb-2 grid grid-cols-2 gap-1.5">
-            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-              <input id="flipXCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
-              <span>COLMAP上下補正</span>
+
+          <div class="grid grid-cols-2 gap-2 mb-2">
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="flipXCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+              <span>上下反転（X 180°）</span>
             </label>
-            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-[11px] text-slate-200">
-              <input id="autoFitCheck" type="checkbox" checked class="h-3.5 w-3.5 rounded accent-sky-400" />
+
+            <label class="flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+              <input id="autoFitCheck" type="checkbox" checked class="h-4 w-4 rounded accent-sky-400" />
               <span>自動サイズ調整</span>
             </label>
           </div>
+
           <div class="space-y-2">
             <div class="flex items-center gap-2">
               <label for="rotXRange" class="w-20 shrink-0 text-xs text-slate-300">ピッチ (X)</label>
               <input id="rotXRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotXVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="rotYRange" class="w-20 shrink-0 text-xs text-slate-300">ヨー (Y)</label>
               <input id="rotYRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotYVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="rotZRange" class="w-20 shrink-0 text-xs text-slate-300">ロール (Z)</label>
               <input id="rotZRange" type="range" min="-180" max="180" step="1" value="0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="rotZVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0°</span>
             </div>
+
             <div class="flex items-center gap-2">
               <label for="scaleRange" class="w-20 shrink-0 text-xs text-slate-300">手動倍率</label>
               <input id="scaleRange" type="range" min="0.2" max="5.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="scaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
           </div>
+
           <button
             id="resetPoseBtn"
             type="button"
@@ -673,9 +648,9 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平固定）<br />
-        <span class="font-semibold text-slate-200">ホイール：</span>Flyは水平移動、Orbitは距離調整<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ V モード切替 ・ P 平行投影 ・ R リセット ・ Space パネル開閉
+        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平維持・VでFly/Orbit切替）<br />
+        <span class="font-semibold text-slate-200">ホイール / DblClick：</span>水平前進後退（Orbitはズーム）・ダブルクリックで注視点移動<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
       </footer>
     </div>
   </aside>
@@ -683,78 +658,42 @@
   <!-- Bottom Floating Pill Bar -->
   <nav
     id="bottomPillBar"
-    aria-label="カメラ・画角コントロールバー"
+    aria-label="カメラ・表示コントロールバー"
     class="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 w-[calc(100vw-28px)] max-w-5xl rounded-full px-3.5 py-2 text-xs"
   >
     <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-      <!-- Camera Mode Pills -->
-      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="カメラモード">
-        <button
-          type="button"
-          data-cam-mode="fly"
-          class="cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-        >
+      <!-- Fly / Orbit Quick Switch -->
+      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="カメラモード切替">
+        <button type="button" data-cam-mode="fly" class="cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
           Fly
         </button>
-        <button
-          type="button"
-          data-cam-mode="orbit"
-          class="cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
-        >
+        <button type="button" data-cam-mode="orbit" class="cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
           Orbit
         </button>
       </div>
 
-      <span class="hidden sm:inline-block h-4 w-px bg-white/15"></span>
-
-      <!-- Display Mode Pills -->
-      <div class="hidden md:flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="表示モード">
-        <button
-          type="button"
-          data-display-mode="splats"
-          class="display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-        >
+      <!-- Display Mode Quick Switch -->
+      <div class="hidden sm:flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="スプラット表示モード">
+        <button type="button" data-display-mode="splats" class="display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
           Splats
         </button>
-        <button
-          type="button"
-          data-display-mode="centers"
-          class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
-        >
+        <button type="button" data-display-mode="centers" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
           Centers
         </button>
-        <button
-          type="button"
-          data-display-mode="rings"
-          class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
-        >
+        <button type="button" data-display-mode="rings" class="display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
           Rings
         </button>
       </div>
 
-      <span class="hidden md:inline-block h-4 w-px bg-white/15"></span>
-
       <!-- FOV Preset Pills -->
-      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="画角プリセット">
-        <button
-          type="button"
-          data-fov="95"
-          class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
-        >
+      <div class="hidden lg:flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="画角プリセット">
+        <button type="button" data-fov="95" class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
           広角 95°
         </button>
-        <button
-          type="button"
-          data-fov="75"
-          class="fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-        >
+        <button type="button" data-fov="75" class="fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition">
           標準 75°
         </button>
-        <button
-          type="button"
-          data-fov="45"
-          class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition"
-        >
+        <button type="button" data-fov="45" class="fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition">
           望遠 45°
         </button>
       </div>
@@ -789,12 +728,11 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-16 17:09 JST)
-      const APP_VERSION = "v2026.12.16-1709";
-      const TARGET_SIZE = 8.0;
+      // Release Version based on issuance timestamp (2026-12-17 08:29 JST)
+      const APP_VERSION = "v2026.12.17-0829";
+
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
-
       const BG_COLORS = {
         dark: [14 / 255, 17 / 255, 23 / 255, 1.0],
         gray: [58 / 255, 64 / 255, 74 / 255, 1.0],
@@ -814,13 +752,12 @@
         overlayStageText: document.getElementById("overlayStageText"),
         overlayFileName: document.getElementById("overlayFileName"),
         overlayFileSize: document.getElementById("overlayFileSize"),
-        overlaySubDetail: document.getElementById("overlaySubDetail"),
         overlayPercentText: document.getElementById("overlayPercentText"),
         overlayProgressTrack: document.getElementById("overlayProgressTrack"),
         overlayProgressFill: document.getElementById("overlayProgressFill"),
         controlPanel: document.getElementById("controlPanel"),
-        panelAppVersion: document.getElementById("panelAppVersion"),
         togglePanelBtn: document.getElementById("togglePanelBtn"),
+        panelAppVersion: document.getElementById("panelAppVersion"),
         splatCountBadge: document.getElementById("splatCountBadge"),
         fileInput: document.getElementById("fileInput"),
         maxSplatBudgetSelect: document.getElementById("maxSplatBudgetSelect"),
@@ -829,22 +766,17 @@
         panelProgressTrack: document.getElementById("panelProgressTrack"),
         panelProgressFill: document.getElementById("panelProgressFill"),
         resetViewBtn: document.getElementById("resetViewBtn"),
+        bottomResetBtn: document.getElementById("bottomResetBtn"),
         snapshotBtn: document.getElementById("snapshotBtn"),
         statusBox: document.getElementById("statusBox"),
         addBookmarkBtn: document.getElementById("addBookmarkBtn"),
         bookmarkList: document.getElementById("bookmarkList"),
-        baseResScaleRange: document.getElementById("baseResScaleRange"),
-        baseResScaleVal: document.getElementById("baseResScaleVal"),
-        dynamicBoostRange: document.getElementById("dynamicBoostRange"),
-        dynamicBoostVal: document.getElementById("dynamicBoostVal"),
-        dynamicResCheck: document.getElementById("dynamicResCheck"),
-        autoFpsGuardCheck: document.getElementById("autoFpsGuardCheck"),
-        idleSkipCheck: document.getElementById("idleSkipCheck"),
         dragSensRange: document.getElementById("dragSensRange"),
         dragSensVal: document.getElementById("dragSensVal"),
         moveSpeedRange: document.getElementById("moveSpeedRange"),
         moveSpeedVal: document.getElementById("moveSpeedVal"),
-        resetColorBtn: document.getElementById("resetColorBtn"),
+        splatScaleRange: document.getElementById("splatScaleRange"),
+        splatScaleVal: document.getElementById("splatScaleVal"),
         brightnessRange: document.getElementById("brightnessRange"),
         brightnessVal: document.getElementById("brightnessVal"),
         contrastRange: document.getElementById("contrastRange"),
@@ -853,8 +785,14 @@
         saturateVal: document.getElementById("saturateVal"),
         opacityRange: document.getElementById("opacityRange"),
         opacityVal: document.getElementById("opacityVal"),
-        splatScaleRange: document.getElementById("splatScaleRange"),
-        splatScaleVal: document.getElementById("splatScaleVal"),
+        resetColorBtn: document.getElementById("resetColorBtn"),
+        baseResScaleRange: document.getElementById("baseResScaleRange"),
+        baseResScaleVal: document.getElementById("baseResScaleVal"),
+        dynamicBoostRange: document.getElementById("dynamicBoostRange"),
+        dynamicBoostVal: document.getElementById("dynamicBoostVal"),
+        dynamicResCheck: document.getElementById("dynamicResCheck"),
+        autoFpsGuardCheck: document.getElementById("autoFpsGuardCheck"),
+        idleSkipCheck: document.getElementById("idleSkipCheck"),
         axesCheck: document.getElementById("axesCheck"),
         boundsCheck: document.getElementById("boundsCheck"),
         bgSelect: document.getElementById("bgSelect"),
@@ -879,29 +817,30 @@
         scaleVal: document.getElementById("scaleVal"),
         resetPoseBtn: document.getElementById("resetPoseBtn"),
         fovRange: document.getElementById("fovRange"),
-        fovVal: document.getElementById("fovVal"),
-        bottomResetBtn: document.getElementById("bottomResetBtn")
+        fovVal: document.getElementById("fovVal")
       };
 
-      let renderBackend = "webgl2";
+      // Renderer, Camera & Scene State
       let gl = null;
-      let canvasResizeObserver = null;
+      let renderBackend = "webgl2";
       let navBound = false;
+      let canvasResizeObserver = null;
 
-      let cameraMode = "fly";
-      let displayMode = "splats";
+      let cameraMode = "fly"; // "fly" | "orbit"
+      let displayMode = "splats"; // "splats" | "centers" | "rings"
       let isOrthographic = false;
-      let camPos = [0, 1.5, 6];
-      let orbitTarget = [0, 1.5, 0];
-      let orbitDistance = 6.0;
-      let targetOrbitDistance = 6.0;
+
       let currentYaw = 0;
       let currentPitch = 0;
       let targetYaw = 0;
       let targetPitch = 0;
+
+      let camPos = [0, 1.5, 5.5];
+      let orbitTarget = [0, 1.4, 0];
+      let orbitDistance = 5.5;
+      let targetOrbitDistance = 5.5;
       let forwardVelocity = 0;
       let camAnim = null;
-      const bookmarks = [];
 
       let isDragging = false;
       let activePointerId = null;
@@ -912,93 +851,41 @@
       let dynamicResHoldUntil = 0;
       let idleRenderUntil = 0;
       let isRenderPaused = false;
-      let isLoading = false;
       let isSorting = false;
-      let currentProgress = 0;
+      let isLoading = false;
       let currentFileName = "";
-      let sceneCenter = [0, 1.5, 0];
-      let sceneRadius = 6.0;
+      let sceneCenter = [0, 1.4, 0];
+      let sceneRadius = 5.0;
 
       let fpsFrameCount = 0;
       let fpsLastSample = performance.now();
       let measuredFps = 60;
       let lowFpsStreak = 0;
-
+      let lastTelemetryText = "";
+      let lastRenderStateText = "";
+      const bookmarks = [];
       const pressedKeys = new Set();
-
-      function degToRad(deg) {
-        return (deg * Math.PI) / 180;
-      }
 
       function clamp(val, min, max) {
         return Math.max(min, Math.min(max, val));
       }
 
-      function wakeRenderLoop(graceMs = 350) {
-        idleRenderUntil = Math.max(idleRenderUntil, performance.now() + graceMs);
-      }
-
-      function triggerDynamicInteraction(holdMs = 160) {
-        const now = performance.now();
-        dynamicResHoldUntil = Math.max(dynamicResHoldUntil, now + holdMs);
-        idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 350);
-      }
-
       function setStatus(msg, isError = false) {
+        if (!ui.statusBox) return;
         ui.statusBox.textContent = msg;
         ui.statusBox.className = isError
           ? "mt-2 rounded-xl border border-rose-400/35 bg-rose-950/40 px-3 py-2 text-xs leading-relaxed text-rose-200 break-words"
           : "mt-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs leading-relaxed text-slate-300 break-words";
       }
 
-      function updateRenderStateHud(paused) {
-        const prefix = renderBackend === "webgl2" ? "WebGL2" : "Soft3D";
-        ui.hudRenderState.textContent = paused
-          ? `${prefix} 待機 (${appliedHardwareScale.toFixed(2)}x)`
-          : `${prefix} ${appliedHardwareScale.toFixed(2)}x`;
+      function wakeRenderLoop(graceMs = 400) {
+        idleRenderUntil = Math.max(idleRenderUntil, performance.now() + graceMs);
       }
 
-      function updateTelemetryHud() {
-        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
-        const normYaw = ((yawDeg + 540) % 360) - 180;
-        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
-        const fovDeg = Number(ui.fovRange.value);
-        const projLabel = isOrthographic ? "ORTHO" : `FOV ${fovDeg}°`;
-        ui.hudTelemetry.textContent = `${cameraMode.toUpperCase()} · Yaw ${normYaw}° / Pitch ${pitchDeg}° / ${projLabel}`;
-      }
-
-      function updateUIReadouts() {
-        ui.baseResScaleVal.textContent = `${Number(ui.baseResScaleRange.value).toFixed(2)}x`;
-        ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
-        ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
-        ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
-
-        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
-        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
-
-        ui.brightnessVal.textContent = `${ui.brightnessRange.value}%`;
-        ui.contrastVal.textContent = `${ui.contrastRange.value}%`;
-        ui.saturateVal.textContent = `${ui.saturateRange.value}%`;
-        ui.opacityVal.textContent = `${ui.opacityRange.value}%`;
-        ui.splatScaleVal.textContent = `${Number(ui.splatScaleRange.value).toFixed(2)}x`;
-
-        ui.cropXVal.textContent = `${ui.cropXRange.value}%`;
-        ui.cropYVal.textContent = `${ui.cropYRange.value}%`;
-        ui.cropZVal.textContent = `${ui.cropZRange.value}%`;
-
-        ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
-        ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
-        ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
-        ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
-
-        const fovDeg = Number(ui.fovRange.value);
-        ui.fovVal.textContent = `${fovDeg}°`;
-        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
-          const active = Number(btn.dataset.fov) === fovDeg;
-          btn.className = active
-            ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-            : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
-        });
+      function triggerDynamicInteraction(holdMs = 160) {
+        const now = performance.now();
+        dynamicResHoldUntil = Math.max(dynamicResHoldUntil, now + holdMs);
+        idleRenderUntil = Math.max(idleRenderUntil, now + holdMs + 380);
       }
 
       function syncHardwareScaling(isInteracting) {
@@ -1007,10 +894,11 @@
           isInteracting && ui.dynamicResCheck.checked
             ? Number(ui.dynamicBoostRange.value) || 0
             : 0;
-        const desired = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
-        if (Math.abs(desired - appliedHardwareScale) > 0.005) {
-          appliedHardwareScale = desired;
+        const desiredScale = clamp(Number((baseScale + boost).toFixed(2)), 0.5, 4.0);
+        if (Math.abs(desiredScale - appliedHardwareScale) > 0.005) {
+          appliedHardwareScale = desiredScale;
           resizeCanvas();
+          wakeRenderLoop(300);
         }
       }
 
@@ -1021,26 +909,157 @@
         const cssH = Math.max(1, Math.round(rect.height || window.innerHeight || 1));
         const dpr = window.devicePixelRatio || 1;
         const scale = appliedHardwareScale || 1.0;
-        const pxW = Math.max(1, Math.round((cssW * dpr) / scale));
-        const pxH = Math.max(1, Math.round((cssH * dpr) / scale));
-        if (ui.canvas.width !== pxW || ui.canvas.height !== pxH) {
-          ui.canvas.width = pxW;
-          ui.canvas.height = pxH;
+        const targetW = Math.max(1, Math.round((cssW * dpr) / scale));
+        const targetH = Math.max(1, Math.round((cssH * dpr) / scale));
+        if (ui.canvas.width !== targetW || ui.canvas.height !== targetH) {
+          ui.canvas.width = targetW;
+          ui.canvas.height = targetH;
         }
         if (gl) {
-          gl.viewport(0, 0, pxW, pxH);
+          gl.viewport(0, 0, targetW, targetH);
         }
-        wakeRenderLoop(250);
+      }
+
+      function updateRenderStateHud(paused) {
+        const prefix = renderBackend === "webgl2" ? "WebGL2" : "Soft3D";
+        const label = paused
+          ? `${prefix} 待機 (${appliedHardwareScale.toFixed(2)}x)`
+          : `${prefix} ${appliedHardwareScale.toFixed(2)}x`;
+        if (label !== lastRenderStateText) {
+          lastRenderStateText = label;
+          ui.hudRenderState.textContent = label;
+        }
+      }
+
+      function updateTelemetryHud() {
+        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
+        const normYaw = ((yawDeg + 540) % 360) - 180;
+        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
+        const fovDeg = Number(ui.fovRange.value);
+        const projLabel = isOrthographic ? "ORTHO" : `FOV ${fovDeg}°`;
+        const nextText = `Yaw ${normYaw}° / Pitch ${pitchDeg}° / ${projLabel}`;
+        if (nextText !== lastTelemetryText) {
+          lastTelemetryText = nextText;
+          ui.hudTelemetry.textContent = nextText;
+        }
+      }
+
+      function updateUIReadouts() {
+        ui.baseResScaleVal.textContent = `${Number(ui.baseResScaleRange.value).toFixed(2)}x`;
+        ui.dynamicBoostVal.textContent = `+${Number(ui.dynamicBoostRange.value).toFixed(2)}x`;
+        ui.dynamicBoostRange.disabled = !ui.dynamicResCheck.checked;
+        ui.dynamicBoostRange.style.opacity = ui.dynamicResCheck.checked ? "1" : "0.45";
+
+        ui.dragSensVal.textContent = `${Number(ui.dragSensRange.value).toFixed(1)}x`;
+        ui.moveSpeedVal.textContent = `${Number(ui.moveSpeedRange.value).toFixed(1)}x`;
+        ui.splatScaleVal.textContent = `${Number(ui.splatScaleRange.value).toFixed(2)}x`;
+        ui.brightnessVal.textContent = `${ui.brightnessRange.value}%`;
+        ui.contrastVal.textContent = `${ui.contrastRange.value}%`;
+        ui.saturateVal.textContent = `${ui.saturateRange.value}%`;
+        ui.opacityVal.textContent = `${ui.opacityRange.value}%`;
+
+        ui.cropXVal.textContent = `${ui.cropXRange.value}%`;
+        ui.cropYVal.textContent = `${ui.cropYRange.value}%`;
+        ui.cropZVal.textContent = `${ui.cropZRange.value}%`;
+
+        ui.rotXVal.textContent = `${ui.rotXRange.value}°`;
+        ui.rotYVal.textContent = `${ui.rotYRange.value}°`;
+        ui.rotZVal.textContent = `${ui.rotZRange.value}°`;
+        ui.scaleVal.textContent = `${Number(ui.scaleRange.value).toFixed(1)}x`;
+        ui.fovVal.textContent = `${ui.fovRange.value}°`;
+
+        const fovDeg = Number(ui.fovRange.value);
+        document.querySelectorAll(".fov-preset-btn").forEach((btn) => {
+          const match = Number(btn.dataset.fov) === fovDeg;
+          btn.className = match
+            ? "fov-preset-btn rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "fov-preset-btn rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+      }
+
+      function togglePanelCollapse() {
+        ui.controlPanel.classList.toggle("collapsed");
+        const collapsed = ui.controlPanel.classList.contains("collapsed");
+        ui.togglePanelBtn.textContent = collapsed ? "展開" : "最小化";
+      }
+
+      function switchInspectorTab(tabName) {
+        document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.className = active
+            ? "inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
+            : "inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+        document.querySelectorAll(".inspector-tab-panel").forEach((panel) => {
+          panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
+        });
+      }
+
+      function setCameraMode(mode) {
+        cameraMode = mode === "orbit" ? "orbit" : "fly";
+        document.querySelectorAll(".cam-mode-btn").forEach((btn) => {
+          const active = btn.dataset.camMode === cameraMode;
+          btn.className = active
+            ? "cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            : "cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+        document.querySelectorAll(".cam-mode-pill").forEach((btn) => {
+          const active = btn.dataset.camMode === cameraMode;
+          btn.className = active
+            ? "cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+        if (cameraMode === "orbit") {
+          orbitTarget = sceneCenter.slice();
+          const dx = camPos[0] - orbitTarget[0];
+          const dy = camPos[1] - orbitTarget[1];
+          const dz = camPos[2] - orbitTarget[2];
+          orbitDistance = Math.max(0.5, Math.hypot(dx, dy, dz) || sceneRadius * 1.2);
+          targetOrbitDistance = orbitDistance;
+        }
+        forwardVelocity = 0;
+        wakeRenderLoop(300);
+      }
+
+      function setDisplayMode(mode) {
+        if (mode === "centers" || mode === "rings") {
+          displayMode = mode;
+        } else {
+          displayMode = "splats";
+        }
+        document.querySelectorAll(".display-mode-btn").forEach((btn) => {
+          const active = btn.dataset.displayMode === displayMode;
+          btn.className = active
+            ? "display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
+            : "display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
+        });
+        document.querySelectorAll(".display-mode-pill").forEach((btn) => {
+          const active = btn.dataset.displayMode === displayMode;
+          btn.className = active
+            ? "display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
+            : "display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
+        });
+        wakeRenderLoop(300);
+      }
+
+      function toggleOrthographic() {
+        isOrthographic = !isOrthographic;
+        ui.orthoToggleBtn.className = isOrthographic
+          ? "rounded-lg border border-sky-400 bg-sky-400 px-2.5 py-1 font-semibold text-slate-950 active:scale-95 transition"
+          : "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition";
+        updateTelemetryHud();
+        wakeRenderLoop(350);
       }
 
       function getCameraBasis() {
-        const cosP = Math.cos(currentPitch);
-        const sinP = Math.sin(currentPitch);
-        const sinY = Math.sin(currentYaw);
-        const cosY = Math.cos(currentYaw);
-        // Right-handed Y-up: forward looks toward (-sinY*cosP, sinP, -cosY*cosP)
-        const forward = [-sinY * cosP, sinP, -cosY * cosP];
-        const right = [cosY, 0, -sinY];
+        const cosPitch = Math.cos(currentPitch);
+        const sinPitch = Math.sin(currentPitch);
+        const sinYaw = Math.sin(currentYaw);
+        const cosYaw = Math.cos(currentYaw);
+
+        // Right-handed Y-up: yaw=0 looks along -Z, yaw=+PI/2 looks along -X
+        const forward = [-sinYaw * cosPitch, sinPitch, -cosYaw * cosPitch];
+        const right = [cosYaw, 0, -sinYaw];
         const up = [
           right[1] * forward[2] - right[2] * forward[1],
           right[2] * forward[0] - right[0] * forward[2],
@@ -1056,165 +1075,79 @@
         currentPitch = 0;
         targetYaw = 0;
         targetPitch = 0;
-        orbitTarget = [sceneCenter[0], sceneCenter[1], sceneCenter[2]];
-        orbitDistance = Math.max(sceneRadius * 1.35, 2.5);
-        targetOrbitDistance = orbitDistance;
+        orbitTarget = sceneCenter.slice();
+        const dist = Math.max(sceneRadius * 1.35, 2.5);
+        orbitDistance = dist;
+        targetOrbitDistance = dist;
+        camPos = [
+          sceneCenter[0],
+          sceneCenter[1] + Math.max(sceneRadius * 0.15, 0.2),
+          sceneCenter[2] + dist
+        ];
+        updateTelemetryHud();
+        wakeRenderLoop(500);
+      }
 
-        if (cameraMode === "orbit") {
-          const basis = getCameraBasis();
-          camPos = [
-            orbitTarget[0] - basis.forward[0] * orbitDistance,
-            orbitTarget[1] - basis.forward[1] * orbitDistance,
-            orbitTarget[2] - basis.forward[2] * orbitDistance
-          ];
-        } else {
-          camPos = [sceneCenter[0], sceneCenter[1], sceneCenter[2] + orbitDistance];
+      function applyViewPreset(preset) {
+        camAnim = null;
+        forwardVelocity = 0;
+        const dist = Math.max(sceneRadius * 1.35, 2.5);
+        orbitTarget = sceneCenter.slice();
+        orbitDistance = dist;
+        targetOrbitDistance = dist;
+
+        let yaw = 0;
+        let pitch = 0;
+        let offset = [0, 0, dist];
+
+        if (preset === "back") {
+          yaw = Math.PI;
+          offset = [0, 0, -dist];
+        } else if (preset === "left") {
+          yaw = -Math.PI / 2;
+          offset = [-dist, 0, 0];
+        } else if (preset === "right") {
+          yaw = Math.PI / 2;
+          offset = [dist, 0, 0];
+        } else if (preset === "top") {
+          yaw = 0;
+          pitch = -clamp((78 * Math.PI) / 180, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          offset = [0, dist, 0.01];
         }
+
+        currentYaw = yaw;
+        targetYaw = yaw;
+        currentPitch = pitch;
+        targetPitch = pitch;
+        camPos = [
+          sceneCenter[0] + offset[0],
+          sceneCenter[1] + offset[1],
+          sceneCenter[2] + offset[2]
+        ];
         updateTelemetryHud();
         wakeRenderLoop(450);
       }
 
-      function setCameraMode(mode) {
-        if (mode !== "fly" && mode !== "orbit") return;
-        cameraMode = mode;
-        if (mode === "orbit") {
-          const basis = getCameraBasis();
-          orbitDistance = clamp(
-            Math.hypot(
-              camPos[0] - orbitTarget[0],
-              camPos[1] - orbitTarget[1],
-              camPos[2] - orbitTarget[2]
-            ) || sceneRadius * 1.35,
-            0.2,
-            sceneRadius * 12
-          );
-          targetOrbitDistance = orbitDistance;
-          orbitTarget = [
-            camPos[0] + basis.forward[0] * orbitDistance,
-            camPos[1] + basis.forward[1] * orbitDistance,
-            camPos[2] + basis.forward[2] * orbitDistance
-          ];
-        }
-        document.querySelectorAll(".cam-mode-btn").forEach((btn) => {
-          const active = btn.dataset.camMode === mode;
-          btn.className = active
-            ? "cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
-            : "cam-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
-        });
-        document.querySelectorAll(".cam-mode-pill").forEach((btn) => {
-          const active = btn.dataset.camMode === mode;
-          btn.className = active
-            ? "cam-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-            : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
-        });
-        updateTelemetryHud();
-        wakeRenderLoop(300);
-      }
-
-      function setDisplayMode(mode) {
-        if (!["splats", "centers", "rings"].includes(mode)) return;
-        displayMode = mode;
-        document.querySelectorAll(".display-mode-btn").forEach((btn) => {
-          const active = btn.dataset.displayMode === mode;
-          btn.className = active
-            ? "display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition"
-            : "display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition";
-        });
-        document.querySelectorAll(".display-mode-pill").forEach((btn) => {
-          const active = btn.dataset.displayMode === mode;
-          btn.className = active
-            ? "display-mode-pill rounded-full bg-sky-400 px-2.5 py-1 text-xs font-semibold text-slate-950 transition"
-            : "display-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
-        });
-        wakeRenderLoop(300);
-      }
-
-      function switchInspectorTab(tabName) {
-        document.querySelectorAll(".inspector-tab-btn").forEach((btn) => {
-          const active = btn.dataset.tab === tabName;
-          btn.className = active
-            ? "inspector-tab-btn rounded-lg bg-sky-400 py-1.5 text-[11px] font-semibold text-slate-950 transition"
-            : "inspector-tab-btn rounded-lg py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 transition";
-        });
-        document.querySelectorAll(".inspector-tab-panel").forEach((panel) => {
-          panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
-        });
-      }
-
-      function applyViewPreset(preset) {
-        let yaw = 0;
-        let pitch = 0;
-        if (preset === "front") {
-          yaw = 0;
-          pitch = 0;
-        } else if (preset === "back") {
-          yaw = Math.PI;
-          pitch = 0;
-        } else if (preset === "left") {
-          yaw = -Math.PI * 0.5;
-          pitch = 0;
-        } else if (preset === "right") {
-          yaw = Math.PI * 0.5;
-          pitch = 0;
-        } else if (preset === "top") {
-          yaw = 0;
-          pitch = -MAX_PITCH_RAD;
-        }
-        const dist = Math.max(sceneRadius * 1.35, 2.5);
-        const endTarget = [sceneCenter[0], sceneCenter[1], sceneCenter[2]];
-        const cosP = Math.cos(pitch);
-        const fwd = [-Math.sin(yaw) * cosP, Math.sin(pitch), -Math.cos(yaw) * cosP];
-        const endPos = [
-          endTarget[0] - fwd[0] * dist,
-          endTarget[1] - fwd[1] * dist,
-          endTarget[2] - fwd[2] * dist
-        ];
-        camAnim = {
-          startTime: performance.now(),
-          duration: 420,
-          startPos: camPos.slice(),
-          endPos,
-          startTarget: orbitTarget.slice(),
-          endTarget,
-          startYaw: currentYaw,
-          endYaw: yaw,
-          startPitch: currentPitch,
-          endPitch: pitch,
-          startDist: orbitDistance,
-          endDist: dist
-        };
-        targetYaw = yaw;
-        targetPitch = pitch;
-        targetOrbitDistance = dist;
-        wakeRenderLoop(500);
-      }
-
-      function toggleOrthographic() {
-        isOrthographic = !isOrthographic;
-        ui.orthoToggleBtn.className = isOrthographic
-          ? "rounded-lg border border-sky-400/50 bg-sky-400/20 px-2.5 py-1 font-semibold text-sky-200 hover:bg-sky-400/30 active:scale-95 transition"
-          : "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-medium text-slate-200 hover:bg-white/20 active:scale-95 transition";
-        updateTelemetryHud();
-        wakeRenderLoop(300);
-      }
-
       function renderBookmarkList() {
-        if (!bookmarks.length) {
-          ui.bookmarkList.innerHTML =
-            '<span class="text-[11px] text-slate-400">登録済みの視点はありません</span>';
+        if (!ui.bookmarkList) return;
+        ui.bookmarkList.innerHTML = "";
+        if (bookmarks.length === 0) {
+          const empty = document.createElement("span");
+          empty.className = "text-[11px] text-slate-400";
+          empty.textContent = "登録済みの視点はありません";
+          ui.bookmarkList.appendChild(empty);
           return;
         }
-        ui.bookmarkList.innerHTML = "";
         bookmarks.forEach((bm, idx) => {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.textContent = `視点 #${idx + 1}`;
           btn.className =
-            "rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-white/20 active:scale-95 transition";
+            "rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-[11px] font-medium text-slate-100 hover:bg-sky-400/25 transition";
+          btn.textContent = bm.label || `視点 #${idx + 1}`;
           btn.addEventListener("click", () => {
             camAnim = {
               startTime: performance.now(),
-              duration: 450,
+              duration: 420,
               startPos: camPos.slice(),
               endPos: bm.pos.slice(),
               startTarget: orbitTarget.slice(),
@@ -1223,12 +1156,9 @@
               endYaw: bm.yaw,
               startPitch: currentPitch,
               endPitch: bm.pitch,
-              startDist: bm.dist,
+              startDist: orbitDistance,
               endDist: bm.dist
             };
-            targetYaw = bm.yaw;
-            targetPitch = bm.pitch;
-            targetOrbitDistance = bm.dist;
             wakeRenderLoop(500);
           });
           ui.bookmarkList.appendChild(btn);
@@ -1237,6 +1167,7 @@
 
       function addCameraBookmark() {
         bookmarks.push({
+          label: `視点 #${bookmarks.length + 1}`,
           pos: camPos.slice(),
           target: orbitTarget.slice(),
           yaw: currentYaw,
@@ -1244,12 +1175,7 @@
           dist: orbitDistance
         });
         renderBookmarkList();
-      }
-
-      function togglePanelCollapse() {
-        ui.controlPanel.classList.toggle("collapsed");
-        const collapsed = ui.controlPanel.classList.contains("collapsed");
-        ui.togglePanelBtn.textContent = collapsed ? "展開" : "最小化";
+        setStatus(`視点 #${bookmarks.length} を保存しました。`);
       }
 
       function bindCanvasPointerEvents(canvas) {
@@ -1257,7 +1183,9 @@
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
         canvas.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) return;
+          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) {
+            return;
+          }
           isDragging = true;
           activePointerId = e.pointerId;
           lastPointerX = e.clientX;
