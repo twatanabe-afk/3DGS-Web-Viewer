@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1434</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1601</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1434
+        v2026.12.17-1601
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1434
+          v2026.12.17-1601
         </span>
       </div>
       <button
@@ -648,8 +648,9 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">左 / 右ドラッグ：</span>PDFハンドツール風に視点を引き寄せ回転（水平維持・VでFly/Orbit切替）<br />
-        <span class="font-semibold text-slate-200">ホイール / DblClick：</span>水平前進後退（Orbitはズーム）・ダブルクリックで注視点移動<br />
+        <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（水平維持・VでFly/Orbit切替）<br />
+        <span class="font-semibold text-slate-200">右 / 中 / Shift+ドラッグ：</span>上下・左右へ自由に平行移動（地表面すれすれまで制限なし）<br />
+        <span class="font-semibold text-slate-200">ホイール：</span>水平移動（Shift+ホイールで上下高さ移動 / Alt+ホイールで視線方向へ接近）<br />
         <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
       </footer>
     </div>
@@ -713,6 +714,26 @@
         <span id="fovVal" class="w-9 text-right font-mono text-slate-100 tabular-nums">75°</span>
       </div>
 
+      <!-- Vertical Elevation Quick Controls (Mouse / Touch Friendly) -->
+      <div class="flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="高さ移動">
+        <button
+          id="elevDownBtn"
+          type="button"
+          title="高さを下げる（長押しで地表面へ接近 / Q）"
+          class="rounded-full px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/15 active:bg-sky-400 active:text-slate-950 transition"
+        >
+          ▼ 下降
+        </button>
+        <button
+          id="elevUpBtn"
+          type="button"
+          title="高さを上げる（長押しで上昇 / E）"
+          class="rounded-full px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/15 active:bg-sky-400 active:text-slate-950 transition"
+        >
+          ▲ 上昇
+        </button>
+      </div>
+
       <!-- Reset View Button -->
       <button
         id="bottomResetBtn"
@@ -728,8 +749,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 14:34 JST)
-      const APP_VERSION = "v2026.12.17-1434";
+      // Release Version based on issuance timestamp (2026-12-17 16:01 JST)
+      const APP_VERSION = "v2026.12.17-1601";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -817,7 +838,9 @@
         scaleVal: document.getElementById("scaleVal"),
         resetPoseBtn: document.getElementById("resetPoseBtn"),
         fovRange: document.getElementById("fovRange"),
-        fovVal: document.getElementById("fovVal")
+        fovVal: document.getElementById("fovVal"),
+        elevDownBtn: document.getElementById("elevDownBtn"),
+        elevUpBtn: document.getElementById("elevUpBtn")
       };
 
       // Renderer, Camera & Scene State
@@ -843,9 +866,11 @@
       let camAnim = null;
 
       let isDragging = false;
+      let dragMode = "look"; // "look" | "pan"
       let activePointerId = null;
       let lastPointerX = 0;
       let lastPointerY = 0;
+      let elevButtonDir = 0; // -1 (down), 0 (idle), +1 (up)
 
       // Splat Dataset & Spatial Acceleration State
       // Per splat (32 bytes aligned):
@@ -1016,7 +1041,7 @@
         const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
         const fovDeg = Number(ui.fovRange.value);
         const projLabel = isOrthographic ? "ORTHO" : `FOV ${fovDeg}°`;
-        const nextText = `Yaw ${normYaw}° / Pitch ${pitchDeg}° / ${projLabel}`;
+        const nextText = `Yaw ${normYaw}° / Pitch ${pitchDeg}° / Y ${camPos[1].toFixed(2)} / ${projLabel}`;
         if (nextText !== lastTelemetryText) {
           lastTelemetryText = nextText;
           ui.hudTelemetry.textContent = nextText;
@@ -1093,7 +1118,7 @@
           const dx = camPos[0] - orbitTarget[0];
           const dy = camPos[1] - orbitTarget[1];
           const dz = camPos[2] - orbitTarget[2];
-          orbitDistance = Math.max(0.5, Math.hypot(dx, dy, dz) || sceneRadius * 1.2);
+          orbitDistance = Math.max(0.05, Math.hypot(dx, dy, dz) || sceneRadius * 1.2);
           targetOrbitDistance = orbitDistance;
         }
         forwardVelocity = 0;
@@ -1262,10 +1287,18 @@
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
         canvas.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 2) {
+          if (e.pointerType === "mouse" && e.button !== 0 && e.button !== 1 && e.button !== 2) {
             return;
           }
+          if (e.pointerType === "mouse" && e.button === 1) {
+            e.preventDefault();
+          }
           isDragging = true;
+          // Right-drag, Middle-drag, or Shift+Left-drag performs unrestricted 3D Pan (elevation Y + horizontal strafe)
+          dragMode =
+            e.pointerType === "mouse" && (e.button === 1 || e.button === 2 || e.shiftKey)
+              ? "pan"
+              : "look";
           activePointerId = e.pointerId;
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
@@ -1281,7 +1314,7 @@
 
         canvas.addEventListener("dblclick", () => {
           const basis = getCameraBasis();
-          const step = Math.max(sceneRadius * 0.35, 1.0);
+          const step = Math.max(sceneRadius * 0.35, 0.5);
           const nextTarget = [
             camPos[0] + basis.forward[0] * step,
             camPos[1] + basis.forward[1] * step,
@@ -1289,7 +1322,7 @@
           ];
           orbitTarget = nextTarget;
           if (cameraMode === "orbit") {
-            targetOrbitDistance = Math.max(0.3, orbitDistance * 0.7);
+            targetOrbitDistance = Math.max(0.02, orbitDistance * 0.65);
           } else {
             camAnim = {
               startTime: performance.now(),
@@ -1320,13 +1353,27 @@
             delta = clamp(delta, -180, 180);
 
             const speedMult = Number(ui.moveSpeedRange.value);
-            const step = Math.max(sceneRadius * 0.14, 0.35) * speedMult;
+            const step = Math.max(sceneRadius * 0.14, 0.25) * speedMult;
 
-            if (cameraMode === "orbit") {
+            if (e.shiftKey) {
+              // Shift + Wheel: unrestricted vertical elevation movement (up / down toward ground surface)
+              const dy = (-delta / 100) * step * 0.9;
+              camPos[1] += dy;
+              if (cameraMode === "orbit") {
+                orbitTarget[1] += dy;
+              }
+            } else if (e.altKey && cameraMode === "fly") {
+              // Alt + Wheel: move directly along 3D view ray (lets you fly straight down to the ground you look at)
+              const basis = getCameraBasis();
+              const d = (-delta / 100) * step * 1.1;
+              camPos[0] += basis.forward[0] * d;
+              camPos[1] += basis.forward[1] * d;
+              camPos[2] += basis.forward[2] * d;
+            } else if (cameraMode === "orbit") {
               targetOrbitDistance = clamp(
                 targetOrbitDistance + (delta / 100) * step * 2.2,
-                0.2,
-                sceneRadius * 15
+                0.01,
+                Math.max(sceneRadius * 200, 2000)
               );
             } else {
               forwardVelocity += (-delta / 100) * step;
@@ -1418,7 +1465,7 @@
           }
 
           vec2 ndcCenter = clipCenter.xy / max(abs(clipCenter.w), 0.0001);
-          if (abs(ndcCenter.x) > 1.8 || abs(ndcCenter.y) > 1.8) {
+          if (abs(ndcCenter.x) > 2.6 || abs(ndcCenter.y) > 2.6) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             return;
           }
@@ -1456,7 +1503,7 @@
             j11 = uOrthoScale.y;
             j12 = 0.0;
           } else {
-            float zCam = max(-t.z, 0.05);
+            float zCam = max(-t.z, 0.005);
             float invZ = 1.0 / zCam;
             float invZ2 = invZ * invZ;
 
@@ -1507,8 +1554,8 @@
 
           // Tight 2.45-sigma cutoff radius for crisp Gaussian edges without blurry halo
           float sigmaCutoff = 2.45;
-          float r1 = clamp(sqrt(lambda1) * sigmaCutoff, 0.35, 180.0);
-          float r2 = clamp(sqrt(lambda2) * sigmaCutoff, 0.35, 180.0);
+          float r1 = clamp(sqrt(lambda1) * sigmaCutoff, 0.35, 360.0);
+          float r2 = clamp(sqrt(lambda2) * sigmaCutoff, 0.35, 360.0);
 
           vec2 localAxis = vec2(aQuadPos.x * r1, aQuadPos.y * r2);
           vec2 offsetPx = vec2(
@@ -1941,8 +1988,8 @@
         ];
 
         const aspect = Math.max(0.1, (ui.canvas.width || 1) / Math.max(1, ui.canvas.height || 1));
-        const near = 0.02;
-        const far = Math.max(200, sceneRadius * 40);
+        const near = 0.005;
+        const far = Math.max(2000, sceneRadius * 200);
         let proj;
 
         if (isOrthographic) {
@@ -2968,13 +3015,34 @@
           const fovFactor = Number(ui.fovRange.value) / 75;
           const userSens = Number(ui.dragSensRange.value);
 
-          // Both Fly and Orbit modes use identical PDF hand-tool "grab and pull" look rotation:
-          // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
-          // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
-          // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
-          const radPerPx = 0.0028 * fovFactor * userSens;
-          targetYaw += dx * radPerPx;
-          targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          if (dragMode === "pan") {
+            // Unrestricted 3D Pan (horizontal strafe + vertical elevation Y) with PDF grab feel
+            const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
+            const panScale =
+              Math.max(cameraMode === "orbit" ? orbitDistance : sceneRadius * 0.45, 0.25) *
+              0.0022 *
+              userSens;
+            const moveRight = -dx * panScale;
+            const moveUp = dy * panScale;
+
+            camPos[0] += rightXZ[0] * moveRight;
+            camPos[1] += moveUp;
+            camPos[2] += rightXZ[2] * moveRight;
+
+            if (cameraMode === "orbit") {
+              orbitTarget[0] += rightXZ[0] * moveRight;
+              orbitTarget[1] += moveUp;
+              orbitTarget[2] += rightXZ[2] * moveRight;
+            }
+          } else {
+            // Both Fly and Orbit modes use identical PDF hand-tool "grab and pull" look rotation:
+            // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
+            // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
+            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
+            const radPerPx = 0.0028 * fovFactor * userSens;
+            targetYaw += dx * radPerPx;
+            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          }
           triggerDynamicInteraction(160);
         });
 
@@ -3066,14 +3134,14 @@
             hasMotion = true;
           }
 
-          // 3. WASD / Arrow (strictly horizontal XZ) & Q / E (vertical height) Keyboard Movement
-          if (pressedKeys.size > 0) {
+          // 3. WASD / Arrow (strictly horizontal XZ) & Q / E / UI Buttons (vertical height Y)
+          if (pressedKeys.size > 0 || elevButtonDir !== 0) {
             const speedMult = Number(ui.moveSpeedRange.value);
-            const walkSpeed = Math.max(sceneRadius * 0.45, 1.8) * speedMult * dt;
+            const walkSpeed = Math.max(sceneRadius * 0.45, 1.2) * speedMult * dt;
 
             let moveF = 0;
             let moveR = 0;
-            let moveU = 0;
+            let moveU = elevButtonDir;
 
             if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveF += 1;
             if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveF -= 1;
@@ -3093,7 +3161,7 @@
                 hx = 0;
                 hz = 0;
               }
-              const hy = moveU * walkSpeed * 0.8;
+              const hy = moveU * walkSpeed * 0.85;
 
               camPos[0] += hx;
               camPos[1] += hy;
@@ -3291,6 +3359,29 @@
         ui.snapshotBtn.addEventListener("click", exportSnapshot);
         ui.togglePanelBtn.addEventListener("click", togglePanelCollapse);
 
+        // Mouse / Touch Elevation Hold Buttons (Down / Up)
+        const bindElevButton = (btn, dir) => {
+          if (!btn) return;
+          const start = (e) => {
+            e.preventDefault();
+            camAnim = null;
+            elevButtonDir = dir;
+            triggerDynamicInteraction(200);
+          };
+          const stop = () => {
+            if (elevButtonDir === dir) elevButtonDir = 0;
+          };
+          btn.addEventListener("pointerdown", start);
+          btn.addEventListener("pointerup", stop);
+          btn.addEventListener("pointerleave", stop);
+          btn.addEventListener("pointercancel", stop);
+        };
+        bindElevButton(ui.elevDownBtn, -1);
+        bindElevButton(ui.elevUpBtn, 1);
+        window.addEventListener("pointerup", () => {
+          elevButtonDir = 0;
+        });
+
         // Keyboard Shortcuts
         window.addEventListener("keydown", (e) => {
           const tag = document.activeElement
@@ -3343,7 +3434,11 @@
           stepCameraAndMotion(dt);
 
           const isInteracting =
-            isDragging || pressedKeys.size > 0 || camAnim !== null || now < dynamicResHoldUntil;
+            isDragging ||
+            pressedKeys.size > 0 ||
+            elevButtonDir !== 0 ||
+            camAnim !== null ||
+            now < dynamicResHoldUntil;
           syncHardwareScaling(isInteracting);
 
           const shouldSkipIdle =
