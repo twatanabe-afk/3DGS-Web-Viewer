@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1736</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1744</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -144,7 +144,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1736
+        v2026.12.17-1744
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -258,7 +258,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1736
+          v2026.12.17-1744
         </span>
       </div>
       <button
@@ -772,8 +772,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 17:36 JST)
-      const APP_VERSION = "v2026.12.17-1736";
+      // Release Version based on issuance timestamp (2026-12-17 17:44 JST)
+      const APP_VERSION = "v2026.12.17-1744";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -1152,7 +1152,11 @@
             : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
         });
         if (cameraMode === "orbit") {
-          // Place orbit pivot directly ahead along current look ray so switching to Orbit never snaps camera position
+          // When Horizon Lock is ON, strictly level pitch & roll to 0° for pure horizontal Orbit
+          if (horizonLock) {
+            currentPitch = 0;
+            targetPitch = 0;
+          }
           const basis = getCameraBasis();
           const distToCenter = Math.hypot(
             camPos[0] - sceneCenter[0],
@@ -1162,7 +1166,7 @@
           const pivotDist = Math.max(ORBIT_PUSH_THRESHOLD, distToCenter || sceneRadius * 1.2);
           orbitTarget = [
             camPos[0] + basis.forward[0] * pivotDist,
-            camPos[1] + basis.forward[1] * pivotDist,
+            horizonLock ? camPos[1] : camPos[1] + basis.forward[1] * pivotDist,
             camPos[2] + basis.forward[2] * pivotDist
           ];
           orbitDistance = pivotDist;
@@ -1280,9 +1284,15 @@
           // Turning Horizon Lock ON: extract current look direction from free quaternion and level roll to 0°
           const basis = quatToBasis(camQuat);
           currentYaw = Math.atan2(-basis.forward[0], -basis.forward[2]);
-          currentPitch = clamp(Math.asin(clamp(basis.forward[1], -1, 1)), -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          currentPitch =
+            cameraMode === "orbit"
+              ? 0
+              : clamp(Math.asin(clamp(basis.forward[1], -1, 1)), -MAX_PITCH_RAD, MAX_PITCH_RAD);
           targetYaw = currentYaw;
           targetPitch = currentPitch;
+          if (cameraMode === "orbit") {
+            orbitTarget[1] = camPos[1];
+          }
         } else {
           // Turning Horizon Lock OFF: initialize free quaternion from current leveled orientation
           camQuat = quatFromYawPitch(currentYaw, currentPitch);
@@ -1294,8 +1304,8 @@
         updateTelemetryHud();
         setStatus(
           horizonLock
-            ? "水平維持 ON：ロール0°固定・ホイール/キー移動は高さ固定の水平XZ移動になります。"
-            : "水平維持 OFF：自由3D回転（ロール可・Alt+ドラッグで傾き）・視線方向へそのまま3D移動します。"
+            ? "水平維持 ON：ロール0°固定（Orbit時は傾きゼロの水平周回）・ホイール/キー移動は高さ固定の水平XZ移動になります。"
+            : "水平維持 OFF：自由3D回転（上下チルト・ロール可・Alt+ドラッグで傾き）・視線方向へそのまま3D移動します。"
         );
         wakeRenderLoop(350);
       }
@@ -2726,7 +2736,11 @@
         const headerText = decoder.decode(bytes.subarray(0, markerByteIdx));
         const headerLines = headerText.split(/\r?\n/);
         let vertexCount = 0;
-        let inVertex = false;
+        let currentElement = "";
+        let currentElemCount = 0;
+        let currentElemStride = 0;
+        let seenVertex = false;
+        let preVertexByteOffset = 0;
         const props = [];
 
         const typeSize = (t) => {
@@ -2741,17 +2755,26 @@
         for (const rawLine of headerLines) {
           const parts = rawLine.trim().split(/\s+/);
           if (parts[0] === "element") {
-            if (parts[1] === "vertex") {
-              inVertex = true;
-              vertexCount = parseInt(parts[2], 10) || 0;
-            } else {
-              inVertex = false;
+            if (!seenVertex && currentElement && currentElement !== "vertex") {
+              preVertexByteOffset += currentElemCount * currentElemStride;
             }
-          } else if (parts[0] === "property" && inVertex && parts.length >= 3 && parts[1] !== "list") {
-            props.push({ type: parts[1].toLowerCase(), name: parts[2].toLowerCase(), size: typeSize(parts[1]) });
+            currentElement = (parts[1] || "").toLowerCase();
+            currentElemCount = parseInt(parts[2], 10) || 0;
+            currentElemStride = 0;
+            if (currentElement === "vertex") {
+              seenVertex = true;
+              vertexCount = currentElemCount;
+            }
+          } else if (parts[0] === "property" && parts.length >= 3 && parts[1] !== "list") {
+            const pSize = typeSize(parts[1]);
+            currentElemStride += pSize;
+            if (currentElement === "vertex") {
+              props.push({ type: parts[1].toLowerCase(), name: parts[2].toLowerCase(), size: pSize });
+            }
           }
         }
 
+        const vertexDataStart = headerByteLength + preVertexByteOffset;
         const stride = props.reduce((acc, p) => acc + p.size, 0);
         if (vertexCount <= 0 || stride <= 0) {
           throw new Error("頂点データまたはプロパティ定義が不正です。");
@@ -2759,7 +2782,7 @@
 
         const availableVerts = Math.min(
           vertexCount,
-          Math.floor((bytes.length - headerByteLength) / stride)
+          Math.floor((bytes.length - vertexDataStart) / stride)
         );
         const targetCount =
           budgetLimit > 0 && availableVerts > budgetLimit ? budgetLimit : availableVerts;
@@ -2809,14 +2832,6 @@
         const pY = propMap.y;
         const pZ = propMap.z;
 
-        // Prioritize genuine 3DGS Spherical Harmonics DC colors (f_dc_0..2) over legacy/dummy RGB attributes
-        const hasShColor = !!(propMap.f_dc_0 && propMap.f_dc_1 && propMap.f_dc_2);
-        const pR = hasShColor ? propMap.f_dc_0 : (propMap.red || propMap.diffuse_red || propMap.r);
-        const pG = hasShColor ? propMap.f_dc_1 : (propMap.green || propMap.diffuse_green || propMap.g);
-        const pB = hasShColor ? propMap.f_dc_2 : (propMap.blue || propMap.diffuse_blue || propMap.b);
-        const isShColor = hasShColor;
-        const colorSourceLabel = hasShColor ? "SH(f_dc)" : (pR && pG && pB ? "RGB" : "Default");
-
         const pOp = propMap.opacity || propMap.alpha;
         const pSx = propMap.scale_0;
         const pSy = propMap.scale_1;
@@ -2833,25 +2848,122 @@
         const view = new DataView(arrayBuffer);
         const flipY = ui.flipXCheck && ui.flipXCheck.checked ? -1 : 1;
 
-        // For float/double RGB (non-SH), sample a subset once to detect [0..1] vs [0..255] range cleanly
-        let rgbFloatIsNormalized = false;
-        if (!isShColor && pR && pG && pB && (pR.type.startsWith("float") || pR.type.startsWith("double"))) {
-          let maxSampleRgb = 0;
+        // Inspect candidate color channels (SH DC vs RGB) on a sample to avoid picking blank/dummy grayscale channels
+        const shCand =
+          propMap.f_dc_0 && propMap.f_dc_1 && propMap.f_dc_2
+            ? { r: propMap.f_dc_0, g: propMap.f_dc_1, b: propMap.f_dc_2, label: "SH(f_dc)" }
+            : propMap.dc_0 && propMap.dc_1 && propMap.dc_2
+              ? { r: propMap.dc_0, g: propMap.dc_1, b: propMap.dc_2, label: "SH(dc)" }
+              : propMap.sh_0 && propMap.sh_1 && propMap.sh_2
+                ? { r: propMap.sh_0, g: propMap.sh_1, b: propMap.sh_2, label: "SH(sh)" }
+                : null;
+
+        const rgbCand =
+          propMap.red && propMap.green && propMap.blue
+            ? { r: propMap.red, g: propMap.green, b: propMap.blue, label: "RGB(red)" }
+            : propMap.diffuse_red && propMap.diffuse_green && propMap.diffuse_blue
+              ? { r: propMap.diffuse_red, g: propMap.diffuse_green, b: propMap.diffuse_blue, label: "RGB(diffuse)" }
+              : propMap.r && propMap.g && propMap.b
+                ? { r: propMap.r, g: propMap.g, b: propMap.b, label: "RGB(r/g/b)" }
+                : null;
+
+        const evaluateColorCandidate = (cand, isSh) => {
+          if (!cand) return { score: -1, chroma: 0, range: 0, isFloatNorm: false };
+          const isFloatType = cand.r.type.startsWith("float") || cand.r.type.startsWith("double");
           const sampleN = Math.min(availableVerts, 1024);
           const sampleStride = Math.max(1, Math.floor(availableVerts / sampleN));
-          for (let s = 0; s < availableVerts; s += sampleStride) {
-            const b0 = headerByteLength + s * stride;
-            const sr = Math.abs(getScalar(view, b0, pR));
-            const sg = Math.abs(getScalar(view, b0, pG));
-            const sb = Math.abs(getScalar(view, b0, pB));
-            if (Number.isFinite(sr) && sr > maxSampleRgb) maxSampleRgb = sr;
-            if (Number.isFinite(sg) && sg > maxSampleRgb) maxSampleRgb = sg;
-            if (Number.isFinite(sb) && sb > maxSampleRgb) maxSampleRgb = sb;
+          const mags = [];
+          let valid = 0;
+
+          if (!isSh && isFloatType) {
+            for (let s = 0; s < availableVerts; s += sampleStride) {
+              const b0 = vertexDataStart + s * stride;
+              const rv = Math.abs(getScalar(view, b0, cand.r));
+              const gv = Math.abs(getScalar(view, b0, cand.g));
+              const bv = Math.abs(getScalar(view, b0, cand.b));
+              if (Number.isFinite(rv) && Number.isFinite(gv) && Number.isFinite(bv)) {
+                mags.push(Math.max(rv, gv, bv));
+              }
+            }
+            mags.sort((a, b) => a - b);
           }
-          rgbFloatIsNormalized = maxSampleRgb <= 1.05;
+          const p98 = mags.length > 0 ? mags[Math.floor(mags.length * 0.98)] : 255;
+          const isFloatNorm = !isSh && isFloatType && p98 <= 1.05;
+
+          let chromaSum = 0;
+          let minLum = 255;
+          let maxLum = 0;
+          for (let s = 0; s < availableVerts; s += sampleStride) {
+            const b0 = vertexDataStart + s * stride;
+            let rv = getScalar(view, b0, cand.r);
+            let gv = getScalar(view, b0, cand.g);
+            let bv = getScalar(view, b0, cand.b);
+            if (!Number.isFinite(rv) || !Number.isFinite(gv) || !Number.isFinite(bv)) continue;
+            if (isSh && isFloatType) {
+              rv = (0.5 + shC0 * rv) * 255;
+              gv = (0.5 + shC0 * gv) * 255;
+              bv = (0.5 + shC0 * bv) * 255;
+            } else if (isFloatNorm) {
+              rv *= 255;
+              gv *= 255;
+              bv *= 255;
+            }
+            rv = clamp(rv, 0, 255);
+            gv = clamp(gv, 0, 255);
+            bv = clamp(bv, 0, 255);
+            const chroma = Math.abs(rv - gv) + Math.abs(gv - bv) + Math.abs(bv - rv);
+            const lum = 0.2126 * rv + 0.7152 * gv + 0.0722 * bv;
+            chromaSum += chroma;
+            if (lum < minLum) minLum = lum;
+            if (lum > maxLum) maxLum = lum;
+            valid++;
+          }
+          const avgChroma = valid > 0 ? chromaSum / valid : 0;
+          const lumRange = valid > 0 ? maxLum - minLum : 0;
+          return {
+            score: avgChroma * 4 + lumRange,
+            chroma: avgChroma,
+            range: lumRange,
+            isFloatNorm,
+            isFloatSh: isSh && isFloatType
+          };
+        };
+
+        const shStats = evaluateColorCandidate(shCand, true);
+        const rgbStats = evaluateColorCandidate(rgbCand, false);
+
+        let chosenCand = null;
+        let isShFloatColor = false;
+        let rgbFloatIsNormalized = false;
+        let colorSourceLabel = "Default(色属性なし)";
+
+        if (shCand && rgbCand) {
+          // Prefer SH if it has genuine color variation; if SH is flat/grayscale while RGB has color, use RGB
+          if (shStats.chroma >= 0.5 || shStats.score >= rgbStats.score) {
+            chosenCand = shCand;
+            isShFloatColor = shStats.isFloatSh;
+            colorSourceLabel = shCand.label;
+          } else {
+            chosenCand = rgbCand;
+            rgbFloatIsNormalized = rgbStats.isFloatNorm;
+            colorSourceLabel = rgbCand.label;
+          }
+        } else if (shCand) {
+          chosenCand = shCand;
+          isShFloatColor = shStats.isFloatSh;
+          colorSourceLabel = shCand.label;
+        } else if (rgbCand) {
+          chosenCand = rgbCand;
+          rgbFloatIsNormalized = rgbStats.isFloatNorm;
+          colorSourceLabel = rgbCand.label;
         }
 
+        const pR = chosenCand ? chosenCand.r : null;
+        const pG = chosenCand ? chosenCand.g : null;
+        const pB = chosenCand ? chosenCand.b : null;
+
         let written = 0;
+        let sampleColorTag = "";
         for (let i = 0; i < targetCount; i++) {
           if ((i & 32767) === 0 && i > 0) {
             const pct = 45 + Math.round((i / targetCount) * 45);
@@ -2860,7 +2972,7 @@
           }
 
           const srcIdx = Math.min(availableVerts - 1, Math.floor(i * step));
-          const base = headerByteLength + srcIdx * stride;
+          const base = vertexDataStart + srcIdx * stride;
           const x = getScalar(view, base, pX);
           const y = getScalar(view, base, pY);
           const z = getScalar(view, base, pZ);
@@ -2871,18 +2983,21 @@
             let rv = getScalar(view, base, pR);
             let gv = getScalar(view, base, pG);
             let bv = getScalar(view, base, pB);
-            if (isShColor) {
-              rv = (0.5 + shC0 * rv) * 255;
-              gv = (0.5 + shC0 * gv) * 255;
-              bv = (0.5 + shC0 * bv) * 255;
+            if (isShFloatColor) {
+              rv = (0.5 + shC0 * (Number.isFinite(rv) ? rv : 0)) * 255;
+              gv = (0.5 + shC0 * (Number.isFinite(gv) ? gv : 0)) * 255;
+              bv = (0.5 + shC0 * (Number.isFinite(bv) ? bv : 0)) * 255;
             } else if (rgbFloatIsNormalized) {
-              rv *= 255;
-              gv *= 255;
-              bv *= 255;
+              rv = (Number.isFinite(rv) ? rv : 0) * 255;
+              gv = (Number.isFinite(gv) ? gv : 0) * 255;
+              bv = (Number.isFinite(bv) ? bv : 0) * 255;
             }
-            r = clamp(Math.round(rv), 0, 255);
-            g = clamp(Math.round(gv), 0, 255);
-            b = clamp(Math.round(bv), 0, 255);
+            r = clamp(Math.round(Number.isFinite(rv) ? rv : 200), 0, 255);
+            g = clamp(Math.round(Number.isFinite(gv) ? gv : 200), 0, 255);
+            b = clamp(Math.round(Number.isFinite(bv) ? bv : 200), 0, 255);
+          }
+          if (!sampleColorTag && written === Math.min(10, Math.floor(targetCount * 0.5))) {
+            sampleColorTag = ` [${r},${g},${b}]`;
           }
 
           let alphaByte = 220;
@@ -2949,7 +3064,7 @@
           positions: outPos.subarray(0, written * 3),
           covs: outCov.subarray(0, written * 6),
           rgba: outRgba.subarray(0, written * 4),
-          colorSource: colorSourceLabel
+          colorSource: colorSourceLabel + sampleColorTag
         };
       }
 
@@ -3153,135 +3268,124 @@
           } else if (ext === ".splat") {
             parsed = parseSplatBuffer(arrayBuffer, budget);
           } else {
-            throw new Error(".spz 形式の直接デコーダは現在 .ply / .splat に変換してご利用ください。");
+            throw new Error(".spz 形式の読み込みは現在 .ply / .splat 変換後のファイルをご利用ください。");
           }
 
           if (!parsed || parsed.count <= 0) {
-            throw new Error("有効なスプラット頂点が見つかりませんでした。");
+            throw new Error("有効なスプラットデータが見つかりませんでした。");
           }
 
-          updateProgress(92, "Morton空間最適化＆GPU転送中...", `${parsed.count.toLocaleString()} 粒を配置中`);
+          updateProgress(92, "空間最適化（Mortonソート）中...", `${parsed.count.toLocaleString()} 粒を空間整列中`);
           await nextPaint();
 
-          const mortonData = sortDatasetByMorton(parsed);
-          splatCount = mortonData.count;
-          rawPositions = new Float32Array(
-            mortonData.positions.buffer.slice(
-              mortonData.positions.byteOffset,
-              mortonData.positions.byteOffset + mortonData.positions.byteLength
-            )
-          );
-          rawCovs = new Float32Array(
-            mortonData.covs.buffer.slice(
-              mortonData.covs.byteOffset,
-              mortonData.covs.byteOffset + mortonData.covs.byteLength
-            )
-          );
-          rawRgba = new Uint8Array(
-            mortonData.rgba.buffer.slice(
-              mortonData.rgba.byteOffset,
-              mortonData.rgba.byteOffset + mortonData.rgba.byteLength
-            )
-          );
+          const mortonSorted = sortDatasetByMorton({
+            count: parsed.count,
+            positions: new Float32Array(parsed.positions),
+            covs: new Float32Array(parsed.covs),
+            rgba: new Uint8Array(parsed.rgba)
+          });
 
+          splatCount = mortonSorted.count;
+          rawPositions = mortonSorted.positions;
+          rawCovs = mortonSorted.covs;
+          rawRgba = mortonSorted.rgba;
+
+          // Auto-fit model scale to a comfortable viewing radius if enabled
           if (ui.autoFitCheck && ui.autoFitCheck.checked && splatCount > 0) {
-            const rob = computeRobustBounds(rawPositions, splatCount, null);
-            const span = Math.max(
-              rob.max[0] - rob.min[0],
-              rob.max[1] - rob.min[1],
-              rob.max[2] - rob.min[2]
-            );
-            if (Number.isFinite(span) && span > 1e-5) {
-              const fitScale = 8.0 / span;
-              const covScale2 = fitScale * fitScale;
-              const cx = rob.center[0];
-              const cy = rob.center[1];
-              const cz = rob.center[2];
-              for (let i = 0; i < splatCount; i++) {
-                rawPositions[i * 3] = (rawPositions[i * 3] - cx) * fitScale;
-                rawPositions[i * 3 + 1] = (rawPositions[i * 3 + 1] - cy) * fitScale;
-                rawPositions[i * 3 + 2] = (rawPositions[i * 3 + 2] - cz) * fitScale;
-                rawCovs[i * 6] *= covScale2;
-                rawCovs[i * 6 + 1] *= covScale2;
-                rawCovs[i * 6 + 2] *= covScale2;
-                rawCovs[i * 6 + 3] *= covScale2;
-                rawCovs[i * 6 + 4] *= covScale2;
-                rawCovs[i * 6 + 5] *= covScale2;
-              }
+            const bounds = computeRobustBounds(rawPositions, splatCount, null);
+            const targetRadius = 4.0;
+            const fitScale = bounds.radius > 1e-4 ? targetRadius / bounds.radius : 1.0;
+            const fitScale2 = fitScale * fitScale;
+            for (let i = 0; i < splatCount; i++) {
+              rawPositions[i * 3] = (rawPositions[i * 3] - bounds.center[0]) * fitScale;
+              rawPositions[i * 3 + 1] = (rawPositions[i * 3 + 1] - bounds.center[1]) * fitScale;
+              rawPositions[i * 3 + 2] = (rawPositions[i * 3 + 2] - bounds.center[2]) * fitScale;
+
+              rawCovs[i * 6] *= fitScale2;
+              rawCovs[i * 6 + 1] *= fitScale2;
+              rawCovs[i * 6 + 2] *= fitScale2;
+              rawCovs[i * 6 + 3] *= fitScale2;
+              rawCovs[i * 6 + 4] *= fitScale2;
+              rawCovs[i * 6 + 5] *= fitScale2;
             }
           }
 
-          rebuildVisibleSubset(true, true);
+          updateProgress(98, "GPUへ転送中...", "WebGL2テクスチャ構築中");
+          await nextPaint();
 
-          updateProgress(100, "読み込み完了", `${splatCount.toLocaleString()} スプラット表示中`);
-          const colorInfo = parsed.colorSource ? ` / 色: ${parsed.colorSource}` : "";
+          rebuildVisibleSubset(true, true);
+          updateProgress(100, "読み込み完了", `${splatCount.toLocaleString()} 粒を表示中`);
           setStatus(
-            `表示完了: ${file.name}（${splatCount.toLocaleString()} 粒 / ${renderBackend === "webgl2" ? "WebGL2" : "Soft3D"}${colorInfo}）`
+            `読み込み完了: ${file.name}（${splatCount.toLocaleString()} 粒 / 色: ${parsed.colorSource || "不明"}）`
           );
         } catch (err) {
-          setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`, true);
-          updateProgress(0, "読み込みエラー", "再試行してください");
+          console.error(err);
+          updateProgress(0, "読み込みエラー", "");
+          setStatus(
+            `読み込みエラー: ${err && err.message ? err.message : String(err)}`,
+            true
+          );
         } finally {
           isLoading = false;
           setLoadingOverlayVisible(false);
-          wakeRenderLoop(500);
+          wakeRenderLoop(800);
         }
       }
 
       function bindNavigationControls() {
-        bindCanvasPointerEvents(ui.canvas);
+        if (navBound) return;
         navBound = true;
+        bindCanvasPointerEvents(ui.canvas);
 
         window.addEventListener("pointermove", (e) => {
-          if (!isDragging || e.pointerId !== activePointerId) return;
+          if (!isDragging) return;
+          if (activePointerId !== null && e.pointerId !== activePointerId) return;
 
           const dx = e.clientX - lastPointerX;
           const dy = e.clientY - lastPointerY;
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
+          if (dx === 0 && dy === 0) return;
 
-          const fovFactor = Number(ui.fovRange.value) / 75;
-          const userSens = Number(ui.dragSensRange.value);
+          const userSens = Number(ui.dragSensRange.value) || 1.0;
+          const fovFactor = (Number(ui.fovRange.value) || 75) / 75;
 
           if (dragMode === "pan") {
-            // Unrestricted 3D Pan (horizontal strafe + vertical elevation Y) with PDF grab feel
             const basis = getCameraBasis();
-            const panRight = horizonLock ? [Math.cos(currentYaw), 0, -Math.sin(currentYaw)] : basis.right;
-            const panUp = horizonLock ? [0, 1, 0] : basis.up;
-            const panScale =
-              Math.max(cameraMode === "orbit" ? orbitDistance : sceneRadius * 0.45, 0.25) *
-              0.0022 *
-              userSens;
-            const moveRight = -dx * panScale;
-            const moveUp = dy * panScale;
-
-            camPos[0] += panRight[0] * moveRight + panUp[0] * moveUp;
-            camPos[1] += panRight[1] * moveRight + panUp[1] * moveUp;
-            camPos[2] += panRight[2] * moveRight + panUp[2] * moveUp;
-
+            const panScale = Math.max(sceneRadius * 0.0022, orbitDistance * 0.0018, 0.003) * userSens;
+            const moveX = (-dx * basis.right[0] + dy * basis.up[0]) * panScale;
+            const moveY = (-dx * basis.right[1] + dy * basis.up[1]) * panScale;
+            const moveZ = (-dx * basis.right[2] + dy * basis.up[2]) * panScale;
+            camPos[0] += moveX;
+            camPos[1] += moveY;
+            camPos[2] += moveZ;
             if (cameraMode === "orbit") {
-              orbitTarget[0] += panRight[0] * moveRight + panUp[0] * moveUp;
-              orbitTarget[1] += panRight[1] * moveRight + panUp[1] * moveUp;
-              orbitTarget[2] += panRight[2] * moveRight + panUp[2] * moveUp;
+              orbitTarget[0] += moveX;
+              orbitTarget[1] += moveY;
+              orbitTarget[2] += moveZ;
             }
           } else if (dragMode === "roll" && !horizonLock) {
-            // Direct camera roll around local forward axis (only available when horizonLock is OFF)
-            const basis = quatToBasis(camQuat);
-            const rollAngle = -dx * 0.004 * userSens;
+            const basis = getCameraBasis();
+            const rollAngle = -dx * 0.0045 * userSens;
             const qRoll = quatFromAxisAngle(basis.forward, rollAngle);
             camQuat = quatMul(qRoll, camQuat);
           } else if (!horizonLock) {
-            // Horizon Lock OFF: free 3D local-axis rotation (naturally introduces roll on diagonal drags)
+            // Horizon Lock OFF: free 3D quaternion look rotation around camera's current local axes
+            const basis = getCameraBasis();
             const radPerPx = 0.0028 * fovFactor * userSens;
-            const basis = quatToBasis(camQuat);
-            const qLocalYaw = quatFromAxisAngle(basis.up, dx * radPerPx);
-            const qLocalPitch = quatFromAxisAngle(basis.right, dy * radPerPx);
-            camQuat = quatMul(qLocalYaw, quatMul(qLocalPitch, camQuat));
+            const qYaw = quatFromAxisAngle(basis.up, dx * radPerPx);
+            const qPitch = quatFromAxisAngle(basis.right, dy * radPerPx);
+            camQuat = quatMul(qYaw, quatMul(qPitch, camQuat));
           } else {
-            // Horizon Lock ON: PDF hand-tool "grab and pull" look rotation with Roll === 0 and Pitch clamped
+            // Horizon Lock ON: PDF hand-tool "grab and pull" look rotation with Roll === 0.
+            // In Orbit mode, keep pitch strictly locked to 0° so dragging orbits horizontally without tilting.
             const radPerPx = 0.0028 * fovFactor * userSens;
             targetYaw += dx * radPerPx;
-            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            if (cameraMode === "orbit") {
+              targetPitch = 0;
+            } else {
+              targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            }
           }
           triggerDynamicInteraction(160);
         });
@@ -3331,25 +3435,32 @@
           }
           orbitDistance = camAnim.startDist + (camAnim.endDist - camAnim.startDist) * ease;
           targetOrbitDistance = orbitDistance;
-          hasMotion = true;
-          if (tRaw >= 1) {
+
+          if (t >= 1) {
             camAnim = null;
           }
+          hasMotion = true;
         }
 
-        // 2. Inertial Yaw & Pitch Damping (when Horizon Lock is ON: Pitch clamped, Roll === 0)
+        // 2. Inertial Yaw & Pitch Damping (when Horizon Lock is ON: Roll === 0; Orbit also locks Pitch to 0°)
         if (horizonLock) {
-          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          targetPitch =
+            cameraMode === "orbit"
+              ? 0
+              : clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           const diffYaw = targetYaw - currentYaw;
           const diffPitch = targetPitch - currentPitch;
           if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
             const lerp = 1 - Math.exp(-18 * dt);
             currentYaw += diffYaw * lerp;
-            currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            currentPitch =
+              cameraMode === "orbit"
+                ? currentPitch + diffPitch * lerp
+                : clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
             hasMotion = true;
           } else if (diffYaw !== 0 || diffPitch !== 0) {
             currentYaw = targetYaw;
-            currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            currentPitch = targetPitch;
             hasMotion = true;
           }
         }
