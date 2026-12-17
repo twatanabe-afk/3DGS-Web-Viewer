@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-0848</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1148</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-0848
+        v2026.12.17-1148
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-0848
+          v2026.12.17-1148
         </span>
       </div>
       <button
@@ -728,8 +728,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 08:48 JST)
-      const APP_VERSION = "v2026.12.17-0848";
+      // Release Version based on issuance timestamp (2026-12-17 11:48 JST)
+      const APP_VERSION = "v2026.12.17-1148";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -2327,7 +2327,8 @@
         if (!sortWorker || !sortWorkerReady) {
           sortOnMainThread(basis.forward[0], basis.forward[1], basis.forward[2]);
         }
-        uploadSplatsToGPU(rawPositions, rawRgba, sortedIndices);
+        const activeOrder = sortedIndices || visibleIndices;
+        uploadSplatsToGPU(rawPositions, rawCovs, rawRgba, activeOrder);
 
         if (shouldResetCamera) {
           resetCameraView();
@@ -2771,6 +2772,41 @@
           rawPositions = new Float32Array(mortonData.positions);
           rawCovs = new Float32Array(mortonData.covs);
           rawRgba = new Uint8Array(mortonData.rgba);
+
+          if (ui.autoFitCheck && ui.autoFitCheck.checked && splatCount > 0) {
+            let minX = Infinity, minY = Infinity, minZ = Infinity;
+            let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+            for (let i = 0; i < splatCount; i++) {
+              const x = rawPositions[i * 3];
+              const y = rawPositions[i * 3 + 1];
+              const z = rawPositions[i * 3 + 2];
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (z < minZ) minZ = z;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+              if (z > maxZ) maxZ = z;
+            }
+            const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+            if (Number.isFinite(span) && span > 1e-5) {
+              const fitScale = 8.0 / span;
+              const covScale2 = fitScale * fitScale;
+              const cx = (minX + maxX) * 0.5;
+              const cy = (minY + maxY) * 0.5;
+              const cz = (minZ + maxZ) * 0.5;
+              for (let i = 0; i < splatCount; i++) {
+                rawPositions[i * 3] = (rawPositions[i * 3] - cx) * fitScale;
+                rawPositions[i * 3 + 1] = (rawPositions[i * 3 + 1] - cy) * fitScale;
+                rawPositions[i * 3 + 2] = (rawPositions[i * 3 + 2] - cz) * fitScale;
+                rawCovs[i * 6] *= covScale2;
+                rawCovs[i * 6 + 1] *= covScale2;
+                rawCovs[i * 6 + 2] *= covScale2;
+                rawCovs[i * 6 + 3] *= covScale2;
+                rawCovs[i * 6 + 4] *= covScale2;
+                rawCovs[i * 6 + 5] *= covScale2;
+              }
+            }
+          }
 
           rebuildVisibleSubset(true);
 
