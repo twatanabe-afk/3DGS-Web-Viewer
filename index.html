@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1601</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1626</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1601
+        v2026.12.17-1626
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1601
+          v2026.12.17-1626
         </span>
       </div>
       <button
@@ -650,7 +650,7 @@
       <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
         <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（水平維持・VでFly/Orbit切替）<br />
         <span class="font-semibold text-slate-200">右 / 中 / Shift+ドラッグ：</span>上下・左右へ自由に平行移動（地表面すれすれまで制限なし）<br />
-        <span class="font-semibold text-slate-200">ホイール：</span>水平移動（Shift+ホイールで上下高さ移動 / Alt+ホイールで視線方向へ接近）<br />
+        <span class="font-semibold text-slate-200">ホイール：</span>Flyは水平移動 / Orbitは無制限ズーム＆通り抜け前進（Shift+ホイールで上下・Alt+ホイールで視線方向へ前進）<br />
         <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
       </footer>
     </div>
@@ -749,11 +749,12 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 16:01 JST)
-      const APP_VERSION = "v2026.12.17-1601";
+      // Release Version based on issuance timestamp (2026-12-17 16:26 JST)
+      const APP_VERSION = "v2026.12.17-1626";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
+      const ORBIT_PUSH_THRESHOLD = 0.15;
       const BG_COLORS = {
         dark: [14 / 255, 17 / 255, 23 / 255, 1.0],
         gray: [58 / 255, 64 / 255, 74 / 255, 1.0],
@@ -873,16 +874,12 @@
       let elevButtonDir = 0; // -1 (down), 0 (idle), +1 (up)
 
       // Splat Dataset & Spatial Acceleration State
-      // Per splat (32 bytes aligned):
-      //   pos: Float32Array (3 * N)
-      //   cov: Float32Array (6 * N) -> [cxx, cxy, cxz, cyy, cyz, czz]
-      //   rgba: Uint8Array (4 * N) -> [r, g, b, a]
       let splatCount = 0;
       let rawPositions = null;
       let rawCovs = null;
       let rawRgba = null;
-      let visibleIndices = null; // Filtered by 3D crop & budget
-      let sortedIndices = null;  // Depth-sorted indices from worker or main-thread radix sort
+      let visibleIndices = null;
+      let sortedIndices = null;
 
       let sortWorker = null;
       let sortWorkerReady = false;
@@ -895,9 +892,9 @@
       let glProg = null;
       let glQuadVbo = null;
       let glIdxVbo = null;
-      let glSplatIdxVbo = null; // Instanced Uint32Array of depth-sorted splat indices
-      let glTexDataA = null; // RGBA32UI: [posX, posY, posZ, packedRGBA]
-      let glTexDataB = null; // RGBA32UI: [cov01, cov23, cov45, covMaxScaleFloatBits]
+      let glSplatIdxVbo = null;
+      let glTexDataA = null;
+      let glTexDataB = null;
       let glTexWidth = 1024;
       let glTexHeight = 1;
       let glUniforms = {};
@@ -1114,12 +1111,21 @@
             : "cam-mode-pill rounded-full px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/15 transition";
         });
         if (cameraMode === "orbit") {
-          orbitTarget = sceneCenter.slice();
-          const dx = camPos[0] - orbitTarget[0];
-          const dy = camPos[1] - orbitTarget[1];
-          const dz = camPos[2] - orbitTarget[2];
-          orbitDistance = Math.max(0.05, Math.hypot(dx, dy, dz) || sceneRadius * 1.2);
-          targetOrbitDistance = orbitDistance;
+          // Place orbit pivot directly ahead along current look ray so switching to Orbit never snaps camera position
+          const basis = getCameraBasis();
+          const distToCenter = Math.hypot(
+            camPos[0] - sceneCenter[0],
+            camPos[1] - sceneCenter[1],
+            camPos[2] - sceneCenter[2]
+          );
+          const pivotDist = Math.max(ORBIT_PUSH_THRESHOLD, distToCenter || sceneRadius * 1.2);
+          orbitTarget = [
+            camPos[0] + basis.forward[0] * pivotDist,
+            camPos[1] + basis.forward[1] * pivotDist,
+            camPos[2] + basis.forward[2] * pivotDist
+          ];
+          orbitDistance = pivotDist;
+          targetOrbitDistance = pivotDist;
         }
         forwardVelocity = 0;
         wakeRenderLoop(300);
@@ -1322,7 +1328,7 @@
           ];
           orbitTarget = nextTarget;
           if (cameraMode === "orbit") {
-            targetOrbitDistance = Math.max(0.02, orbitDistance * 0.65);
+            targetOrbitDistance = Math.max(ORBIT_PUSH_THRESHOLD, orbitDistance * 0.65);
           } else {
             camAnim = {
               startTime: performance.now(),
@@ -1362,19 +1368,37 @@
               if (cameraMode === "orbit") {
                 orbitTarget[1] += dy;
               }
-            } else if (e.altKey && cameraMode === "fly") {
-              // Alt + Wheel: move directly along 3D view ray (lets you fly straight down to the ground you look at)
+            } else if (e.altKey) {
+              // Alt + Wheel: unrestricted 3D dolly directly along view ray in both Fly and Orbit modes
               const basis = getCameraBasis();
               const d = (-delta / 100) * step * 1.1;
               camPos[0] += basis.forward[0] * d;
               camPos[1] += basis.forward[1] * d;
               camPos[2] += basis.forward[2] * d;
+              if (cameraMode === "orbit") {
+                orbitTarget[0] += basis.forward[0] * d;
+                orbitTarget[1] += basis.forward[1] * d;
+                orbitTarget[2] += basis.forward[2] * d;
+              }
             } else if (cameraMode === "orbit") {
-              targetOrbitDistance = clamp(
-                targetOrbitDistance + (delta / 100) * step * 2.2,
-                0.01,
-                Math.max(sceneRadius * 200, 2000)
-              );
+              // Unrestricted Orbit zoom with Dolly-Through:
+              // - Zooming out has no upper distance limit.
+              // - Zooming in past the orbit pivot pushes orbitTarget forward along the view ray
+              //   so you never get stuck at the center and can move freely down to the ground surface.
+              const zoomStep = Math.max(orbitDistance * 0.12, step * 1.15);
+              const zoomDelta = (delta / 100) * zoomStep;
+              const nextDist = targetOrbitDistance + zoomDelta;
+
+              if (nextDist < ORBIT_PUSH_THRESHOLD) {
+                const pushForward = ORBIT_PUSH_THRESHOLD - nextDist;
+                const basis = getCameraBasis();
+                orbitTarget[0] += basis.forward[0] * pushForward;
+                orbitTarget[1] += basis.forward[1] * pushForward;
+                orbitTarget[2] += basis.forward[2] * pushForward;
+                targetOrbitDistance = ORBIT_PUSH_THRESHOLD;
+              } else {
+                targetOrbitDistance = nextDist;
+              }
             } else {
               forwardVelocity += (-delta / 100) * step;
             }
@@ -1503,7 +1527,7 @@
             j11 = uOrthoScale.y;
             j12 = 0.0;
           } else {
-            float zCam = max(-t.z, 0.005);
+            float zCam = max(-t.z, 0.002);
             float invZ = 1.0 / zCam;
             float invZ2 = invZ * invZ;
 
@@ -1988,12 +2012,17 @@
         ];
 
         const aspect = Math.max(0.1, (ui.canvas.width || 1) / Math.max(1, ui.canvas.height || 1));
-        const near = 0.005;
-        const far = Math.max(2000, sceneRadius * 200);
+        const near = 0.002;
+        const distFromScene = Math.hypot(
+          camPos[0] - sceneCenter[0],
+          camPos[1] - sceneCenter[1],
+          camPos[2] - sceneCenter[2]
+        );
+        const far = Math.max(5000, sceneRadius * 500, orbitDistance * 20, distFromScene * 10);
         let proj;
 
         if (isOrthographic) {
-          const halfH = Math.max(0.5, orbitDistance * 0.55);
+          const halfH = Math.max(0.05, orbitDistance * 0.55);
           const halfW = halfH * aspect;
           const sx = 1 / halfW;
           const sy = 1 / halfH;
@@ -2296,7 +2325,7 @@
 
           gl.uniform1i(glUniforms.uIsOrtho, isOrthographic ? 1 : 0);
           const aspect = Math.max(0.1, w / Math.max(1, h));
-          const halfH = Math.max(0.5, orbitDistance * 0.55);
+          const halfH = Math.max(0.05, orbitDistance * 0.55);
           const halfW = halfH * aspect;
           gl.uniform2f(glUniforms.uOrthoScale, w / (2 * halfW), h / (2 * halfH));
 
@@ -3094,88 +3123,88 @@
           }
         }
 
-          // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped, Roll === 0)
-          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-          const diffYaw = targetYaw - currentYaw;
-          const diffPitch = targetPitch - currentPitch;
-          if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
-            const lerp = 1 - Math.exp(-18 * dt);
-            currentYaw += diffYaw * lerp;
-            currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-            hasMotion = true;
-          } else if (diffYaw !== 0 || diffPitch !== 0) {
-            currentYaw = targetYaw;
-            currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+        // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped, Roll === 0)
+        targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+        const diffYaw = targetYaw - currentYaw;
+        const diffPitch = targetPitch - currentPitch;
+        if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
+          const lerp = 1 - Math.exp(-18 * dt);
+          currentYaw += diffYaw * lerp;
+          currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          hasMotion = true;
+        } else if (diffYaw !== 0 || diffPitch !== 0) {
+          currentYaw = targetYaw;
+          currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          hasMotion = true;
+        }
+
+        // Strictly horizontal forward & right vectors on XZ plane (Y === 0)
+        const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
+        const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
+
+        if (cameraMode === "orbit") {
+          const diffDist = targetOrbitDistance - orbitDistance;
+          if (Math.abs(diffDist) > 0.0005) {
+            orbitDistance += diffDist * (1 - Math.exp(-16 * dt));
             hasMotion = true;
           }
+          const basis = getCameraBasis();
+          camPos[0] = orbitTarget[0] - basis.forward[0] * orbitDistance;
+          camPos[1] = orbitTarget[1] - basis.forward[1] * orbitDistance;
+          camPos[2] = orbitTarget[2] - basis.forward[2] * orbitDistance;
+        } else if (Math.abs(forwardVelocity) > 0.0001) {
+          // Move strictly along horizontal XZ plane so elevation (camPos[1]) never drifts during wheel scroll
+          const lockedY = camPos[1];
+          camPos[0] += forwardXZ[0] * forwardVelocity * dt * 7.5;
+          camPos[2] += forwardXZ[2] * forwardVelocity * dt * 7.5;
+          camPos[1] = lockedY;
+          forwardVelocity *= Math.exp(-10 * dt);
+          if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
+          hasMotion = true;
+        }
 
-          // Strictly horizontal forward & right vectors on XZ plane (Y === 0)
-          const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
-          const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
+        // 3. WASD / Arrow (strictly horizontal XZ) & Q / E / UI Buttons (vertical height Y)
+        if (pressedKeys.size > 0 || elevButtonDir !== 0) {
+          const speedMult = Number(ui.moveSpeedRange.value);
+          const walkSpeed = Math.max(sceneRadius * 0.45, 1.2) * speedMult * dt;
 
-          if (cameraMode === "orbit") {
-            const diffDist = targetOrbitDistance - orbitDistance;
-            if (Math.abs(diffDist) > 0.0005) {
-              orbitDistance += diffDist * (1 - Math.exp(-16 * dt));
-              hasMotion = true;
+          let moveF = 0;
+          let moveR = 0;
+          let moveU = elevButtonDir;
+
+          if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveF += 1;
+          if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveF -= 1;
+          if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) moveR += 1;
+          if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) moveR -= 1;
+          if (pressedKeys.has("KeyE")) moveU += 1;
+          if (pressedKeys.has("KeyQ")) moveU -= 1;
+
+          if (moveF !== 0 || moveR !== 0 || moveU !== 0) {
+            let hx = forwardXZ[0] * moveF + rightXZ[0] * moveR;
+            let hz = forwardXZ[2] * moveF + rightXZ[2] * moveR;
+            const hLen = Math.hypot(hx, hz);
+            if (hLen > 0.0001) {
+              hx = (hx / hLen) * walkSpeed;
+              hz = (hz / hLen) * walkSpeed;
+            } else {
+              hx = 0;
+              hz = 0;
             }
-            const basis = getCameraBasis();
-            camPos[0] = orbitTarget[0] - basis.forward[0] * orbitDistance;
-            camPos[1] = orbitTarget[1] - basis.forward[1] * orbitDistance;
-            camPos[2] = orbitTarget[2] - basis.forward[2] * orbitDistance;
-          } else if (Math.abs(forwardVelocity) > 0.0001) {
-            // Move strictly along horizontal XZ plane so elevation (camPos[1]) never drifts during wheel scroll
-            const lockedY = camPos[1];
-            camPos[0] += forwardXZ[0] * forwardVelocity * dt * 7.5;
-            camPos[2] += forwardXZ[2] * forwardVelocity * dt * 7.5;
-            camPos[1] = lockedY;
-            forwardVelocity *= Math.exp(-10 * dt);
-            if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
-            hasMotion = true;
-          }
+            const hy = moveU * walkSpeed * 0.85;
 
-          // 3. WASD / Arrow (strictly horizontal XZ) & Q / E / UI Buttons (vertical height Y)
-          if (pressedKeys.size > 0 || elevButtonDir !== 0) {
-            const speedMult = Number(ui.moveSpeedRange.value);
-            const walkSpeed = Math.max(sceneRadius * 0.45, 1.2) * speedMult * dt;
+            camPos[0] += hx;
+            camPos[1] += hy;
+            camPos[2] += hz;
 
-            let moveF = 0;
-            let moveR = 0;
-            let moveU = elevButtonDir;
-
-            if (pressedKeys.has("KeyW") || pressedKeys.has("ArrowUp")) moveF += 1;
-            if (pressedKeys.has("KeyS") || pressedKeys.has("ArrowDown")) moveF -= 1;
-            if (pressedKeys.has("KeyD") || pressedKeys.has("ArrowRight")) moveR += 1;
-            if (pressedKeys.has("KeyA") || pressedKeys.has("ArrowLeft")) moveR -= 1;
-            if (pressedKeys.has("KeyE")) moveU += 1;
-            if (pressedKeys.has("KeyQ")) moveU -= 1;
-
-            if (moveF !== 0 || moveR !== 0 || moveU !== 0) {
-              let hx = forwardXZ[0] * moveF + rightXZ[0] * moveR;
-              let hz = forwardXZ[2] * moveF + rightXZ[2] * moveR;
-              const hLen = Math.hypot(hx, hz);
-              if (hLen > 0.0001) {
-                hx = (hx / hLen) * walkSpeed;
-                hz = (hz / hLen) * walkSpeed;
-              } else {
-                hx = 0;
-                hz = 0;
-              }
-              const hy = moveU * walkSpeed * 0.85;
-
-              camPos[0] += hx;
-              camPos[1] += hy;
-              camPos[2] += hz;
-
-              if (cameraMode === "orbit") {
-                orbitTarget[0] += hx;
-                orbitTarget[1] += hy;
-                orbitTarget[2] += hz;
-              }
-              hasMotion = true;
-              triggerDynamicInteraction(160);
+            if (cameraMode === "orbit") {
+              orbitTarget[0] += hx;
+              orbitTarget[1] += hy;
+              orbitTarget[2] += hz;
             }
+            hasMotion = true;
+            triggerDynamicInteraction(160);
           }
+        }
 
         if (hasMotion) {
           wakeRenderLoop(350);
