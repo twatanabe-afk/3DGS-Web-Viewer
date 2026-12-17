@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1148</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1200</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1148
+        v2026.12.17-1200
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1148
+          v2026.12.17-1200
         </span>
       </div>
       <button
@@ -728,8 +728,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 11:48 JST)
-      const APP_VERSION = "v2026.12.17-1148";
+      // Release Version based on issuance timestamp (2026-12-17 12:00 JST)
+      const APP_VERSION = "v2026.12.17-1200";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -1410,14 +1410,14 @@
           }
 
           vec2 ndcCenter = clipCenter.xy / clipCenter.w;
-          if (abs(ndcCenter.x) > 1.35 || abs(ndcCenter.y) > 1.35) {
+          if (abs(ndcCenter.x) > 1.8 || abs(ndcCenter.y) > 1.8) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             return;
           }
 
           if (uDisplayMode == 1) {
             // Centers mode: compact uniform point marker
-            float pxRadius = clamp(max(uFocal.x, uFocal.y) * 0.0045 / max(clipCenter.w, 0.25), 1.5, 10.0);
+            float pxRadius = clamp(max(uFocal.x, uFocal.y) * 0.0055 / max(clipCenter.w, 0.25), 1.8, 12.0);
             vec2 offsetNdc = (aQuadPos * pxRadius * 2.0) / max(uViewport, vec2(1.0));
             gl_Position = vec4(ndcCenter.x + offsetNdc.x, ndcCenter.y + offsetNdc.y, clipCenter.z / clipCenter.w, 1.0);
             vUv = aQuadPos;
@@ -1439,23 +1439,24 @@
 
           // Project 3D covariance onto screen-space 2x2 covariance via Jacobian & camera view basis
           vec3 t = (uView * vec4(center, 1.0)).xyz;
-          float zCam = max(-t.z, 0.05);
+          float zCam = max(-t.z, 0.08);
           float invZ = 1.0 / zCam;
           float invZ2 = invZ * invZ;
 
-          float limX = 1.3 * (uViewport.x * 0.5 / max(uFocal.x, 1.0));
-          float limY = 1.3 * (uViewport.y * 0.5 / max(uFocal.y, 1.0));
+          float limX = 1.5 * (uViewport.x * 0.5 / max(uFocal.x, 1.0));
+          float limY = 1.5 * (uViewport.y * 0.5 / max(uFocal.y, 1.0));
           float tx = clamp(t.x * invZ, -limX, limX) * zCam;
           float ty = clamp(t.y * invZ, -limY, limY) * zCam;
 
-          // Row-major Jacobian J (2x3)
+          // Jacobian J (2x3) for perspective projection in view space (x_ndc ~ fx * x / (-z), y_ndc ~ fy * y / (-z))
           float j00 = uFocal.x * invZ;
           float j02 = -uFocal.x * tx * invZ2;
           float j11 = uFocal.y * invZ;
           float j12 = -uFocal.y * ty * invZ2;
 
           // Rotate world covariance into view space: V_view = R_view * Cov_world * R_view^T
-          mat3 R = mat3(uView);
+          // Note: mat3(uView) is column-major so transpose(mat3(uView)) is the upper-left rotation R
+          mat3 R = transpose(mat3(uView));
           mat3 covW = mat3(
             cxx, cxy, cxz,
             cxy, cyy, cyz,
@@ -1473,16 +1474,16 @@
           float m11 = j11 * covV[1][1] + j12 * covV[2][1];
           float m12 = j11 * covV[1][2] + j12 * covV[2][2];
 
-          float a = (m00 * j00 + m02 * j02) * s2 + 0.08;
+          float a = (m00 * j00 + m02 * j02) * s2 + 0.12;
           float b = (m00 * j10 + m01 * j11 + m02 * j12) * s2;
-          float c = (m11 * j11 + m12 * j12) * s2 + 0.08;
+          float c = (m11 * j11 + m12 * j12) * s2 + 0.12;
 
           // Eigen-decomposition of symmetric 2x2 covariance for oriented anisotropic ellipse axes
           float trace = a + c;
           float diff = a - c;
           float disc = sqrt(max(diff * diff * 0.25 + b * b, 0.0));
-          float lambda1 = max(0.05, trace * 0.5 + disc);
-          float lambda2 = max(0.05, trace * 0.5 - disc);
+          float lambda1 = max(0.08, trace * 0.5 + disc);
+          float lambda2 = max(0.08, trace * 0.5 - disc);
 
           float angle = 0.5 * atan(2.0 * b, diff);
           float cosA = cos(angle);
@@ -1490,8 +1491,8 @@
 
           // Tight 2.45-sigma cutoff radius for crisp Gaussian edges without blurry halo
           float sigmaCutoff = 2.45;
-          float r1 = clamp(sqrt(lambda1) * sigmaCutoff, 0.35, 180.0);
-          float r2 = clamp(sqrt(lambda2) * sigmaCutoff, 0.35, 180.0);
+          float r1 = clamp(sqrt(lambda1) * sigmaCutoff, 0.5, 180.0);
+          float r2 = clamp(sqrt(lambda2) * sigmaCutoff, 0.5, 180.0);
 
           vec2 localAxis = vec2(aQuadPos.x * r1, aQuadPos.y * r2);
           vec2 offsetPx = vec2(
@@ -1781,6 +1782,8 @@
         sortedIndices = indices ? indices.slice() : null;
         if (!gl || !glProg || count === 0) return;
 
+        gl.getError(); // Clear any prior WebGL error flag
+
         glTexWidth = 1024;
         glTexHeight = Math.max(1, Math.ceil(count / glTexWidth));
         const totalTexels = glTexWidth * glTexHeight;
@@ -1803,7 +1806,7 @@
           const r = rgba[cOff] & 0xff;
           const g = rgba[cOff + 1] & 0xff;
           const b = rgba[cOff + 2] & 0xff;
-          const a = rgba[cOff + 3] & 0xff;
+          const a = Math.max(24, rgba[cOff + 3] & 0xff);
           bufA[dOff + 3] = (r | (g << 8) | (b << 16) | (a << 24)) >>> 0;
 
           if (covs) {
@@ -1811,10 +1814,10 @@
             bufB[dOff + 1] = packHalf2x16JS(covs[covOff + 2], covs[covOff + 3]);
             bufB[dOff + 2] = packHalf2x16JS(covs[covOff + 4], covs[covOff + 5]);
           } else {
-            const fallbackCov = packHalf2x16JS(0.0025, 0.0);
+            const fallbackCov = packHalf2x16JS(0.004, 0.0);
             bufB[dOff] = fallbackCov;
-            bufB[dOff + 1] = packHalf2x16JS(0.0, 0.0025);
-            bufB[dOff + 2] = packHalf2x16JS(0.0, 0.0025);
+            bufB[dOff + 1] = packHalf2x16JS(0.0, 0.004);
+            bufB[dOff + 2] = packHalf2x16JS(0.0, 0.004);
           }
           bufB[dOff + 3] = 0;
         }
@@ -1856,6 +1859,13 @@
           gl.UNSIGNED_INT,
           bufB
         );
+
+        const texErr = gl.getError();
+        if (texErr !== gl.NO_ERROR) {
+          switchToSoftwareFallback(
+            `GPUテクスチャ転送エラー (0x${texErr.toString(16)}) のため、ソフトウェア3D描画に切り替えて表示します。`
+          );
+        }
       }
 
       function computeViewProjMatrix() {
@@ -2323,17 +2333,17 @@
 
         uploadPositionsToWorker();
         const basis = getCameraBasis();
-        requestDepthSort(basis.forward, true);
-        if (!sortWorker || !sortWorkerReady) {
-          sortOnMainThread(basis.forward[0], basis.forward[1], basis.forward[2]);
-        }
+        sortOnMainThread(basis.forward[0], basis.forward[1], basis.forward[2]);
         const activeOrder = sortedIndices || visibleIndices;
         uploadSplatsToGPU(rawPositions, rawCovs, rawRgba, activeOrder);
+        requestDepthSort(basis.forward, true);
 
         if (shouldResetCamera) {
           resetCameraView();
         }
-        wakeRenderLoop(500);
+        resizeCanvas();
+        renderSceneFrame(false);
+        wakeRenderLoop(800);
       }
 
       async function parsePlyBuffer(arrayBuffer, budgetLimit) {
@@ -2769,9 +2779,24 @@
 
           const mortonData = sortDatasetByMorton(parsed);
           splatCount = mortonData.count;
-          rawPositions = new Float32Array(mortonData.positions);
-          rawCovs = new Float32Array(mortonData.covs);
-          rawRgba = new Uint8Array(mortonData.rgba);
+          rawPositions = new Float32Array(
+            mortonData.positions.buffer.slice(
+              mortonData.positions.byteOffset,
+              mortonData.positions.byteOffset + mortonData.positions.byteLength
+            )
+          );
+          rawCovs = new Float32Array(
+            mortonData.covs.buffer.slice(
+              mortonData.covs.byteOffset,
+              mortonData.covs.byteOffset + mortonData.covs.byteLength
+            )
+          );
+          rawRgba = new Uint8Array(
+            mortonData.rgba.buffer.slice(
+              mortonData.rgba.byteOffset,
+              mortonData.rgba.byteOffset + mortonData.rgba.byteLength
+            )
+          );
 
           if (ui.autoFitCheck && ui.autoFitCheck.checked && splatCount > 0) {
             let minX = Infinity, minY = Infinity, minZ = Infinity;
