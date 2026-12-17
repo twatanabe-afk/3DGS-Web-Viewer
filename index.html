@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1729</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1732</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -144,7 +144,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1729
+        v2026.12.17-1732
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -258,7 +258,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1729
+          v2026.12.17-1732
         </span>
       </div>
       <button
@@ -772,8 +772,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 17:29 JST)
-      const APP_VERSION = "v2026.12.17-1729";
+      // Release Version based on issuance timestamp (2026-12-17 17:32 JST)
+      const APP_VERSION = "v2026.12.17-1732";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -3642,4 +3642,114 @@
           } else if (e.code === "KeyP") {
             toggleOrthographic();
           } else if (e.code === "Space") {
-// ... existing code ... -->
+            e.preventDefault();
+            togglePanelCollapse();
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          pressedKeys.delete(e.code);
+        });
+
+        window.addEventListener("blur", () => {
+          pressedKeys.clear();
+          elevButtonDir = 0;
+        });
+
+        // Responsive Canvas Resize & ResizeObserver
+        const onViewportResize = () => {
+          resizeCanvas();
+          wakeRenderLoop(400);
+        };
+        window.addEventListener("resize", onViewportResize);
+        if (typeof ResizeObserver !== "undefined" && ui.canvas) {
+          canvasResizeObserver = new ResizeObserver(() => {
+            resizeCanvas();
+            wakeRenderLoop(350);
+          });
+          canvasResizeObserver.observe(ui.canvas);
+        }
+
+        // Initial UI & Camera Sync
+        updateUIReadouts();
+        resizeCanvas();
+        resetCameraView();
+        wakeRenderLoop(1000);
+        renderSceneFrame();
+
+        // Main Animation & Adaptive FPS Loop
+        let lastFrameTime = performance.now();
+        const renderLoop = (now) => {
+          const dt = clamp((now - lastFrameTime) / 1000, 0.001, 0.05);
+          lastFrameTime = now;
+
+          stepCameraAndMotion(dt);
+
+          const isInteracting =
+            isDragging ||
+            Math.abs(forwardVelocity) > 0.001 ||
+            pressedKeys.size > 0 ||
+            elevButtonDir !== 0 ||
+            now < dynamicResHoldUntil;
+
+          syncHardwareScaling(isInteracting);
+
+          const shouldRender =
+            !ui.idleSkipCheck.checked ||
+            isInteracting ||
+            isSorting ||
+            Boolean(camAnim) ||
+            now < idleRenderUntil;
+
+          if (shouldRender) {
+            renderSceneFrame();
+            isRenderPaused = false;
+            updateRenderStateHud(false);
+
+            fpsFrameCount++;
+            if (now - fpsLastSample >= 500) {
+              measuredFps = Math.round((fpsFrameCount * 1000) / Math.max(1, now - fpsLastSample));
+              fpsFrameCount = 0;
+              fpsLastSample = now;
+              if (ui.hudFpsBadge) {
+                ui.hudFpsBadge.textContent = `${measuredFps} FPS`;
+              }
+
+              // Auto FPS Guard: gently increase resolution divisor if FPS drops during active interaction
+              if (ui.autoFpsGuardCheck && ui.autoFpsGuardCheck.checked && isInteracting) {
+                if (measuredFps < 24) {
+                  lowFpsStreak++;
+                  if (lowFpsStreak >= 2) {
+                    const curBoost = Number(ui.dynamicBoostRange.value) || 0;
+                    const nextBoost = clamp(Number((curBoost + 0.15).toFixed(2)), 0, 1.5);
+                    if (nextBoost !== curBoost) {
+                      ui.dynamicBoostRange.value = String(nextBoost);
+                      updateUIReadouts();
+                    }
+                    lowFpsStreak = 0;
+                  }
+                } else {
+                  lowFpsStreak = 0;
+                }
+              }
+            }
+          } else if (!isRenderPaused) {
+            isRenderPaused = true;
+            updateRenderStateHud(true);
+          }
+
+          window.requestAnimationFrame(renderLoop);
+        };
+
+        window.requestAnimationFrame(renderLoop);
+      }
+
+      if (document.readyState === "complete") {
+        initStudioViewer();
+      } else {
+        window.addEventListener("load", initStudioViewer, { once: true });
+      }
+    })();
+  </script>
+</body>
+</html>
