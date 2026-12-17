@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1626</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1710</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -139,7 +139,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1626
+        v2026.12.17-1710
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -253,7 +253,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1626
+          v2026.12.17-1710
         </span>
       </div>
       <button
@@ -395,90 +395,20 @@
               <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
-          </div>
-        </section>
 
-        <section class="border-t border-white/10 pt-2.5">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              視点ブックマーク
-            </h2>
-            <button
-              id="addBookmarkBtn"
-              type="button"
-              class="rounded-lg border border-sky-400/35 bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-400/25 active:scale-95 transition"
-            >
-              + 現在視点を保存
-            </button>
-          </div>
-          <div id="bookmarkList" class="flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-black/30 p-2 min-h-[38px]">
-            <span class="text-[11px] text-slate-400">登録済みの視点はありません</span>
-          </div>
-        </section>
-      </div>
-
-      <!-- Tab 2: Display Mode, Color Grading & Performance -->
-      <div id="tab-display" class="inspector-tab-panel hidden space-y-3">
-        <section class="border-t border-white/10 pt-2.5">
-          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            表示モード（Splats / Centers / Rings）
-          </h2>
-          <div class="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
-            <button type="button" data-display-mode="splats" class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
-              Splats
-            </button>
-            <button type="button" data-display-mode="centers" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
-              Centers
-            </button>
-            <button type="button" data-display-mode="rings" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
-              Rings
-            </button>
-          </div>
-        </section>
-
-        <section class="border-t border-white/10 pt-2.5">
-          <div class="mb-2 flex items-center justify-between">
-            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              色調・スプラット調整
-            </h2>
-            <button
-              id="resetColorBtn"
-              type="button"
-              class="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-white/20 transition"
-            >
-              初期化
-            </button>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center gap-2">
-              <label for="splatScaleRange" class="w-24 shrink-0 text-xs text-slate-300">スプラット倍率</label>
-              <input id="splatScaleRange" type="range" min="0.1" max="2.0" step="0.05" value="0.65" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="brightnessRange" class="w-24 shrink-0 text-xs text-slate-300">明るさ</label>
-              <input id="brightnessRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="brightnessVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="contrastRange" class="w-24 shrink-0 text-xs text-slate-300">コントラスト</label>
-              <input id="contrastRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="contrastVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="saturateRange" class="w-24 shrink-0 text-xs text-slate-300">彩度</label>
-              <input id="saturateRange" type="range" min="0" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="saturateVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <label for="opacityRange" class="w-24 shrink-0 text-xs text-slate-300">不透明度</label>
-              <input id="opacityRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
-              <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <label class="flex flex-1 cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
+                <input id="lockPitchCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
+                <span>ピッチ0°固定（完全水平視線）</span>
+              </label>
+              <button
+                id="levelHorizonBtn"
+                type="button"
+                title="視線の傾き（ピッチ）を0°の水平に戻す (H)"
+                class="shrink-0 rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
+              >
+                水平 (H)
+              </button>
             </div>
           </div>
         </section>
@@ -648,10 +578,10 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（水平維持・VでFly/Orbit切替）<br />
+        <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（ロール0°水平維持・VでFly/Orbit切替）<br />
         <span class="font-semibold text-slate-200">右 / 中 / Shift+ドラッグ：</span>上下・左右へ自由に平行移動（地表面すれすれまで制限なし）<br />
-        <span class="font-semibold text-slate-200">ホイール：</span>Flyは水平移動 / Orbitは無制限ズーム＆通り抜け前進（Shift+ホイールで上下・Alt+ホイールで視線方向へ前進）<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
+        <span class="font-semibold text-slate-200">ホイール：</span>Fly/Orbitとも高度固定の水平移動（Shift+ホイールで上下・Alt+ホイールで視線方向へ3D接近）<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ H 水平視線 ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
       </footer>
     </div>
   </aside>
@@ -749,8 +679,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 16:26 JST)
-      const APP_VERSION = "v2026.12.17-1626";
+      // Release Version based on issuance timestamp (2026-12-17 17:10 JST)
+      const APP_VERSION = "v2026.12.17-1710";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -797,6 +727,8 @@
         dragSensVal: document.getElementById("dragSensVal"),
         moveSpeedRange: document.getElementById("moveSpeedRange"),
         moveSpeedVal: document.getElementById("moveSpeedVal"),
+        lockPitchCheck: document.getElementById("lockPitchCheck"),
+        levelHorizonBtn: document.getElementById("levelHorizonBtn"),
         splatScaleRange: document.getElementById("splatScaleRange"),
         splatScaleVal: document.getElementById("splatScaleVal"),
         brightnessRange: document.getElementById("brightnessRange"),
@@ -1319,32 +1251,27 @@
         });
 
         canvas.addEventListener("dblclick", () => {
-          const basis = getCameraBasis();
+          // Strictly horizontal advance along XZ plane so elevation (Y) stays level
+          const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
           const step = Math.max(sceneRadius * 0.35, 0.5);
-          const nextTarget = [
-            camPos[0] + basis.forward[0] * step,
-            camPos[1] + basis.forward[1] * step,
-            camPos[2] + basis.forward[2] * step
-          ];
-          orbitTarget = nextTarget;
-          if (cameraMode === "orbit") {
-            targetOrbitDistance = Math.max(ORBIT_PUSH_THRESHOLD, orbitDistance * 0.65);
-          } else {
-            camAnim = {
-              startTime: performance.now(),
-              duration: 360,
-              startPos: camPos.slice(),
-              endPos: nextTarget.slice(),
-              startTarget: orbitTarget.slice(),
-              endTarget: nextTarget.slice(),
-              startYaw: currentYaw,
-              endYaw: currentYaw,
-              startPitch: currentPitch,
-              endPitch: currentPitch,
-              startDist: orbitDistance,
-              endDist: orbitDistance
-            };
-          }
+          const dx = forwardXZ[0] * step;
+          const dz = forwardXZ[2] * step;
+          const nextPos = [camPos[0] + dx, camPos[1], camPos[2] + dz];
+          const nextTarget = [orbitTarget[0] + dx, orbitTarget[1], orbitTarget[2] + dz];
+          camAnim = {
+            startTime: performance.now(),
+            duration: 360,
+            startPos: camPos.slice(),
+            endPos: nextPos,
+            startTarget: orbitTarget.slice(),
+            endTarget: nextTarget,
+            startYaw: currentYaw,
+            endYaw: currentYaw,
+            startPitch: currentPitch,
+            endPitch: currentPitch,
+            startDist: orbitDistance,
+            endDist: orbitDistance
+          };
           wakeRenderLoop(450);
         });
 
@@ -1380,26 +1307,9 @@
                 orbitTarget[1] += basis.forward[1] * d;
                 orbitTarget[2] += basis.forward[2] * d;
               }
-            } else if (cameraMode === "orbit") {
-              // Unrestricted Orbit zoom with Dolly-Through:
-              // - Zooming out has no upper distance limit.
-              // - Zooming in past the orbit pivot pushes orbitTarget forward along the view ray
-              //   so you never get stuck at the center and can move freely down to the ground surface.
-              const zoomStep = Math.max(orbitDistance * 0.12, step * 1.15);
-              const zoomDelta = (delta / 100) * zoomStep;
-              const nextDist = targetOrbitDistance + zoomDelta;
-
-              if (nextDist < ORBIT_PUSH_THRESHOLD) {
-                const pushForward = ORBIT_PUSH_THRESHOLD - nextDist;
-                const basis = getCameraBasis();
-                orbitTarget[0] += basis.forward[0] * pushForward;
-                orbitTarget[1] += basis.forward[1] * pushForward;
-                orbitTarget[2] += basis.forward[2] * pushForward;
-                targetOrbitDistance = ORBIT_PUSH_THRESHOLD;
-              } else {
-                targetOrbitDistance = nextDist;
-              }
             } else {
+              // Strictly horizontal (XZ plane, Y locked) wheel movement in BOTH Fly and Orbit modes
+              // with no distance restriction.
               forwardVelocity += (-delta / 100) * step;
             }
             triggerDynamicInteraction(220);
@@ -3067,10 +2977,14 @@
             // Both Fly and Orbit modes use identical PDF hand-tool "grab and pull" look rotation:
             // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
             // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
-            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°].
+            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°] (or locked at 0° if enabled).
             const radPerPx = 0.0028 * fovFactor * userSens;
             targetYaw += dx * radPerPx;
-            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            if (ui.lockPitchCheck && ui.lockPitchCheck.checked) {
+              targetPitch = 0;
+            } else {
+              targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            }
           }
           triggerDynamicInteraction(160);
         });
@@ -3109,22 +3023,12 @@
           for (let i = 0; i < 3; i++) {
             camPos[i] = camAnim.startPos[i] + (camAnim.endPos[i] - camAnim.startPos[i]) * ease;
             orbitTarget[i] =
-              camAnim.startTarget[i] + (camAnim.endTarget[i] - camAnim.startTarget[i]) * ease;
-          }
-          currentYaw = camAnim.startYaw + (camAnim.endYaw - camAnim.startYaw) * ease;
-          targetYaw = currentYaw;
-          currentPitch = camAnim.startPitch + (camAnim.endPitch - camAnim.startPitch) * ease;
-          targetPitch = currentPitch;
-          orbitDistance = camAnim.startDist + (camAnim.endDist - camAnim.startDist) * ease;
-          targetOrbitDistance = orbitDistance;
-          hasMotion = true;
-          if (tRaw >= 1) {
-            camAnim = null;
-          }
+        // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped/locked, Roll === 0)
+        if (ui.lockPitchCheck && ui.lockPitchCheck.checked) {
+          targetPitch = 0;
+        } else {
+          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
         }
-
-        // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped, Roll === 0)
-        targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
         const diffYaw = targetYaw - currentYaw;
         const diffPitch = targetPitch - currentPitch;
         if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
@@ -3142,6 +3046,25 @@
         const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
         const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
 
+        // Horizontal wheel velocity applies strictly along XZ plane in BOTH Fly and Orbit modes (Y never drifts)
+        if (Math.abs(forwardVelocity) > 0.0001) {
+          const moveStep = forwardVelocity * dt * 7.5;
+          const dx = forwardXZ[0] * moveStep;
+          const dz = forwardXZ[2] * moveStep;
+          if (cameraMode === "orbit") {
+            orbitTarget[0] += dx;
+            orbitTarget[2] += dz;
+          } else {
+            const lockedY = camPos[1];
+            camPos[0] += dx;
+            camPos[2] += dz;
+            camPos[1] = lockedY;
+          }
+          forwardVelocity *= Math.exp(-10 * dt);
+          if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
+          hasMotion = true;
+        }
+
         if (cameraMode === "orbit") {
           const diffDist = targetOrbitDistance - orbitDistance;
           if (Math.abs(diffDist) > 0.0005) {
@@ -3152,15 +3075,6 @@
           camPos[0] = orbitTarget[0] - basis.forward[0] * orbitDistance;
           camPos[1] = orbitTarget[1] - basis.forward[1] * orbitDistance;
           camPos[2] = orbitTarget[2] - basis.forward[2] * orbitDistance;
-        } else if (Math.abs(forwardVelocity) > 0.0001) {
-          // Move strictly along horizontal XZ plane so elevation (camPos[1]) never drifts during wheel scroll
-          const lockedY = camPos[1];
-          camPos[0] += forwardXZ[0] * forwardVelocity * dt * 7.5;
-          camPos[2] += forwardXZ[2] * forwardVelocity * dt * 7.5;
-          camPos[1] = lockedY;
-          forwardVelocity *= Math.exp(-10 * dt);
-          if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
-          hasMotion = true;
         }
 
         // 3. WASD / Arrow (strictly horizontal XZ) & Q / E / UI Buttons (vertical height Y)
@@ -3321,6 +3235,21 @@
         };
         ui.dragSensRange.addEventListener("input", onVisualSliderChange);
         ui.moveSpeedRange.addEventListener("input", onVisualSliderChange);
+        if (ui.lockPitchCheck) {
+          ui.lockPitchCheck.addEventListener("change", () => {
+            if (ui.lockPitchCheck.checked) {
+              targetPitch = 0;
+            }
+            wakeRenderLoop(350);
+          });
+        }
+        if (ui.levelHorizonBtn) {
+          ui.levelHorizonBtn.addEventListener("click", () => {
+            camAnim = null;
+            targetPitch = 0;
+            wakeRenderLoop(350);
+          });
+        }
         ui.brightnessRange.addEventListener("input", onVisualSliderChange);
         ui.contrastRange.addEventListener("input", onVisualSliderChange);
         ui.saturateRange.addEventListener("input", onVisualSliderChange);
@@ -3423,6 +3352,10 @@
 
           if (e.code === "KeyR" || e.code === "KeyF") {
             resetCameraView();
+          } else if (e.code === "KeyH") {
+            camAnim = null;
+            targetPitch = 0;
+            wakeRenderLoop(350);
           } else if (e.code === "KeyV") {
             setCameraMode(cameraMode === "fly" ? "orbit" : "fly");
           } else if (e.code === "KeyP") {
