@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1710</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1729</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -119,10 +119,15 @@
     class="pointer-events-none fixed top-3.5 left-3.5 z-20 max-w-[calc(100vw-405px)] rounded-2xl px-3.5 py-2 text-xs hidden sm:block"
   >
     <div class="flex flex-wrap items-center gap-2">
-      <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25">
-        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-        水平維持 ON
-      </span>
+      <button
+        id="hudHorizonBtn"
+        type="button"
+        title="水平維持のオン／オフを切り替え (H)"
+        class="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25 hover:bg-emerald-400/25 active:scale-95 transition cursor-pointer"
+      >
+        <span id="hudHorizonDot" class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+        <span id="hudHorizonText">水平維持 ON</span>
+      </button>
       <span
         id="hudRenderState"
         class="inline-flex items-center rounded-full bg-sky-400/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300 border border-sky-400/25 tabular-nums"
@@ -139,14 +144,14 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1710
+        v2026.12.17-1729
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
       </span>
       <span class="text-white/20">|</span>
       <span id="hudTelemetry" class="font-mono text-[11px] text-slate-300 tabular-nums">
-        Yaw 0° / Pitch 0° / FOV 75°
+        Yaw 0° / Pitch 0° / Roll 0° / Y 1.50 / FOV 75°
       </span>
     </div>
   </header>
@@ -253,7 +258,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1710
+          v2026.12.17-1729
         </span>
       </div>
       <button
@@ -372,7 +377,7 @@
       <div id="tab-camera" class="inspector-tab-panel space-y-3">
         <section class="border-t border-white/10 pt-2.5">
           <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            カメラモード（水平維持）
+            カメラモード・水平維持
           </h2>
           <div class="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
             <button type="button" data-cam-mode="fly" class="cam-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
@@ -382,6 +387,14 @@
               Orbit（周回）
             </button>
           </div>
+
+          <label class="mt-2.5 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-xs text-slate-100 hover:bg-emerald-400/15 transition">
+            <div class="flex flex-col">
+              <span class="font-semibold text-emerald-200">水平維持（ロール固定＋水平移動）</span>
+              <span class="text-[10px] text-slate-300">OFFにすると自由3D回転・視線方向移動を比較可能 (H)</span>
+            </div>
+            <input id="horizonLockCheck" type="checkbox" checked class="h-4 w-4 shrink-0 rounded accent-emerald-400" />
+          </label>
 
           <div class="mt-2.5 space-y-2">
             <div class="flex items-center gap-2">
@@ -395,20 +408,90 @@
               <input id="moveSpeedRange" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="flex-1 cursor-pointer accent-sky-400" />
               <span id="moveSpeedVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">1.0x</span>
             </div>
+          </div>
+        </section>
 
-            <div class="flex items-center justify-between gap-2 pt-1">
-              <label class="flex flex-1 cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-xs text-slate-200 hover:bg-white/[0.08]">
-                <input id="lockPitchCheck" type="checkbox" class="h-4 w-4 rounded accent-sky-400" />
-                <span>ピッチ0°固定（完全水平視線）</span>
-              </label>
-              <button
-                id="levelHorizonBtn"
-                type="button"
-                title="視線の傾き（ピッチ）を0°の水平に戻す (H)"
-                class="shrink-0 rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-xs font-medium text-slate-100 hover:bg-white/20 active:scale-95 transition"
-              >
-                水平 (H)
-              </button>
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              視点ブックマーク
+            </h2>
+            <button
+              id="addBookmarkBtn"
+              type="button"
+              class="rounded-lg border border-sky-400/35 bg-sky-400/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-400/25 active:scale-95 transition"
+            >
+              + 現在視点を保存
+            </button>
+          </div>
+          <div id="bookmarkList" class="flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-black/30 p-2 min-h-[38px]">
+            <span class="text-[11px] text-slate-400">登録済みの視点はありません</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tab 2: Display Mode, Color Grading & Performance -->
+      <div id="tab-display" class="inspector-tab-panel hidden space-y-3">
+        <section class="border-t border-white/10 pt-2.5">
+          <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            表示モード（Splats / Centers / Rings）
+          </h2>
+          <div class="grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-black/35 p-1">
+            <button type="button" data-display-mode="splats" class="display-mode-btn rounded-lg bg-sky-400 py-1.5 text-xs font-semibold text-slate-950 transition">
+              Splats
+            </button>
+            <button type="button" data-display-mode="centers" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+              Centers
+            </button>
+            <button type="button" data-display-mode="rings" class="display-mode-btn rounded-lg py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10 transition">
+              Rings
+            </button>
+          </div>
+        </section>
+
+        <section class="border-t border-white/10 pt-2.5">
+          <div class="mb-2 flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              色調・スプラット調整
+            </h2>
+            <button
+              id="resetColorBtn"
+              type="button"
+              class="rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-slate-200 hover:bg-white/20 transition"
+            >
+              初期化
+            </button>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center gap-2">
+              <label for="splatScaleRange" class="w-24 shrink-0 text-xs text-slate-300">スプラット倍率</label>
+              <input id="splatScaleRange" type="range" min="0.1" max="2.0" step="0.05" value="0.65" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="splatScaleVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">0.65x</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="brightnessRange" class="w-24 shrink-0 text-xs text-slate-300">明るさ</label>
+              <input id="brightnessRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="brightnessVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="contrastRange" class="w-24 shrink-0 text-xs text-slate-300">コントラスト</label>
+              <input id="contrastRange" type="range" min="30" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="contrastVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="saturateRange" class="w-24 shrink-0 text-xs text-slate-300">彩度</label>
+              <input id="saturateRange" type="range" min="0" max="200" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="saturateVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label for="opacityRange" class="w-24 shrink-0 text-xs text-slate-300">不透明度</label>
+              <input id="opacityRange" type="range" min="10" max="100" step="1" value="100" class="flex-1 cursor-pointer accent-sky-400" />
+              <span id="opacityVal" class="w-11 text-right font-mono text-xs text-slate-200 tabular-nums">100%</span>
             </div>
           </div>
         </section>
@@ -578,10 +661,10 @@
 
       <!-- Controls Guide -->
       <footer class="border-t border-white/10 pt-2.5 text-[11px] leading-relaxed text-slate-400">
-        <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（ロール0°水平維持・VでFly/Orbit切替）<br />
-        <span class="font-semibold text-slate-200">右 / 中 / Shift+ドラッグ：</span>上下・左右へ自由に平行移動（地表面すれすれまで制限なし）<br />
-        <span class="font-semibold text-slate-200">ホイール：</span>Fly/Orbitとも高度固定の水平移動（Shift+ホイールで上下・Alt+ホイールで視線方向へ3D接近）<br />
-        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 水平移動 ・ Q/E 高さ ・ H 水平視線 ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
+        <span class="font-semibold text-slate-200">左ドラッグ：</span>PDFハンドツール風に周囲を見渡す（Hで水平維持ON/OFF・VでFly/Orbit切替）<br />
+        <span class="font-semibold text-slate-200">右 / 中 / Shift+ドラッグ：</span>上下・左右へ自由に平行移動（OFF時はAlt+ドラッグでロール回転）<br />
+        <span class="font-semibold text-slate-200">ホイール：</span>水平維持ON時は高さ固定で水平移動 / OFF時は視線3D方向へ前進・ズーム（Shift+ホイールで上下）<br />
+        <span class="font-semibold text-slate-200">キー操作：</span>WASD/矢印 移動 ・ Q/E 高さ ・ H 水平維持切替 ・ R/F リセット ・ P 平行投影 ・ Space パネル開閉
       </footer>
     </div>
   </aside>
@@ -602,6 +685,16 @@
           Orbit
         </button>
       </div>
+
+      <!-- Horizon Lock Quick Toggle -->
+      <button
+        id="bottomHorizonBtn"
+        type="button"
+        title="水平維持のオン／オフを切り替え (H)"
+        class="rounded-full border border-emerald-400/35 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/25 active:scale-95 transition"
+      >
+        水平維持: ON
+      </button>
 
       <!-- Display Mode Quick Switch -->
       <div class="hidden sm:flex items-center gap-1 rounded-full bg-black/35 p-1" role="group" aria-label="スプラット表示モード">
@@ -679,8 +772,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 17:10 JST)
-      const APP_VERSION = "v2026.12.17-1710";
+      // Release Version based on issuance timestamp (2026-12-17 17:29 JST)
+      const APP_VERSION = "v2026.12.17-1729";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -693,6 +786,11 @@
 
       const ui = {
         canvas: document.getElementById("renderCanvas"),
+        hudHorizonBtn: document.getElementById("hudHorizonBtn"),
+        hudHorizonDot: document.getElementById("hudHorizonDot"),
+        hudHorizonText: document.getElementById("hudHorizonText"),
+        horizonLockCheck: document.getElementById("horizonLockCheck"),
+        bottomHorizonBtn: document.getElementById("bottomHorizonBtn"),
         hudRenderState: document.getElementById("hudRenderState"),
         hudFpsBadge: document.getElementById("hudFpsBadge"),
         hudAppVersion: document.getElementById("hudAppVersion"),
@@ -727,8 +825,6 @@
         dragSensVal: document.getElementById("dragSensVal"),
         moveSpeedRange: document.getElementById("moveSpeedRange"),
         moveSpeedVal: document.getElementById("moveSpeedVal"),
-        lockPitchCheck: document.getElementById("lockPitchCheck"),
-        levelHorizonBtn: document.getElementById("levelHorizonBtn"),
         splatScaleRange: document.getElementById("splatScaleRange"),
         splatScaleVal: document.getElementById("splatScaleVal"),
         brightnessRange: document.getElementById("brightnessRange"),
@@ -785,11 +881,14 @@
       let cameraMode = "fly"; // "fly" | "orbit"
       let displayMode = "splats"; // "splats" | "centers" | "rings"
       let isOrthographic = false;
+      let horizonLock = true;
 
       let currentYaw = 0;
       let currentPitch = 0;
       let targetYaw = 0;
       let targetPitch = 0;
+      // Free 3D orientation quaternion [x, y, z, w] used when horizonLock === false
+      let camQuat = [0, 0, 0, 1];
 
       let camPos = [0, 1.5, 5.5];
       let orbitTarget = [0, 1.4, 0];
@@ -799,7 +898,7 @@
       let camAnim = null;
 
       let isDragging = false;
-      let dragMode = "look"; // "look" | "pan"
+      let dragMode = "look"; // "look" | "pan" | "roll"
       let activePointerId = null;
       let lastPointerX = 0;
       let lastPointerY = 0;
@@ -965,12 +1064,22 @@
       }
 
       function updateTelemetryHud() {
-        const yawDeg = Math.round(((currentYaw * 180) / Math.PI) % 360);
-        const normYaw = ((yawDeg + 540) % 360) - 180;
-        const pitchDeg = Math.round((currentPitch * 180) / Math.PI);
+        const basis = getCameraBasis();
+        let yawDeg, pitchDeg, rollDeg;
+        if (horizonLock) {
+          const rawYaw = Math.round(((currentYaw * 180) / Math.PI) % 360);
+          yawDeg = ((rawYaw + 540) % 360) - 180;
+          pitchDeg = Math.round((currentPitch * 180) / Math.PI);
+          rollDeg = 0;
+        } else {
+          const rawYaw = Math.round((Math.atan2(-basis.forward[0], -basis.forward[2]) * 180) / Math.PI);
+          yawDeg = ((rawYaw + 540) % 360) - 180;
+          pitchDeg = Math.round((Math.asin(clamp(basis.forward[1], -1, 1)) * 180) / Math.PI);
+          rollDeg = Math.round((Math.asin(clamp(basis.right[1], -1, 1)) * 180) / Math.PI);
+        }
         const fovDeg = Number(ui.fovRange.value);
         const projLabel = isOrthographic ? "ORTHO" : `FOV ${fovDeg}°`;
-        const nextText = `Yaw ${normYaw}° / Pitch ${pitchDeg}° / Y ${camPos[1].toFixed(2)} / ${projLabel}`;
+        const nextText = `Yaw ${yawDeg}° / Pitch ${pitchDeg}° / Roll ${rollDeg}° / Y ${camPos[1].toFixed(2)} / ${projLabel}`;
         if (nextText !== lastTelemetryText) {
           lastTelemetryText = nextText;
           ui.hudTelemetry.textContent = nextText;
@@ -1093,13 +1202,114 @@
         wakeRenderLoop(350);
       }
 
+      // Quaternion helpers for free 3D camera rotation when horizonLock is OFF
+      function quatNormalize(q) {
+        const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+        return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+      }
+
+      function quatMul(a, b) {
+        return quatNormalize([
+          a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+          a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+          a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+          a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+        ]);
+      }
+
+      function quatFromAxisAngle(axis, angle) {
+        const half = angle * 0.5;
+        const s = Math.sin(half);
+        const len = Math.hypot(axis[0], axis[1], axis[2]) || 1;
+        return [
+          (axis[0] / len) * s,
+          (axis[1] / len) * s,
+          (axis[2] / len) * s,
+          Math.cos(half)
+        ];
+      }
+
+      function quatFromYawPitch(yaw, pitch) {
+        const qYaw = quatFromAxisAngle([0, 1, 0], yaw);
+        const qPitch = quatFromAxisAngle([1, 0, 0], pitch);
+        return quatMul(qYaw, qPitch);
+      }
+
+      function quatToBasis(q) {
+        const x = q[0], y = q[1], z = q[2], w = q[3];
+        const xx = x * x, yy = y * y, zz = z * z;
+        const xy = x * y, xz = x * z, yz = y * z;
+        const wx = w * x, wy = w * y, wz = w * z;
+
+        // Local +X (right), +Y (up), -Z (forward)
+        const right = [1 - 2 * (yy + zz), 2 * (xy + wz), 2 * (xz - wy)];
+        const up = [2 * (xy - wz), 1 - 2 * (xx + zz), 2 * (yz + wx)];
+        const forward = [-(2 * (xz + wy)), -(2 * (yz - wx)), -(1 - 2 * (xx + yy))];
+        return { forward, right, up };
+      }
+
+      function syncHorizonLockUI() {
+        if (ui.horizonLockCheck) {
+          ui.horizonLockCheck.checked = horizonLock;
+        }
+        if (ui.hudHorizonBtn && ui.hudHorizonDot && ui.hudHorizonText) {
+          ui.hudHorizonText.textContent = horizonLock ? "水平維持 ON" : "水平維持 OFF";
+          ui.hudHorizonBtn.className = horizonLock
+            ? "pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25 hover:bg-emerald-400/25 active:scale-95 transition cursor-pointer"
+            : "pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 border border-amber-400/30 hover:bg-amber-400/25 active:scale-95 transition cursor-pointer";
+          ui.hudHorizonDot.className = horizonLock
+            ? "h-1.5 w-1.5 rounded-full bg-emerald-400"
+            : "h-1.5 w-1.5 rounded-full bg-amber-400";
+        }
+        if (ui.bottomHorizonBtn) {
+          ui.bottomHorizonBtn.textContent = horizonLock ? "水平維持: ON" : "水平維持: OFF";
+          ui.bottomHorizonBtn.className = horizonLock
+            ? "rounded-full border border-emerald-400/35 bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-300 hover:bg-emerald-400/25 active:scale-95 transition"
+            : "rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-200 hover:bg-amber-400/25 active:scale-95 transition";
+        }
+      }
+
+      function setHorizonLock(enabled) {
+        const next = Boolean(enabled);
+        if (next === horizonLock) {
+          syncHorizonLockUI();
+          return;
+        }
+
+        if (next) {
+          // Turning Horizon Lock ON: extract current look direction from free quaternion and level roll to 0°
+          const basis = quatToBasis(camQuat);
+          currentYaw = Math.atan2(-basis.forward[0], -basis.forward[2]);
+          currentPitch = clamp(Math.asin(clamp(basis.forward[1], -1, 1)), -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          targetYaw = currentYaw;
+          targetPitch = currentPitch;
+        } else {
+          // Turning Horizon Lock OFF: initialize free quaternion from current leveled orientation
+          camQuat = quatFromYawPitch(currentYaw, currentPitch);
+        }
+
+        horizonLock = next;
+        forwardVelocity = 0;
+        syncHorizonLockUI();
+        updateTelemetryHud();
+        setStatus(
+          horizonLock
+            ? "水平維持 ON：ロール0°固定・ホイール/キー移動は高さ固定の水平XZ移動になります。"
+            : "水平維持 OFF：自由3D回転（ロール可・Alt+ドラッグで傾き）・視線方向へそのまま3D移動します。"
+        );
+        wakeRenderLoop(350);
+      }
+
       function getCameraBasis() {
+        if (!horizonLock) {
+          return quatToBasis(camQuat);
+        }
         const cosPitch = Math.cos(currentPitch);
         const sinPitch = Math.sin(currentPitch);
         const sinYaw = Math.sin(currentYaw);
         const cosYaw = Math.cos(currentYaw);
 
-        // Right-handed Y-up: yaw=0 looks along -Z, yaw=+PI/2 looks along -X
+        // Right-handed Y-up: yaw=0 looks along -Z, yaw=+PI/2 looks along -X, roll === 0
         const forward = [-sinYaw * cosPitch, sinPitch, -cosYaw * cosPitch];
         const right = [cosYaw, 0, -sinYaw];
         const up = [
@@ -1117,6 +1327,7 @@
         currentPitch = 0;
         targetYaw = 0;
         targetPitch = 0;
+        camQuat = [0, 0, 0, 1];
         orbitTarget = sceneCenter.slice();
         const dist = Math.max(sceneRadius * 1.35, 2.5);
         orbitDistance = dist;
@@ -1161,6 +1372,7 @@
         targetYaw = yaw;
         currentPitch = pitch;
         targetPitch = pitch;
+        camQuat = quatFromYawPitch(yaw, pitch);
         camPos = [
           sceneCenter[0] + offset[0],
           sceneCenter[1] + offset[1],
@@ -1232,11 +1444,15 @@
             e.preventDefault();
           }
           isDragging = true;
-          // Right-drag, Middle-drag, or Shift+Left-drag performs unrestricted 3D Pan (elevation Y + horizontal strafe)
-          dragMode =
-            e.pointerType === "mouse" && (e.button === 1 || e.button === 2 || e.shiftKey)
-              ? "pan"
-              : "look";
+          // Right-drag, Middle-drag, or Shift+Left-drag performs unrestricted 3D Pan.
+          // When horizonLock is OFF, Alt+Left-drag directly rolls the camera around its view axis.
+          if (e.pointerType === "mouse" && (e.button === 1 || e.button === 2 || e.shiftKey)) {
+            dragMode = "pan";
+          } else if (!horizonLock && e.pointerType === "mouse" && e.altKey) {
+            dragMode = "roll";
+          } else {
+            dragMode = "look";
+          }
           activePointerId = e.pointerId;
           lastPointerX = e.clientX;
           lastPointerY = e.clientY;
@@ -1251,27 +1467,32 @@
         });
 
         canvas.addEventListener("dblclick", () => {
-          // Strictly horizontal advance along XZ plane so elevation (Y) stays level
-          const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
+          const basis = getCameraBasis();
           const step = Math.max(sceneRadius * 0.35, 0.5);
-          const dx = forwardXZ[0] * step;
-          const dz = forwardXZ[2] * step;
-          const nextPos = [camPos[0] + dx, camPos[1], camPos[2] + dz];
-          const nextTarget = [orbitTarget[0] + dx, orbitTarget[1], orbitTarget[2] + dz];
-          camAnim = {
-            startTime: performance.now(),
-            duration: 360,
-            startPos: camPos.slice(),
-            endPos: nextPos,
-            startTarget: orbitTarget.slice(),
-            endTarget: nextTarget,
-            startYaw: currentYaw,
-            endYaw: currentYaw,
-            startPitch: currentPitch,
-            endPitch: currentPitch,
-            startDist: orbitDistance,
-            endDist: orbitDistance
-          };
+          const nextTarget = [
+            camPos[0] + basis.forward[0] * step,
+            camPos[1] + basis.forward[1] * step,
+            camPos[2] + basis.forward[2] * step
+          ];
+          orbitTarget = nextTarget;
+          if (cameraMode === "orbit") {
+            targetOrbitDistance = Math.max(ORBIT_PUSH_THRESHOLD, orbitDistance * 0.65);
+          } else {
+            camAnim = {
+              startTime: performance.now(),
+              duration: 360,
+              startPos: camPos.slice(),
+              endPos: nextTarget.slice(),
+              startTarget: orbitTarget.slice(),
+              endTarget: nextTarget.slice(),
+              startYaw: currentYaw,
+              endYaw: currentYaw,
+              startPitch: currentPitch,
+              endPitch: currentPitch,
+              startDist: orbitDistance,
+              endDist: orbitDistance
+            };
+          }
           wakeRenderLoop(450);
         });
 
@@ -1296,7 +1517,7 @@
                 orbitTarget[1] += dy;
               }
             } else if (e.altKey) {
-              // Alt + Wheel: unrestricted 3D dolly directly along view ray in both Fly and Orbit modes
+              // Alt + Wheel: unrestricted 3D dolly directly along view ray
               const basis = getCameraBasis();
               const d = (-delta / 100) * step * 1.1;
               camPos[0] += basis.forward[0] * d;
@@ -1307,9 +1528,28 @@
                 orbitTarget[1] += basis.forward[1] * d;
                 orbitTarget[2] += basis.forward[2] * d;
               }
+            } else if (horizonLock) {
+              // Horizon Lock ON: in both Fly and Orbit modes, wheel translates smoothly along the
+              // horizontal XZ plane so camera elevation (Y) stays strictly level during movement.
+              forwardVelocity += (-delta / 100) * step;
+            } else if (cameraMode === "orbit") {
+              // Horizon Lock OFF + Orbit: free 3D view-ray zoom with Dolly-Through
+              const zoomStep = Math.max(orbitDistance * 0.12, step * 1.15);
+              const zoomDelta = (delta / 100) * zoomStep;
+              const nextDist = targetOrbitDistance + zoomDelta;
+
+              if (nextDist < ORBIT_PUSH_THRESHOLD) {
+                const pushForward = ORBIT_PUSH_THRESHOLD - nextDist;
+                const basis = getCameraBasis();
+                orbitTarget[0] += basis.forward[0] * pushForward;
+                orbitTarget[1] += basis.forward[1] * pushForward;
+                orbitTarget[2] += basis.forward[2] * pushForward;
+                targetOrbitDistance = ORBIT_PUSH_THRESHOLD;
+              } else {
+                targetOrbitDistance = nextDist;
+              }
             } else {
-              // Strictly horizontal (XZ plane, Y locked) wheel movement in BOTH Fly and Orbit modes
-              // with no distance restriction.
+              // Horizon Lock OFF + Fly: move along full 3D view ray (including vertical pitch component)
               forwardVelocity += (-delta / 100) * step;
             }
             triggerDynamicInteraction(220);
@@ -2956,7 +3196,9 @@
 
           if (dragMode === "pan") {
             // Unrestricted 3D Pan (horizontal strafe + vertical elevation Y) with PDF grab feel
-            const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
+            const basis = getCameraBasis();
+            const panRight = horizonLock ? [Math.cos(currentYaw), 0, -Math.sin(currentYaw)] : basis.right;
+            const panUp = horizonLock ? [0, 1, 0] : basis.up;
             const panScale =
               Math.max(cameraMode === "orbit" ? orbitDistance : sceneRadius * 0.45, 0.25) *
               0.0022 *
@@ -2964,27 +3206,33 @@
             const moveRight = -dx * panScale;
             const moveUp = dy * panScale;
 
-            camPos[0] += rightXZ[0] * moveRight;
-            camPos[1] += moveUp;
-            camPos[2] += rightXZ[2] * moveRight;
+            camPos[0] += panRight[0] * moveRight + panUp[0] * moveUp;
+            camPos[1] += panRight[1] * moveRight + panUp[1] * moveUp;
+            camPos[2] += panRight[2] * moveRight + panUp[2] * moveUp;
 
             if (cameraMode === "orbit") {
-              orbitTarget[0] += rightXZ[0] * moveRight;
-              orbitTarget[1] += moveUp;
-              orbitTarget[2] += rightXZ[2] * moveRight;
+              orbitTarget[0] += panRight[0] * moveRight + panUp[0] * moveUp;
+              orbitTarget[1] += panRight[1] * moveRight + panUp[1] * moveUp;
+              orbitTarget[2] += panRight[2] * moveRight + panUp[2] * moveUp;
             }
+          } else if (dragMode === "roll" && !horizonLock) {
+            // Direct camera roll around local forward axis (only available when horizonLock is OFF)
+            const basis = quatToBasis(camQuat);
+            const rollAngle = -dx * 0.004 * userSens;
+            const qRoll = quatFromAxisAngle(basis.forward, rollAngle);
+            camQuat = quatMul(qRoll, camQuat);
+          } else if (!horizonLock) {
+            // Horizon Lock OFF: free 3D local-axis rotation (naturally introduces roll on diagonal drags)
+            const radPerPx = 0.0028 * fovFactor * userSens;
+            const basis = quatToBasis(camQuat);
+            const qLocalYaw = quatFromAxisAngle(basis.up, dx * radPerPx);
+            const qLocalPitch = quatFromAxisAngle(basis.right, dy * radPerPx);
+            camQuat = quatMul(qLocalYaw, quatMul(qLocalPitch, camQuat));
           } else {
-            // Both Fly and Orbit modes use identical PDF hand-tool "grab and pull" look rotation:
-            // Grabbing and dragging right (dx > 0) pulls the scene right -> camera turns left (+Yaw)
-            // Grabbing and dragging down  (dy > 0) pulls the scene down  -> camera tilts up   (+Pitch)
-            // Horizon roll is strictly 0 and pitch is clamped to [-85°, +85°] (or locked at 0° if enabled).
+            // Horizon Lock ON: PDF hand-tool "grab and pull" look rotation with Roll === 0 and Pitch clamped
             const radPerPx = 0.0028 * fovFactor * userSens;
             targetYaw += dx * radPerPx;
-            if (ui.lockPitchCheck && ui.lockPitchCheck.checked) {
-              targetPitch = 0;
-            } else {
-              targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-            }
+            targetPitch = clamp(targetPitch + dy * radPerPx, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           }
           triggerDynamicInteraction(160);
         });
@@ -3023,42 +3271,67 @@
           for (let i = 0; i < 3; i++) {
             camPos[i] = camAnim.startPos[i] + (camAnim.endPos[i] - camAnim.startPos[i]) * ease;
             orbitTarget[i] =
-        // 2. Inertial Yaw & Pitch Damping (Strict Horizon Lock: Pitch clamped/locked, Roll === 0)
-        if (ui.lockPitchCheck && ui.lockPitchCheck.checked) {
-          targetPitch = 0;
-        } else {
-          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-        }
-        const diffYaw = targetYaw - currentYaw;
-        const diffPitch = targetPitch - currentPitch;
-        if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
-          const lerp = 1 - Math.exp(-18 * dt);
-          currentYaw += diffYaw * lerp;
-          currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+              camAnim.startTarget[i] + (camAnim.endTarget[i] - camAnim.startTarget[i]) * ease;
+          }
+          currentYaw = camAnim.startYaw + (camAnim.endYaw - camAnim.startYaw) * ease;
+          targetYaw = currentYaw;
+          currentPitch = camAnim.startPitch + (camAnim.endPitch - camAnim.startPitch) * ease;
+          targetPitch = currentPitch;
+          if (!horizonLock) {
+            camQuat = quatFromYawPitch(currentYaw, currentPitch);
+          }
+          orbitDistance = camAnim.startDist + (camAnim.endDist - camAnim.startDist) * ease;
+          targetOrbitDistance = orbitDistance;
           hasMotion = true;
-        } else if (diffYaw !== 0 || diffPitch !== 0) {
-          currentYaw = targetYaw;
-          currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
-          hasMotion = true;
+          if (tRaw >= 1) {
+            camAnim = null;
+          }
         }
 
+        // 2. Inertial Yaw & Pitch Damping (when Horizon Lock is ON: Pitch clamped, Roll === 0)
+        if (horizonLock) {
+          targetPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          const diffYaw = targetYaw - currentYaw;
+          const diffPitch = targetPitch - currentPitch;
+          if (Math.abs(diffYaw) > 0.00004 || Math.abs(diffPitch) > 0.00004) {
+            const lerp = 1 - Math.exp(-18 * dt);
+            currentYaw += diffYaw * lerp;
+            currentPitch = clamp(currentPitch + diffPitch * lerp, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            hasMotion = true;
+          } else if (diffYaw !== 0 || diffPitch !== 0) {
+            currentYaw = targetYaw;
+            currentPitch = clamp(targetPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+            hasMotion = true;
+          }
+        }
+
+        const basis = getCameraBasis();
         // Strictly horizontal forward & right vectors on XZ plane (Y === 0)
         const forwardXZ = [-Math.sin(currentYaw), 0, -Math.cos(currentYaw)];
         const rightXZ = [Math.cos(currentYaw), 0, -Math.sin(currentYaw)];
 
-        // Horizontal wheel velocity applies strictly along XZ plane in BOTH Fly and Orbit modes (Y never drifts)
         if (Math.abs(forwardVelocity) > 0.0001) {
-          const moveStep = forwardVelocity * dt * 7.5;
-          const dx = forwardXZ[0] * moveStep;
-          const dz = forwardXZ[2] * moveStep;
-          if (cameraMode === "orbit") {
-            orbitTarget[0] += dx;
-            orbitTarget[2] += dz;
-          } else {
-            const lockedY = camPos[1];
+          const moveDist = forwardVelocity * dt * 7.5;
+          if (horizonLock) {
+            // Horizon Lock ON: translate strictly along horizontal XZ plane (camPos[1] never changes)
+            const dx = forwardXZ[0] * moveDist;
+            const dz = forwardXZ[2] * moveDist;
             camPos[0] += dx;
             camPos[2] += dz;
-            camPos[1] = lockedY;
+            if (cameraMode === "orbit") {
+              orbitTarget[0] += dx;
+              orbitTarget[2] += dz;
+            }
+          } else {
+            // Horizon Lock OFF: translate freely along 3D camera forward vector
+            camPos[0] += basis.forward[0] * moveDist;
+            camPos[1] += basis.forward[1] * moveDist;
+            camPos[2] += basis.forward[2] * moveDist;
+            if (cameraMode === "orbit") {
+              orbitTarget[0] += basis.forward[0] * moveDist;
+              orbitTarget[1] += basis.forward[1] * moveDist;
+              orbitTarget[2] += basis.forward[2] * moveDist;
+            }
           }
           forwardVelocity *= Math.exp(-10 * dt);
           if (Math.abs(forwardVelocity) < 0.0005) forwardVelocity = 0;
@@ -3071,13 +3344,12 @@
             orbitDistance += diffDist * (1 - Math.exp(-16 * dt));
             hasMotion = true;
           }
-          const basis = getCameraBasis();
           camPos[0] = orbitTarget[0] - basis.forward[0] * orbitDistance;
           camPos[1] = orbitTarget[1] - basis.forward[1] * orbitDistance;
           camPos[2] = orbitTarget[2] - basis.forward[2] * orbitDistance;
         }
 
-        // 3. WASD / Arrow (strictly horizontal XZ) & Q / E / UI Buttons (vertical height Y)
+        // 3. WASD / Arrow & Q / E / UI Buttons
         if (pressedKeys.size > 0 || elevButtonDir !== 0) {
           const speedMult = Number(ui.moveSpeedRange.value);
           const walkSpeed = Math.max(sceneRadius * 0.45, 1.2) * speedMult * dt;
@@ -3094,26 +3366,41 @@
           if (pressedKeys.has("KeyQ")) moveU -= 1;
 
           if (moveF !== 0 || moveR !== 0 || moveU !== 0) {
-            let hx = forwardXZ[0] * moveF + rightXZ[0] * moveR;
-            let hz = forwardXZ[2] * moveF + rightXZ[2] * moveR;
-            const hLen = Math.hypot(hx, hz);
-            if (hLen > 0.0001) {
-              hx = (hx / hLen) * walkSpeed;
-              hz = (hz / hLen) * walkSpeed;
-            } else {
-              hx = 0;
-              hz = 0;
-            }
-            const hy = moveU * walkSpeed * 0.85;
+            let mx = 0;
+            let my = 0;
+            let mz = 0;
 
-            camPos[0] += hx;
-            camPos[1] += hy;
-            camPos[2] += hz;
+            if (horizonLock) {
+              // Horizon Lock ON: WASD/Arrows move strictly on horizontal XZ plane; Q/E move Y
+              let hx = forwardXZ[0] * moveF + rightXZ[0] * moveR;
+              let hz = forwardXZ[2] * moveF + rightXZ[2] * moveR;
+              const hLen = Math.hypot(hx, hz);
+              if (hLen > 0.0001) {
+                mx = (hx / hLen) * walkSpeed;
+                mz = (hz / hLen) * walkSpeed;
+              }
+              my = moveU * walkSpeed * 0.85;
+            } else {
+              // Horizon Lock OFF: move freely along 3D camera forward/right/up axes
+              let fx = basis.forward[0] * moveF + basis.right[0] * moveR + basis.up[0] * moveU;
+              let fy = basis.forward[1] * moveF + basis.right[1] * moveR + basis.up[1] * moveU;
+              let fz = basis.forward[2] * moveF + basis.right[2] * moveR + basis.up[2] * moveU;
+              const fLen = Math.hypot(fx, fy, fz);
+              if (fLen > 0.0001) {
+                mx = (fx / fLen) * walkSpeed;
+                my = (fy / fLen) * walkSpeed;
+                mz = (fz / fLen) * walkSpeed;
+              }
+            }
+
+            camPos[0] += mx;
+            camPos[1] += my;
+            camPos[2] += mz;
 
             if (cameraMode === "orbit") {
-              orbitTarget[0] += hx;
-              orbitTarget[1] += hy;
-              orbitTarget[2] += hz;
+              orbitTarget[0] += mx;
+              orbitTarget[1] += my;
+              orbitTarget[2] += mz;
             }
             hasMotion = true;
             triggerDynamicInteraction(160);
@@ -3124,7 +3411,6 @@
           wakeRenderLoop(350);
         }
 
-        const basis = getCameraBasis();
         requestDepthSort(basis.forward, false);
         updateTelemetryHud();
       }
@@ -3203,6 +3489,18 @@
           btn.addEventListener("click", () => setCameraMode(btn.dataset.camMode));
         });
 
+        // Horizon Lock Toggle Controls (HUD badge, Panel checkbox, Bottom bar button)
+        if (ui.hudHorizonBtn) {
+          ui.hudHorizonBtn.addEventListener("click", () => setHorizonLock(!horizonLock));
+        }
+        if (ui.bottomHorizonBtn) {
+          ui.bottomHorizonBtn.addEventListener("click", () => setHorizonLock(!horizonLock));
+        }
+        if (ui.horizonLockCheck) {
+          ui.horizonLockCheck.addEventListener("change", (ev) => setHorizonLock(ev.target.checked));
+        }
+        syncHorizonLockUI();
+
         // Display Mode Buttons (Splats / Centers / Rings)
         document.querySelectorAll("[data-display-mode]").forEach((btn) => {
           btn.addEventListener("click", () => setDisplayMode(btn.dataset.displayMode));
@@ -3235,21 +3533,6 @@
         };
         ui.dragSensRange.addEventListener("input", onVisualSliderChange);
         ui.moveSpeedRange.addEventListener("input", onVisualSliderChange);
-        if (ui.lockPitchCheck) {
-          ui.lockPitchCheck.addEventListener("change", () => {
-            if (ui.lockPitchCheck.checked) {
-              targetPitch = 0;
-            }
-            wakeRenderLoop(350);
-          });
-        }
-        if (ui.levelHorizonBtn) {
-          ui.levelHorizonBtn.addEventListener("click", () => {
-            camAnim = null;
-            targetPitch = 0;
-            wakeRenderLoop(350);
-          });
-        }
         ui.brightnessRange.addEventListener("input", onVisualSliderChange);
         ui.contrastRange.addEventListener("input", onVisualSliderChange);
         ui.saturateRange.addEventListener("input", onVisualSliderChange);
@@ -3352,107 +3635,11 @@
 
           if (e.code === "KeyR" || e.code === "KeyF") {
             resetCameraView();
-          } else if (e.code === "KeyH") {
-            camAnim = null;
-            targetPitch = 0;
-            wakeRenderLoop(350);
           } else if (e.code === "KeyV") {
             setCameraMode(cameraMode === "fly" ? "orbit" : "fly");
+          } else if (e.code === "KeyH") {
+            setHorizonLock(!horizonLock);
           } else if (e.code === "KeyP") {
             toggleOrthographic();
           } else if (e.code === "Space") {
-            e.preventDefault();
-            togglePanelCollapse();
-          }
-        });
-
-        window.addEventListener("keyup", (e) => {
-          pressedKeys.delete(e.code);
-          wakeRenderLoop(350);
-        });
-        window.addEventListener("blur", () => pressedKeys.clear());
-
-        // Resize Handling
-        window.addEventListener("resize", resizeCanvas);
-        if (typeof ResizeObserver !== "undefined") {
-          canvasResizeObserver = new ResizeObserver(resizeCanvas);
-          canvasResizeObserver.observe(ui.canvas);
-        }
-
-        // Initial Setup & First Frame
-        updateUIReadouts();
-        resizeCanvas();
-        resetCameraView();
-        wakeRenderLoop(600);
-
-        // Main Animation & On-Demand Render Loop
-        let lastFrameTime = performance.now();
-        function frameLoop(now) {
-          window.requestAnimationFrame(frameLoop);
-
-          const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
-          lastFrameTime = now;
-
-          stepCameraAndMotion(dt);
-
-          const isInteracting =
-            isDragging ||
-            pressedKeys.size > 0 ||
-            elevButtonDir !== 0 ||
-            camAnim !== null ||
-            now < dynamicResHoldUntil;
-          syncHardwareScaling(isInteracting);
-
-          const shouldSkipIdle =
-            ui.idleSkipCheck.checked && !isLoading && !isSorting && now > idleRenderUntil;
-
-          if (shouldSkipIdle) {
-            if (!isRenderPaused) {
-              isRenderPaused = true;
-              updateRenderStateHud(true);
-            }
-            return;
-          }
-
-          if (isRenderPaused) {
-            isRenderPaused = false;
-          }
-          updateRenderStateHud(false);
-          renderSceneFrame(isInteracting);
-
-          // FPS Monitoring & Auto FPS Guard
-          fpsFrameCount++;
-          if (now - fpsLastSample >= 500) {
-            measuredFps = Math.round((fpsFrameCount * 1000) / (now - fpsLastSample));
-            ui.hudFpsBadge.textContent = `${measuredFps} FPS`;
-            fpsFrameCount = 0;
-            fpsLastSample = now;
-
-            if (ui.autoFpsGuardCheck.checked && isInteracting && measuredFps < 24) {
-              lowFpsStreak++;
-              if (lowFpsStreak >= 2) {
-                const curBase = Number(ui.baseResScaleRange.value);
-                if (curBase < 2.0) {
-                  ui.baseResScaleRange.value = String(Math.min(2.0, curBase + 0.25));
-                  updateUIReadouts();
-                }
-                lowFpsStreak = 0;
-              }
-            } else {
-              lowFpsStreak = 0;
-            }
-          }
-        }
-
-        window.requestAnimationFrame(frameLoop);
-      }
-
-      if (document.readyState === "loading") {
-        window.addEventListener("DOMContentLoaded", initStudioViewer);
-      } else {
-        initStudioViewer();
-      }
-    })();
-  </script>
-</body>
-</html>
+// ... existing code ... -->
