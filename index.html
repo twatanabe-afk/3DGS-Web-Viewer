@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1732</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.17-1736</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -144,7 +144,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.17-1732
+        v2026.12.17-1736
       </span>
       <span id="hudFileName" class="truncate max-w-[180px] font-semibold text-white">
         デモ空間（3DGS読込待機中）
@@ -258,7 +258,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.17-1732
+          v2026.12.17-1736
         </span>
       </div>
       <button
@@ -772,8 +772,8 @@
     (() => {
       "use strict";
 
-      // Release Version based on issuance timestamp (2026-12-17 17:32 JST)
-      const APP_VERSION = "v2026.12.17-1732";
+      // Release Version based on issuance timestamp (2026-12-17 17:36 JST)
+      const APP_VERSION = "v2026.12.17-1736";
 
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -2482,12 +2482,16 @@
           gl.uniform1f(glUniforms.uSplatScale, Number(ui.splatScaleRange.value) || 0.65);
           const modeInt = displayMode === "centers" ? 1 : displayMode === "rings" ? 2 : 0;
           gl.uniform1i(glUniforms.uDisplayMode, modeInt);
-          gl.uniform1f(glUniforms.uOpacityMult, (Number(ui.opacityRange.value) || 100) / 100);
+          const opVal = Number(ui.opacityRange.value);
+          const brVal = Number(ui.brightnessRange.value);
+          const ctVal = Number(ui.contrastRange.value);
+          const stVal = Number(ui.saturateRange.value);
+          gl.uniform1f(glUniforms.uOpacityMult, (Number.isFinite(opVal) ? opVal : 100) / 100);
           gl.uniform3f(
             glUniforms.uColorAdj,
-            (Number(ui.brightnessRange.value) || 100) / 100,
-            (Number(ui.contrastRange.value) || 100) / 100,
-            (Number(ui.saturateRange.value) || 100) / 100
+            (Number.isFinite(brVal) ? brVal : 100) / 100,
+            (Number.isFinite(ctVal) ? ctVal : 100) / 100,
+            (Number.isFinite(stVal) ? stVal : 100) / 100
           );
 
           gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, sortedIndices.length);
@@ -2690,28 +2694,47 @@
         const bytes = new Uint8Array(arrayBuffer);
         const decoder = new TextDecoder("ascii");
         const headerScanLen = Math.min(bytes.length, 65536);
-        const headerText = decoder.decode(bytes.subarray(0, headerScanLen));
-        const marker = "end_header";
-        const markerIdx = headerText.indexOf(marker);
-        if (markerIdx < 0) {
+
+        // Locate "end_header" directly in raw bytes to avoid any UTF-8 offset drift
+        const markerBytes = [101, 110, 100, 95, 104, 101, 97, 100, 101, 114]; // "end_header"
+        let markerByteIdx = -1;
+        for (let i = 0; i <= headerScanLen - markerBytes.length; i++) {
+          let match = true;
+          for (let j = 0; j < markerBytes.length; j++) {
+            if (bytes[i + j] !== markerBytes[j]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) {
+            markerByteIdx = i;
+            break;
+          }
+        }
+        if (markerByteIdx < 0) {
           throw new Error("PLYヘッダ（end_header）が見つかりません。");
         }
 
-        const afterMarker = headerText.slice(markerIdx + marker.length);
-        const nlMatch = afterMarker.match(/\r?\n/);
-        const headerByteLength =
-          markerIdx + marker.length + (nlMatch ? nlMatch[0].length : 1);
+        let headerByteLength = markerByteIdx + markerBytes.length;
+        while (headerByteLength < bytes.length && bytes[headerByteLength] !== 10) {
+          headerByteLength++;
+        }
+        if (headerByteLength < bytes.length && bytes[headerByteLength] === 10) {
+          headerByteLength++;
+        }
 
-        const headerLines = headerText.slice(0, markerIdx).split(/\r?\n/);
+        const headerText = decoder.decode(bytes.subarray(0, markerByteIdx));
+        const headerLines = headerText.split(/\r?\n/);
         let vertexCount = 0;
         let inVertex = false;
         const props = [];
 
         const typeSize = (t) => {
-          if (t === "char" || t === "int8" || t === "uchar" || t === "uint8") return 1;
-          if (t === "short" || t === "int16" || t === "ushort" || t === "uint16") return 2;
-          if (t === "int" || t === "int32" || t === "uint" || t === "uint32" || t === "float" || t === "float32") return 4;
-          if (t === "double" || t === "float64") return 8;
+          const lt = t.toLowerCase();
+          if (lt === "char" || lt === "int8" || lt === "uchar" || lt === "uint8") return 1;
+          if (lt === "short" || lt === "int16" || lt === "ushort" || lt === "uint16") return 2;
+          if (lt === "int" || lt === "int32" || lt === "uint" || lt === "uint32" || lt === "float" || lt === "float32") return 4;
+          if (lt === "double" || lt === "float64") return 8;
           return 4;
         };
 
@@ -2724,8 +2747,8 @@
             } else {
               inVertex = false;
             }
-          } else if (parts[0] === "property" && inVertex && parts.length >= 3) {
-            props.push({ type: parts[1], name: parts[2], size: typeSize(parts[1]) });
+          } else if (parts[0] === "property" && inVertex && parts.length >= 3 && parts[1] !== "list") {
+            props.push({ type: parts[1].toLowerCase(), name: parts[2].toLowerCase(), size: typeSize(parts[1]) });
           }
         }
 
@@ -2785,9 +2808,15 @@
         const pX = propMap.x;
         const pY = propMap.y;
         const pZ = propMap.z;
-        const pR = propMap.red || propMap.r || propMap.f_dc_0;
-        const pG = propMap.green || propMap.g || propMap.f_dc_1;
-        const pB = propMap.blue || propMap.b || propMap.f_dc_2;
+
+        // Prioritize genuine 3DGS Spherical Harmonics DC colors (f_dc_0..2) over legacy/dummy RGB attributes
+        const hasShColor = !!(propMap.f_dc_0 && propMap.f_dc_1 && propMap.f_dc_2);
+        const pR = hasShColor ? propMap.f_dc_0 : (propMap.red || propMap.diffuse_red || propMap.r);
+        const pG = hasShColor ? propMap.f_dc_1 : (propMap.green || propMap.diffuse_green || propMap.g);
+        const pB = hasShColor ? propMap.f_dc_2 : (propMap.blue || propMap.diffuse_blue || propMap.b);
+        const isShColor = hasShColor;
+        const colorSourceLabel = hasShColor ? "SH(f_dc)" : (pR && pG && pB ? "RGB" : "Default");
+
         const pOp = propMap.opacity || propMap.alpha;
         const pSx = propMap.scale_0;
         const pSy = propMap.scale_1;
@@ -2796,7 +2825,6 @@
         const pQx = propMap.rot_1;
         const pQy = propMap.rot_2;
         const pQz = propMap.rot_3;
-        const isShColor = !!(propMap.f_dc_0 && !propMap.red && !propMap.r);
         const shC0 = 0.28209479177387814;
 
         const outPos = new Float32Array(targetCount * 3);
@@ -2804,6 +2832,24 @@
         const outRgba = new Uint8Array(targetCount * 4);
         const view = new DataView(arrayBuffer);
         const flipY = ui.flipXCheck && ui.flipXCheck.checked ? -1 : 1;
+
+        // For float/double RGB (non-SH), sample a subset once to detect [0..1] vs [0..255] range cleanly
+        let rgbFloatIsNormalized = false;
+        if (!isShColor && pR && pG && pB && (pR.type.startsWith("float") || pR.type.startsWith("double"))) {
+          let maxSampleRgb = 0;
+          const sampleN = Math.min(availableVerts, 1024);
+          const sampleStride = Math.max(1, Math.floor(availableVerts / sampleN));
+          for (let s = 0; s < availableVerts; s += sampleStride) {
+            const b0 = headerByteLength + s * stride;
+            const sr = Math.abs(getScalar(view, b0, pR));
+            const sg = Math.abs(getScalar(view, b0, pG));
+            const sb = Math.abs(getScalar(view, b0, pB));
+            if (Number.isFinite(sr) && sr > maxSampleRgb) maxSampleRgb = sr;
+            if (Number.isFinite(sg) && sg > maxSampleRgb) maxSampleRgb = sg;
+            if (Number.isFinite(sb) && sb > maxSampleRgb) maxSampleRgb = sb;
+          }
+          rgbFloatIsNormalized = maxSampleRgb <= 1.05;
+        }
 
         let written = 0;
         for (let i = 0; i < targetCount; i++) {
@@ -2829,7 +2875,7 @@
               rv = (0.5 + shC0 * rv) * 255;
               gv = (0.5 + shC0 * gv) * 255;
               bv = (0.5 + shC0 * bv) * 255;
-            } else if (rv <= 1.0 && gv <= 1.0 && bv <= 1.0 && (pR.type.startsWith("float") || pR.type.startsWith("double"))) {
+            } else if (rgbFloatIsNormalized) {
               rv *= 255;
               gv *= 255;
               bv *= 255;
@@ -2902,7 +2948,8 @@
           count: written,
           positions: outPos.subarray(0, written * 3),
           covs: outCov.subarray(0, written * 6),
-          rgba: outRgba.subarray(0, written * 4)
+          rgba: outRgba.subarray(0, written * 4),
+          colorSource: colorSourceLabel
         };
       }
 
@@ -2966,7 +3013,8 @@
           count: written,
           positions: outPos.subarray(0, written * 3),
           covs: outCov.subarray(0, written * 6),
-          rgba: outRgba.subarray(0, written * 4)
+          rgba: outRgba.subarray(0, written * 4),
+          colorSource: "RGBA8"
         };
       }
 
@@ -3166,8 +3214,9 @@
           rebuildVisibleSubset(true, true);
 
           updateProgress(100, "読み込み完了", `${splatCount.toLocaleString()} スプラット表示中`);
+          const colorInfo = parsed.colorSource ? ` / 色: ${parsed.colorSource}` : "";
           setStatus(
-            `表示完了: ${file.name}（${splatCount.toLocaleString()} 粒 / ${renderBackend === "webgl2" ? "WebGL2" : "Soft3D"}）`
+            `表示完了: ${file.name}（${splatCount.toLocaleString()} 粒 / ${renderBackend === "webgl2" ? "WebGL2" : "Soft3D"}${colorInfo}）`
           );
         } catch (err) {
           setStatus(`読み込みエラー: ${err && err.message ? err.message : String(err)}`, true);
