@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.21-1054</title>
+  <title>3DGS Studio Viewer (SuperSplat-Grade WebGL2 Engine) v2026.12.21-1113</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -128,7 +128,7 @@
         id="hudAppVersion"
         class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-300 border border-white/10"
       >
-        v2026.12.21-1054
+        v2026.12.21-1113
       </span>
       <span id="hudFileName" class="truncate max-w-[160px] sm:max-w-[220px] font-semibold text-white">
         3DGS読込待機中
@@ -168,7 +168,7 @@
           id="panelAppVersion"
           class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-slate-300 border border-white/10"
         >
-          v2026.12.21-1054
+          v2026.12.21-1113
         </span>
       </div>
       <button
@@ -239,7 +239,7 @@
                   <span>ピッチ (X回転)</span>
                   <span id="modelPitchVal" class="font-mono text-slate-200">180°</span>
                 </div>
-                <input id="modelPitchSlider" type="range" min="-180" max="180" step="1" value="180" class="w-full" />
+                <input id="modelPitchSlider" type="range" min="-180" max="180" step="0.1" value="180" class="w-full" />
               </div>
               <div>
                 <div class="flex justify-between text-[11px] text-slate-400">
@@ -253,7 +253,8 @@
                   <span>ロール (Z回転)</span>
                   <span id="modelRollVal" class="font-mono text-slate-200">0°</span>
                 </div>
-                <input id="modelRollSlider" type="range" min="-180" max="180" step="1" value="0" class="w-full" />
+                <input id="modelRollSlider" type="range" min="-180" max="180" step="0.1" value="0" class="w-full" />
+                <button id="autoLevelBtn" type="button" class="w-full mt-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 px-3 py-2 text-[11px] font-semibold text-sky-300 transition">地面で水平合わせ (L)</button>
               </div>
               <div>
                 <div class="flex justify-between text-[11px] text-slate-400">
@@ -518,7 +519,7 @@
       // =====================================================================
       // Version & Constants
       // =====================================================================
-      const APP_VERSION = "v2026.12.21-1054";
+      const APP_VERSION = "v2026.12.21-1113";
       const SUPPORTED_EXTS = new Set([".ply", ".splat", ".spz"]);
       const SH_C0 = 0.28209479177387814;
       const MAX_PITCH_RAD = (85 * Math.PI) / 180;
@@ -530,11 +531,11 @@
       };
 
       const MODE_GUIDES = {
-        walk: "Walk(水平探索): 左ドラッグでPDF風に見渡し / ホイール・WASDで水平XZ移動 / 右ドラッグで上下左右パン",
-        drone: "Drone(3D飛行): 左ドラッグでPDF風に見渡し / ホイール・WASDで視線3D方向へ自在飛行",
-        map: "Map(地図スライド): 左ドラッグで水平スライド移動 / 右ドラッグで見渡し / ホイールで視線方向ズーム",
-        orbit: "Orbit(周回): 左ドラッグでPDF風に注視点周回 / ホイールで通り抜け接近 / 右ドラッグでパン",
-        fps: "FPS(一人称): 左ドラッグでゲーム風視点回転(非反転) / ホイール・WASDで歩行",
+        walk: "Walk: 左ドラッグで見渡し / ホイールで前進・後退 / WASDで水平移動 / 右ドラッグでパン",
+        drone: "Drone: 左ドラッグで見渡し / ホイール・WASDで見ている方向へ移動 / 右ドラッグでパン",
+        map: "Map: 左ドラッグで見渡し / ホイールで前進・後退 / 右ドラッグで水平スライド",
+        orbit: "Orbit: 左ドラッグで見渡し / ホイールで前進・後退 / 右ドラッグで周回 / Shift+ドラッグでパン",
+        fps: "FPS: 左ドラッグでゲーム風視点回転(非反転) / ホイールで前進・後退 / WASDで歩行",
       };
 
       // =====================================================================
@@ -688,6 +689,7 @@
       let targetPitch = 0;
       let camQuat = [0, 0, 0, 1]; // [x, y, z, w] used when horizonLock === false
 
+      let orbitCircling = false; // Orbit: true while right-drag circling
       let orbitTarget = [0, 0, 0];
       let targetOrbitTarget = [0, 0, 0];
       let orbitDistance = 3.5;
@@ -950,6 +952,86 @@
         mat4Multiply(m, mScale, mCenter);
         mat4Multiply(modelMatrix, rot, m);
         needsRender = true;
+      }
+
+      // Estimate the ground plane (RANSAC + least squares) and rotate the model so it is level
+      function autoLevelModel() {
+        const count = rawPositions.length / 3;
+        if (!count) { showToast("先にファイルを読み込んでください"); return; }
+        updateModelMatrix();
+        const m = modelMatrix;
+        const scale = Math.hypot(m[0], m[1], m[2]) || 1;
+        const R = [0, 1, 2].map((r) => [m[r] / scale, m[4 + r] / scale, m[8 + r] / scale]);
+
+        const pts = [];
+        const step = Math.max(1, Math.floor(count / 8000));
+        const limit = sceneRadius * 1.5;
+        for (let i = 0; i < count; i += step) {
+          if (rawRgba[i * 4 + 3] < 80) continue;
+          const x = rawPositions[i * 3], y = rawPositions[i * 3 + 1], z = rawPositions[i * 3 + 2];
+          const p = [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+          if (Math.hypot(p[0], p[1], p[2]) <= limit) pts.push(p);
+        }
+        if (pts.length < 100) { showToast("地面を推定できませんでした"); return; }
+
+        const thresh = sceneRadius * 0.012;
+        const minUp = Math.cos((45 * Math.PI) / 180);
+        const pick = () => pts[Math.floor(Math.random() * pts.length)];
+        let best = null, bestScore = 0;
+        for (let it = 0; it < 600; it++) {
+          const a = pick(), b = pick(), c = pick();
+          const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+          const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+          let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+          const len = Math.hypot(n[0], n[1], n[2]);
+          if (len < 1e-8) continue;
+          const sg = n[1] < 0 ? -1 : 1;
+          n = n.map((q) => (q * sg) / len);
+          if (n[1] < minUp) continue;
+          const d = n[0] * a[0] + n[1] * a[1] + n[2] * a[2];
+          let score = 0;
+          for (const p of pts) if (Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d) < thresh) score++;
+          if (score > bestScore) { bestScore = score; best = { n, d }; }
+        }
+        if (!best || bestScore < pts.length * 0.05) { showToast("地面を推定できませんでした。スライダーで調整してください"); return; }
+
+        // Least-squares refine: y = a*x + b*z + c over the inliers
+        const inl = pts.filter((p) => Math.abs(best.n[0] * p[0] + best.n[1] * p[1] + best.n[2] * p[2] - best.d) < thresh);
+        const mean = [0, 1, 2].map((i) => inl.reduce((t, p) => t + p[i], 0) / inl.length);
+        let xx = 0, xz = 0, zz = 0, xy = 0, zy = 0;
+        for (const p of inl) {
+          const x = p[0] - mean[0], y = p[1] - mean[1], z = p[2] - mean[2];
+          xx += x * x; xz += x * z; zz += z * z; xy += x * y; zy += z * y;
+        }
+        const det = xx * zz - xz * xz;
+        let n = best.n;
+        if (Math.abs(det) > 1e-12) {
+          const a = (xy * zz - zy * xz) / det, b = (zy * xx - xy * xz) / det;
+          const len = Math.hypot(a, 1, b);
+          n = [-a / len, 1 / len, -b / len];
+        }
+
+        // Shortest rotation taking the ground normal to +Y, applied on top of the current pose
+        const [nx, ny, nz] = n;
+        const k = 1 / (1 + ny);
+        const C = [
+          [1 - nx * nx * k, -nx, -nx * nz * k],
+          [nx, ny, nz],
+          [-nx * nz * k, -nz, 1 - nz * nz * k],
+        ];
+        const N = C.map((row) => [0, 1, 2].map((c) => row[0] * R[0][c] + row[1] * R[1][c] + row[2] * R[2][c]));
+        const deg = (r) => (Math.round((r * 1800) / Math.PI) / 10).toFixed(1);
+        const angles = {
+          Pitch: deg(Math.atan2(N[2][1], N[2][2])),
+          Yaw: deg(Math.asin(clamp(-N[2][0], -1, 1))),
+          Roll: deg(Math.atan2(N[1][0], N[0][0])),
+        };
+        for (const key of Object.keys(angles)) {
+          const slider = ui["model" + key + "Slider"];
+          slider.value = angles[key];
+          slider.dispatchEvent(new Event("input"));
+        }
+        showToast(`水平合わせ完了（傾き ${((Math.acos(clamp(ny, -1, 1)) * 180) / Math.PI).toFixed(1)}° を補正）`);
       }
 
       // =====================================================================
@@ -2340,22 +2422,7 @@
         const prev = cameraMode;
         cameraMode = mode;
 
-        if (mode === "orbit" && prev !== "orbit") {
-          const { fwd } = getCameraBasis();
-          const dist = Math.max(0.5, orbitDistance);
-          orbitTarget = [
-            camPos[0] + fwd[0] * dist,
-            horizonLock ? camPos[1] : camPos[1] + fwd[1] * dist,
-            camPos[2] + fwd[2] * dist,
-          ];
-          targetOrbitTarget = [...orbitTarget];
-          orbitDistance = dist;
-          targetOrbitDistance = dist;
-          if (horizonLock) {
-            currentPitch = 0;
-            targetPitch = 0;
-          }
-        }
+        if (mode !== prev) orbitCircling = false;
         syncCameraModeUI();
         needsRender = true;
       }
@@ -2365,7 +2432,7 @@
         if (horizonLock) {
           const { fwd } = getCameraBasis();
           currentYaw = Math.atan2(-fwd[0], -fwd[2]);
-          currentPitch = cameraMode === "orbit" ? 0 : clamp(Math.asin(clamp(fwd[1], -0.999, 0.999)), -MAX_PITCH_RAD, MAX_PITCH_RAD);
+          currentPitch = clamp(Math.asin(clamp(fwd[1], -0.999, 0.999)), -MAX_PITCH_RAD, MAX_PITCH_RAD);
           targetYaw = currentYaw;
           targetPitch = currentPitch;
         } else {
@@ -2496,22 +2563,23 @@
           }
         }
 
-        if (cameraMode === "orbit") {
+        if (cameraMode === "orbit" && orbitCircling) {
           for (let i = 0; i < 3; i++) {
             const diff = targetOrbitTarget[i] - orbitTarget[i];
             if (Math.abs(diff) > 1e-5) { orbitTarget[i] += diff * damp; moved = true; }
           }
-          const dDist = targetOrbitDistance - orbitDistance;
-          if (Math.abs(dDist) > 1e-5) { orbitDistance += dDist * damp; moved = true; }
-
-          const { fwd: curFwd } = getCameraBasis();
-          camPos[0] = targetCamPos[0] = orbitTarget[0] - curFwd[0] * orbitDistance;
-          camPos[1] = targetCamPos[1] = horizonLock ? orbitTarget[1] : orbitTarget[1] - curFwd[1] * orbitDistance;
-          camPos[2] = targetCamPos[2] = orbitTarget[2] - curFwd[2] * orbitDistance;
+          const curFwd = getCameraBasis().fwd;
+          for (let i = 0; i < 3; i++) camPos[i] = targetCamPos[i] = orbitTarget[i] - curFwd[i] * orbitDistance;
         } else {
           for (let i = 0; i < 3; i++) {
             const diff = targetCamPos[i] - camPos[i];
             if (Math.abs(diff) > 1e-5) { camPos[i] += diff * damp; moved = true; }
+          }
+          // Keep the orbit pivot in front of the camera
+          const curFwd = getCameraBasis().fwd;
+          for (let i = 0; i < 3; i++) {
+            orbitTarget[i] = camPos[i] + curFwd[i] * orbitDistance;
+            targetOrbitTarget[i] = targetCamPos[i] + curFwd[i] * orbitDistance;
           }
         }
 
@@ -2530,9 +2598,7 @@
 
         if (horizonLock) {
           targetYaw += dx * sens * sign;
-          if (cameraMode === "orbit") {
-            targetPitch = 0;
-          } else {
+          if (!orbitCircling) {
             targetPitch = clamp(targetPitch + dy * sens * sign, -MAX_PITCH_RAD, MAX_PITCH_RAD);
           }
         } else {
@@ -2555,6 +2621,7 @@
           activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (activePointers.size === 1) {
             dragButton = e.button;
+            orbitCircling = cameraMode === "orbit" && e.button === 2 && !e.shiftKey;
             lastDragX = e.clientX;
             lastDragY = e.clientY;
             isInteracting = true;
@@ -2575,7 +2642,7 @@
             const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
             const delta = (dist - lastPinchDist) * 0.015 * moveSpeed;
             lastPinchDist = dist;
-            applyWheelMovement(delta, false, false);
+            applyWheelMovement(delta, false);
             return;
           }
 
@@ -2587,12 +2654,8 @@
 
           const isPanDrag = dragButton === 2 || dragButton === 1 || e.shiftKey;
 
-          if (cameraMode === "map") {
-            if (isPanDrag) {
-              // Right drag looks around in Map mode
-              applyLookRotation(dx, dy, true, e.altKey);
-            } else {
-              // Left drag slides horizontally in XZ plane like a map
+          if (cameraMode === "map" && isPanDrag) {
+              // Right drag slides horizontally in XZ plane like a map
               const { right, fwd } = getCameraBasis();
               const len = Math.hypot(fwd[0], fwd[2]) || 1;
               const hf = [fwd[0] / len, 0, fwd[2] / len];
@@ -2603,8 +2666,7 @@
               targetCamPos[2] += mz;
               targetOrbitTarget[0] += mx;
               targetOrbitTarget[2] += mz;
-            }
-          } else if (isPanDrag) {
+          } else if (isPanDrag && !orbitCircling) {
             // Vertical + Horizontal Pan (free ground approach)
             const { right, up } = getCameraBasis();
             const panScale = 0.005 * moveSpeed * Math.max(0.4, orbitDistance * 0.4);
@@ -2639,52 +2701,17 @@
             e.preventDefault();
             camAnim = null;
             const delta = -Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 140) * 0.0045 * moveSpeed;
-            applyWheelMovement(delta, e.shiftKey, e.altKey);
+            applyWheelMovement(delta, e.shiftKey);
           },
           { passive: false }
         );
       }
 
-      function applyWheelMovement(delta, shiftKey, altKey) {
-        if (shiftKey) {
-          // Vertical height movement
-          targetCamPos[1] += delta;
-          targetOrbitTarget[1] += delta;
-        } else if (cameraMode === "orbit") {
-          const { fwd } = getCameraBasis();
-          const len = Math.hypot(fwd[0], fwd[2]) || 1;
-          const moveDir = horizonLock && !altKey ? [fwd[0] / len, 0, fwd[2] / len] : fwd;
-
-          if (altKey) {
-            targetOrbitTarget[0] += moveDir[0] * delta;
-            targetOrbitTarget[1] += moveDir[1] * delta;
-            targetOrbitTarget[2] += moveDir[2] * delta;
-          } else {
-            // Dolly-Through: no minimum stop limit; pushes orbitTarget forward when close
-            const nextDist = targetOrbitDistance - delta;
-            if (nextDist < 0.08) {
-              const push = 0.08 - nextDist;
-              targetOrbitDistance = 0.08;
-              targetOrbitTarget[0] += moveDir[0] * push;
-              targetOrbitTarget[1] += moveDir[1] * push;
-              targetOrbitTarget[2] += moveDir[2] * push;
-            } else {
-              targetOrbitDistance = nextDist;
-            }
-          }
-        } else {
-          const { fwd } = getCameraBasis();
-          const use3D = altKey || cameraMode === "drone" || cameraMode === "map" || !horizonLock;
-          let dir;
-          if (use3D) {
-            dir = fwd;
-          } else {
-            const len = Math.hypot(fwd[0], fwd[2]) || 1;
-            dir = [fwd[0] / len, 0, fwd[2] / len];
-          }
-          targetCamPos[0] += dir[0] * delta;
-          targetCamPos[1] += dir[1] * delta;
-          targetCamPos[2] += dir[2] * delta;
+      function applyWheelMovement(delta, shiftKey) {
+        const dir = shiftKey ? [0, 1, 0] : getCameraBasis().fwd;
+        for (let i = 0; i < 3; i++) {
+          targetCamPos[i] += dir[i] * delta;
+          targetOrbitTarget[i] += dir[i] * delta;
         }
         lastInteractionTime = performance.now();
         needsRender = true;
@@ -2926,6 +2953,7 @@
           });
         });
 
+        document.getElementById("autoLevelBtn").addEventListener("click", autoLevelModel);
         ui.showBboxCheck.addEventListener("change", () => { needsRender = true; });
         ui.showAxesCheck.addEventListener("change", () => { needsRender = true; });
 
@@ -2953,6 +2981,7 @@
           else if (e.code === "Digit5") setCameraMode("fps");
           else if (e.code === "KeyH") toggleHorizonLock();
           else if (e.code === "KeyO") toggleOrthographic();
+          else if (e.code === "KeyL") autoLevelModel();
           else if (e.code === "KeyR") resetCameraView(false);
         });
         window.addEventListener("keyup", (e) => keysDown.delete(e.code));
